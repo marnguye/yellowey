@@ -5,6 +5,7 @@ node_modules/
 dist/
 dist-ssr/
 target/
+*.tsbuildinfo
 DerivedData/
 
 # Environment
@@ -33,10 +34,14 @@ logs/
 *.pem
 *.p12
 *.p8
+*.pfx
 *.key
 *.jks
 *.keystore
 *.mobileprovision
+*.provisionprofile
+*.cer
+*.der
 
 # Database
 *.sqlite
@@ -48,3 +53,9 @@ logs/
 *.sqlite-shm
 *.sqlite3-wal
 *.sqlite3-shm
+*.db-*
+
+# Distribution artifacts
+/artifacts/
+*.ipa
+*.xcarchive/
