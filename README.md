@@ -1,7 +1,16 @@
-# Tauri + React + Typescript
+A calendar app for desktop and mobile.
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+## Development
 
-## Recommended IDE Setup
+Requires Node.js, pnpm, Rust, and Xcode for iOS.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+```sh
+pnpm install
+pnpm tauri dev
+```
+
+For iOS:
+
+```sh
+pnpm tauri ios dev
+```

@@ -1,9 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+dist-ssr/
+target/
+DerivedData/
+
 # Environment
 .env
 .env.*
 !.env.example
+*.local
 
-# Signing and credentials
+# Logs
+logs/
+*.log
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# macOS
+.DS_Store
+
+# Xcode
+**/xcuserdata/
+*.xcuserstate
+
+# Credentials
 *.pem
 *.p12
 *.p8
@@ -12,10 +38,13 @@
 *.keystore
 *.mobileprovision
 
-# Local databases
+# Database
 *.sqlite
 *.sqlite3
 *.db
-
-# macOS
-.DS_Store
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
