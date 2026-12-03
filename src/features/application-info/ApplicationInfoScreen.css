@@ -1,0 +1,34 @@
+.application-info {
+  width: min(100%, 28rem);
+  text-align: center;
+}
+
+.application-info__eyebrow {
+  margin: 0 0 0.75rem;
+  color: #6d6a60;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+}
+
+.application-info h1 {
+  margin: 0;
+  font-size: clamp(2.75rem, 12vw, 4.5rem);
+  font-weight: 600;
+  letter-spacing: -0.07em;
+  line-height: 1;
+}
+
+.application-info__version,
+.application-info__status {
+  margin: 1rem 0 0;
+  color: #6d6a60;
+  font-size: 0.95rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .application-info__eyebrow,
+  .application-info__version,
+  .application-info__status {
+    color: #b7b3a7;
+  }
+}
