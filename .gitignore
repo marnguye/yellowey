@@ -1,0 +1,21 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Signing and credentials
+*.pem
+*.p12
+*.p8
+*.key
+*.jks
+*.keystore
+*.mobileprovision
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+
+# macOS
+.DS_Store
