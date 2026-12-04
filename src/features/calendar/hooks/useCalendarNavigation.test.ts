@@ -1,0 +1,73 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import { useCalendarNavigation } from "./useCalendarNavigation";
+
+afterEach(cleanup);
+
+describe("useCalendarNavigation", () => {
+  function setup() {
+    const hook = renderHook(() => useCalendarNavigation());
+
+    act(() => {
+      hook.result.current.setSelectedDate(new Date(2026, 11, 4));
+    });
+
+    return hook;
+  }
+
+  it("defaults to month view", () => {
+    const { result } = setup();
+
+    expect(result.current.view).toBe("month");
+  });
+
+  it("changes view through a command", () => {
+    const { result } = setup();
+
+    act(() => {
+      result.current.commands["calendar.view.week"]?.execute();
+    });
+
+    expect(result.current.view).toBe("week");
+  });
+
+  it("moves by one month in month view", () => {
+    const { result } = setup();
+
+    act(() => {
+      result.current.commands["calendar.nextPeriod"]?.execute();
+    });
+
+    expect(result.current.selectedDate).toEqual(new Date(2027, 0, 4));
+  });
+
+  it("moves by seven days in week view", () => {
+    const { result } = setup();
+
+    act(() => {
+      result.current.setView("week");
+    });
+
+    act(() => {
+      result.current.commands["calendar.nextPeriod"]?.execute();
+    });
+
+    expect(result.current.selectedDate).toEqual(new Date(2026, 11, 11));
+  });
+
+  it("moves by one day in day view", () => {
+    const { result } = setup();
+
+    act(() => {
+      result.current.setView("day");
+    });
+
+    act(() => {
+      result.current.commands["calendar.previousPeriod"]?.execute();
+    });
+
+    expect(result.current.selectedDate).toEqual(new Date(2026, 11, 3));
+  });
+});

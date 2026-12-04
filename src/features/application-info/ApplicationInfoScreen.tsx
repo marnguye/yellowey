@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { getAppInfo, type AppInfo } from "../../platform/tauri/appInfo";
-import "./ApplicationInfoScreen.css";
 
 export function ApplicationInfoScreen() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
@@ -20,17 +19,22 @@ export function ApplicationInfoScreen() {
   }, []);
 
   return (
-    <section className="application-info" aria-labelledby="application-name">
-      <p className="application-info__eyebrow">A calm place for your time</p>
-      <h1 id="application-name">{appInfo?.name ?? "Yellowey"}</h1>
+    <section className="w-full max-w-[28rem] text-center" aria-labelledby="application-name">
+      <p className="mb-3 mt-0 text-sm tracking-label text-secondary">Application information</p>
+      <h1
+        id="application-name"
+        className="m-0 text-[length:var(--font-size-display)] font-semibold leading-none tracking-tight"
+      >
+        {appInfo?.name ?? "Yellowey"}
+      </h1>
       {appInfo ? (
-        <p className="application-info__version">Version {appInfo.version}</p>
+        <p className="mb-0 mt-4 text-base text-secondary">Version {appInfo.version}</p>
       ) : failed ? (
-        <p className="application-info__status" role="alert">
+        <p className="mb-0 mt-4 text-base text-secondary" role="alert">
           Application information could not be loaded.
         </p>
       ) : (
-        <p className="application-info__status" role="status">
+        <p className="mb-0 mt-4 text-base text-secondary" role="status">
           Loading application information…
         </p>
       )}

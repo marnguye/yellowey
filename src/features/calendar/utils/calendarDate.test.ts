@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  addDays,
+  addMonths,
+  getDateKey,
+  getMonthDays,
+  getMonthGridDays,
+  isSameDay,
+  isSameMonth,
+  startOfWeek,
+} from "./calendarDate";
+
+describe("calendar date utilities", () => {
+  it("moves across month boundaries", () => {
+    expect(addDays(new Date(2026, 11, 31), 1)).toEqual(new Date(2027, 0, 1));
+  });
+
+  it("clamps dates to the last day of the target month", () => {
+    expect(addMonths(new Date(2026, 0, 31), 1)).toEqual(new Date(2026, 1, 28));
+  });
+
+  it("handles leap years", () => {
+    expect(addMonths(new Date(2028, 0, 31), 1)).toEqual(new Date(2028, 1, 29));
+  });
+
+  it("starts the week on Monday", () => {
+    expect(startOfWeek(new Date(2026, 11, 4))).toEqual(new Date(2026, 10, 30));
+  });
+
+  it("returns a stable six-week month grid", () => {
+    const days = getMonthDays(new Date(2026, 11, 4));
+
+    expect(days).toHaveLength(42);
+    expect(days[0]).toEqual(new Date(2026, 10, 30));
+    expect(days[41]).toEqual(new Date(2027, 0, 10));
+  });
+
+  it("compares calendar days independently of time", () => {
+    expect(isSameDay(new Date(2026, 11, 4, 8), new Date(2026, 11, 4, 18))).toBe(true);
+  });
+
+  it("distinguishes months across years", () => {
+    expect(isSameMonth(new Date(2026, 11, 4), new Date(2027, 11, 4))).toBe(false);
+  });
+
+  it("returns five weeks for December 2026", () => {
+    const days = getMonthGridDays(new Date(2026, 11, 4));
+
+    expect(days).toHaveLength(35);
+
+    expect(days[0]).toEqual(new Date(2026, 10, 30));
+
+    expect(days[34]).toEqual(new Date(2027, 0, 3));
+  });
+
+  it("supports months spanning six calendar weeks", () => {
+    const days = getMonthGridDays(new Date(2026, 7, 1));
+
+    expect(days).toHaveLength(42);
+  });
+
+  it("supports months spanning four calendar weeks", () => {
+    const days = getMonthGridDays(new Date(2027, 1, 1));
+
+    expect(days).toHaveLength(28);
+  });
+
+  it("generates local calendar date keys", () => {
+    expect(getDateKey(new Date(2026, 11, 4))).toBe("2026-12-04");
+  });
+});

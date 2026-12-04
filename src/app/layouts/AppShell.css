@@ -1,43 +1,30 @@
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  color: #24231f;
-  background: #f6f4ee;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  min-width: 320px;
-  min-height: 100%;
-  margin: 0;
-}
-
-body {
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
 .app-shell {
-  display: grid;
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: calc(24px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
-    calc(24px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
-  place-items: center;
+  --sidebar-width: 240px;
+  --toolbar-height: 56px;
+  --statusbar-height: 28px;
+  --inspector-width: 340px;
+
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f3f1e9;
-    background: #1b1b19;
+@media (min-width: 768px) and (max-width: 1100px) {
+  .app-shell[data-inspector-open="true"] > .app-shell__sidebar {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell[data-inspector-open="true"] > .app-shell__workspace {
+    display: none;
+  }
+
+  .app-shell__inspector {
+    flex: 1;
+    width: 100%;
+
+    border-left: 0;
   }
 }

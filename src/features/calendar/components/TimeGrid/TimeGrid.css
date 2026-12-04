@@ -1,0 +1,74 @@
+.time-grid {
+  --time-grid-hour-height: 64px;
+  --time-grid-gutter: 56px;
+  --time-grid-columns: 7;
+}
+
+.time-grid[data-view="day"] {
+  --time-grid-columns: 1;
+}
+
+.time-grid__header,
+.time-grid__body {
+  display: grid;
+  grid-template-columns:
+    var(--time-grid-gutter)
+    repeat(var(--time-grid-columns), minmax(0, 1fr));
+}
+
+.time-grid__day {
+  position: relative;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+}
+
+.time-grid__day:last-child {
+  border-right: 0;
+}
+
+.time-grid__slot {
+  position: relative;
+  height: var(--time-grid-hour-height);
+  border-bottom: 1px solid var(--border);
+}
+
+.time-grid__slot::after {
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px dashed var(--border);
+  opacity: 0.6;
+  content: "";
+}
+
+.time-grid__events {
+  position: absolute;
+  inset: 0 3px;
+  pointer-events: none;
+}
+
+.time-grid__now::before {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: inherit;
+  content: "";
+}
+
+@media (hover: hover) {
+  .time-grid__slot:hover {
+    background: var(--surface-hover);
+  }
+}
+
+@media (max-width: 767px) {
+  .time-grid {
+    --time-grid-gutter: 44px;
+  }
+
+  .time-grid[data-view="week"] .time-grid__content {
+    min-width: 740px;
+  }
+}
