@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import type { TimeGridView } from "../calendar.types";
+import { getDateKey } from "./calendarDate";
+import { getCalendarPeriodLabel, getVisibleDays, movePeriod } from "./calendarPeriod";
+
+const keys = (anchor: Date, view: TimeGridView) => getVisibleDays(anchor, view).map(getDateKey);
+const views: [TimeGridView, number][] = [
+  ["day", 1],
+  [2, 2],
+  [3, 3],
+  [4, 4],
+  [5, 5],
+  [6, 6],
+  ["week", 7],
+];
+
+describe("calendar periods", () => {
+  it.each(views)("renders and moves the %s view by %i days", (view, count) => {
+    const anchor = new Date(2026, 11, 9);
+
+    expect(keys(anchor, view)).toHaveLength(count);
+    expect(movePeriod(anchor, view, 1)).toEqual(new Date(2026, 11, 9 + count));
+    expect(movePeriod(anchor, view, -1)).toEqual(new Date(2026, 11, 9 - count));
+  });
+
+  it("starts custom ranges on the anchor and weeks on Monday", () => {
+    const wednesday = new Date(2026, 11, 9);
+
+    expect(keys(wednesday, 3)[0]).toBe("2026-12-09");
+    expect(keys(wednesday, "week")[0]).toBe("2026-12-07");
+  });
+
+  it("crosses year and leap day boundaries", () => {
+    expect(keys(new Date(2026, 11, 30), 4)).toEqual([
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+    ]);
+    expect(keys(new Date(2028, 1, 28), 3)).toEqual(["2028-02-28", "2028-02-29", "2028-03-01"]);
+    expect(movePeriod(new Date(2028, 0, 31), "month", 1)).toEqual(new Date(2028, 1, 29));
+  });
+
+  it.each([new Date(2026, 2, 7), new Date(2026, 2, 28), new Date(2026, 9, 24)])(
+    "keeps calendar days across DST around %s",
+    (anchor) => {
+      const days = getVisibleDays(anchor, 3);
+
+      expect(days.map((day) => day.getHours())).toEqual([0, 0, 0]);
+      expect(new Set(days.map(getDateKey)).size).toBe(3);
+      expect(movePeriod(movePeriod(anchor, 3, 1), 3, -1)).toEqual(anchor);
+    },
+  );
+
+  it("formats a range across years", () => {
+    const label = getCalendarPeriodLabel(new Date(2026, 11, 31), 2);
+
+    expect(label).toContain("Dec 31, 2026");
+    expect(label).toContain("Jan 1, 2027");
+  });
+});

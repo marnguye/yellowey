@@ -3,6 +3,8 @@ export type { ButtonProps, ButtonVariant, ControlSize } from "./Button";
 export { Checkbox } from "./Checkbox";
 export type { CheckboxProps } from "./Checkbox";
 export { Dialog } from "./Dialog";
+export { DatePicker } from "./DatePicker";
+export type { DatePickerProps } from "./DatePicker";
 export { DropdownMenu } from "./DropdownMenu";
 export type { DropdownMenuItem } from "./DropdownMenu";
 export { IconButton } from "./IconButton";

@@ -1,0 +1,107 @@
+const CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function createLocalDate(year: number, month: number, day: number): Date {
+  const date = new Date(0);
+
+  date.setFullYear(year, month, day);
+  date.setHours(0, 0, 0, 0);
+
+  return date;
+}
+
+export function isCalendarDate(value: string): boolean {
+  if (!CALENDAR_DATE_PATTERN.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function calendarDateToLocalDate(value: string): Date {
+  if (!isCalendarDate(value)) {
+    throw new Error("Invalid calendar date.");
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  return createLocalDate(year, month - 1, day);
+}
+
+export function getToday(): Date {
+  const now = new Date();
+
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+export function addDays(date: Date, amount: number): Date {
+  const result = new Date(date);
+
+  result.setDate(result.getDate() + amount);
+
+  return result;
+}
+
+export function startOfMonth(date: Date): Date {
+  return createLocalDate(date.getFullYear(), date.getMonth(), 1);
+}
+
+export function endOfMonth(date: Date): Date {
+  return createLocalDate(date.getFullYear(), date.getMonth() + 1, 0);
+}
+
+export function isSameDay(first: Date, second: Date): boolean {
+  return (
+    first.getFullYear() === second.getFullYear() &&
+    first.getMonth() === second.getMonth() &&
+    first.getDate() === second.getDate()
+  );
+}
+
+export function isSameMonth(first: Date, second: Date): boolean {
+  return first.getFullYear() === second.getFullYear() && first.getMonth() === second.getMonth();
+}
+
+export function addMonths(date: Date, amount: number): Date {
+  const target = createLocalDate(date.getFullYear(), date.getMonth() + amount, 1);
+
+  target.setDate(Math.min(date.getDate(), endOfMonth(target).getDate()));
+
+  return target;
+}
+
+export function startOfWeek(date: Date): Date {
+  return addDays(date, -((date.getDay() + 6) % 7));
+}
+
+export function getMonthDays(date: Date): Date[] {
+  const firstDay = startOfWeek(startOfMonth(date));
+
+  return Array.from({ length: 42 }, (_, index) => addDays(firstDay, index));
+}
+
+export function getMonthGridDays(date: Date): Date[] {
+  const firstDay = startOfMonth(date);
+  const lastDay = endOfMonth(date);
+  const gridStart = startOfWeek(firstDay);
+  const gridEnd = addDays(startOfWeek(lastDay), 6);
+  const days: Date[] = [];
+
+  for (let current = gridStart; current <= gridEnd; current = addDays(current, 1)) {
+    days.push(current);
+  }
+
+  return days;
+}
+
+export function getDateKey(date: Date): string {
+  const year = String(date.getFullYear()).padStart(4, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+export function isWeekend(date: Date): boolean {
+  return date.getDay() === 0 || date.getDay() === 6;
+}

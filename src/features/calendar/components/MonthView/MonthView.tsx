@@ -2,7 +2,8 @@ import { useMemo, useRef } from "react";
 import type { KeyboardEvent } from "react";
 
 import type { CalendarEvent } from "../../../events/event.types";
-import { indexEventsByDate } from "../../../events/utils/eventIndex";
+import { getEventsForDay } from "../../../events/utils/eventRange";
+import { formatDateInput } from "../../../events/utils/eventDate";
 
 import {
   addDays,
@@ -21,6 +22,10 @@ interface MonthViewProps {
   events: readonly CalendarEvent[];
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date) => void;
+  onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
+  onChangeView: (view: "day") => void;
+  onShowSchedule?: () => void;
+  selectedEventId: string | null;
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -37,14 +42,31 @@ const timeFormatter = new Intl.DateTimeFormat("en-GB", {
 
 const MAX_VISIBLE_EVENTS = 3;
 
-export function MonthView({ selectedDate, events, onSelectDate, onCreateEvent }: MonthViewProps) {
+export function MonthView({
+  selectedDate,
+  events,
+  onSelectDate,
+  onCreateEvent,
+  onSelectEvent,
+  onChangeView,
+  onShowSchedule,
+  selectedEventId,
+}: MonthViewProps) {
   const gridRef = useRef<HTMLDivElement>(null);
 
   const today = getToday();
   const days = getMonthGridDays(selectedDate);
   const weeks = days.length / 7;
 
-  const eventsByDate = useMemo(() => indexEventsByDate(events), [events]);
+  const eventsByDate = useMemo(() => {
+    const result = new Map<string, CalendarEvent[]>();
+
+    for (const date of getMonthGridDays(selectedDate)) {
+      result.set(getDateKey(date), getEventsForDay(events, date));
+    }
+
+    return result;
+  }, [events, selectedDate]);
 
   function handleDayKeyDown(event: KeyboardEvent<HTMLButtonElement>, date: Date) {
     if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -91,11 +113,11 @@ export function MonthView({ selectedDate, events, onSelectDate, onCreateEvent }:
       aria-label="Month calendar"
     >
       <div
-        className="grid shrink-0 grid-cols-7 border-b border-border text-xs font-medium text-secondary select-none"
+        className="grid shrink-0 grid-cols-7 text-xs font-medium text-secondary select-none"
         aria-hidden="true"
       >
         {WEEKDAYS.map((day) => (
-          <span className="px-3 py-2 text-center max-[768px]:px-0" key={day}>
+          <span className="px-3 py-2 text-center compact:px-0 compact:py-1" key={day}>
             {day}
           </span>
         ))}
@@ -122,52 +144,98 @@ export function MonthView({ selectedDate, events, onSelectDate, onCreateEvent }:
           const remainingEvents = dayEvents.length - visibleEvents.length;
 
           return (
-            <button
+            <div
               key={key}
-              type="button"
-              className="month-view__day group relative flex min-h-0 min-w-0 flex-col items-stretch gap-1 overflow-hidden border-0 border-b border-r border-border bg-background p-2 text-left text-primary cursor-pointer data-[weekend=true]:bg-surface-muted data-[outside=true]:text-tertiary focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus max-[768px]:p-1"
+              className="month-view__day relative flex min-h-0 min-w-0 flex-col items-stretch gap-1 overflow-hidden border-b border-r border-border bg-background p-2 text-primary data-[weekend=true]:bg-surface-muted data-[outside=true]:text-tertiary compact:gap-0.5 compact:border-r-0 compact:p-0.5"
               data-selected={selected}
               data-today={currentDay}
               data-outside={outside}
               data-weekend={isWeekend(date)}
-              aria-label={`${dateFormatter.format(date)}, ` + `${dayEvents.length} events`}
-              aria-pressed={selected}
-              aria-current={currentDay ? "date" : undefined}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onSelectDate(date)}
+              data-gesture="day"
+              data-date={key}
               onDoubleClick={() => onCreateEvent(date)}
-              onKeyDown={(event) => handleDayKeyDown(event, date)}
             >
-              <span className="flex min-h-6 items-center max-[768px]:justify-center">
-                <span className="month-view__day-number inline-flex size-[26px] items-center justify-center rounded-control border border-transparent text-sm tabular-nums group-data-[today=true]:border-strong group-data-[today=true]:font-semibold group-aria-pressed:!border-transparent group-aria-pressed:bg-accent group-aria-pressed:font-semibold group-aria-pressed:text-accent-foreground">
+              <button
+                type="button"
+                className="month-view__date-button group flex min-h-6 shrink-0 items-center border-0 bg-transparent p-0 text-left text-primary cursor-pointer focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus compact:justify-center"
+                aria-label={`${dateFormatter.format(date)}, ${dayEvents.length} events`}
+                aria-pressed={selected}
+                aria-current={currentDay ? "date" : undefined}
+                data-today={currentDay}
+                data-outside={outside}
+                data-gesture-pass
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onSelectDate(date)}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  onCreateEvent(date);
+                }}
+                onKeyDown={(event) => handleDayKeyDown(event, date)}
+              >
+                <span className="month-view__day-number inline-flex size-[26px] items-center justify-center rounded-control text-sm tabular-nums group-data-[outside=true]:text-tertiary group-data-[today=true]:bg-accent-subtle group-data-[today=true]:font-semibold group-aria-pressed:!bg-accent group-aria-pressed:font-semibold group-aria-pressed:text-accent-foreground">
                   {date.getDate()}
                 </span>
-              </span>
+              </button>
 
-              <span className="flex min-w-0 flex-col gap-[3px] overflow-hidden">
+              <div className="flex min-w-0 flex-col gap-[3px] overflow-hidden">
                 {visibleEvents.map((event) => (
-                  <span
+                  <button
                     key={event.id}
-                    className="flex min-w-0 items-center gap-[5px] overflow-hidden rounded-sm bg-event-yellow px-[5px] py-[3px] text-xs leading-tight text-event-yellow-text max-[768px]:p-[3px]"
+                    data-event-id={event.id}
+                    type="button"
+                    className="month-view__event flex min-w-0 items-center gap-[5px] overflow-hidden rounded-sm border-0 bg-event-yellow px-[5px] py-[3px] text-left text-xs leading-tight text-event-yellow-text cursor-pointer hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[selected=true]:ring-2 data-[selected=true]:ring-focus compact:gap-0 compact:px-0.5 compact:py-px compact:text-[0.625rem]"
+                    data-selected={event.id === selectedEventId}
+                    aria-pressed={event.id === selectedEventId}
                     title={event.title}
+                    aria-label={`${(event.allDay ? event.startsAt : formatDateInput(new Date(event.startsAt))) < key ? "Continues, " : ""}${event.allDay ? "All day" : timeFormatter.format(new Date(event.startsAt))} ${event.title}`}
+                    onClick={(eventClick) => {
+                      eventClick.stopPropagation();
+                      onSelectEvent(event, date);
+                    }}
+                    onDoubleClick={(eventClick) => {
+                      eventClick.stopPropagation();
+                      onSelectEvent(event, date, true);
+                    }}
                   >
-                    <span className="shrink-0 tabular-nums max-[768px]:hidden">
-                      {timeFormatter.format(new Date(event.startsAt))}
-                    </span>
+                    {(event.allDay ? event.startsAt : formatDateInput(new Date(event.startsAt))) <
+                      key && (
+                      <span className="shrink-0 compact:hidden" aria-hidden="true">
+                        ↳
+                      </span>
+                    )}
+                    {!event.allDay && formatDateInput(new Date(event.startsAt)) === key && (
+                      <span className="shrink-0 tabular-nums compact:hidden">
+                        {timeFormatter.format(new Date(event.startsAt))}
+                      </span>
+                    )}
 
-                    <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium">
+                    <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium compact:text-clip">
                       {event.title}
                     </span>
-                  </span>
+                  </button>
                 ))}
 
                 {remainingEvents > 0 && (
-                  <span className="overflow-hidden whitespace-nowrap px-[5px] text-xs text-secondary max-[768px]:px-0 max-[768px]:text-[0.6875rem]">
+                  <button
+                    type="button"
+                    className="min-h-6 self-start border-0 bg-transparent px-[5px] text-left text-xs text-secondary cursor-pointer hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus compact:px-0 compact:text-[0.6875rem]"
+                    aria-label={`${remainingEvents} more events on ${dateFormatter.format(date)}`}
+                    onDoubleClick={(event) => event.stopPropagation()}
+                    onClick={() => {
+                      onSelectDate(date);
+
+                      if (onShowSchedule) {
+                        onShowSchedule();
+                      } else {
+                        onChangeView("day");
+                      }
+                    }}
+                  >
                     +{remainingEvents} more
-                  </span>
+                  </button>
                 )}
-              </span>
-            </button>
+              </div>
+            </div>
           );
         })}
       </div>

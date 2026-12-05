@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   addMonths,
+  calendarDateToLocalDate,
   getDateKey,
   getMonthDays,
   getMonthGridDays,
@@ -68,5 +69,9 @@ describe("calendar date utilities", () => {
 
   it("generates local calendar date keys", () => {
     expect(getDateKey(new Date(2026, 11, 4))).toBe("2026-12-04");
+  });
+
+  it("preserves four-digit dates before year 100", () => {
+    expect(getDateKey(calendarDateToLocalDate("0099-02-28"))).toBe("0099-02-28");
   });
 });

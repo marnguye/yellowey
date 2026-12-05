@@ -13,6 +13,7 @@ describe("useKeyboard", () => {
   function setup(enabled = true) {
     const nextDay = vi.fn();
     const startOfMonth = vi.fn();
+    const escape = vi.fn();
 
     const commands: CommandRegistry = {
       "calendar.nextDay": {
@@ -23,6 +24,10 @@ describe("useKeyboard", () => {
         label: "Start of month",
         execute: startOfMonth,
       },
+      "event.escape": {
+        label: "Escape inspector",
+        execute: escape,
+      },
     };
 
     const hook = renderHook(() => useKeyboard({ commands, enabled }));
@@ -30,6 +35,7 @@ describe("useKeyboard", () => {
     return {
       nextDay,
       startOfMonth,
+      escape,
       ...hook,
     };
   }
@@ -69,6 +75,23 @@ describe("useKeyboard", () => {
     const { nextDay } = setup(false);
 
     fireEvent.keyDown(window, { key: "l" });
+
+    expect(nextDay).not.toHaveBeenCalled();
+  });
+
+  it("keeps Escape available when Vim shortcuts are disabled", () => {
+    const { escape } = setup(false);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(escape).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores composing and repeated character key presses", () => {
+    const { nextDay } = setup();
+
+    fireEvent.keyDown(window, { key: "l", isComposing: true });
+    fireEvent.keyDown(window, { key: "l", repeat: true });
 
     expect(nextDay).not.toHaveBeenCalled();
   });

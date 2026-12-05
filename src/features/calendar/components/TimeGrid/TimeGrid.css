@@ -1,19 +1,44 @@
 .time-grid {
   --time-grid-hour-height: 64px;
   --time-grid-gutter: 56px;
-  --time-grid-columns: 7;
+  container-type: inline-size;
 }
 
-.time-grid[data-view="day"] {
-  --time-grid-columns: 1;
-}
-
-.time-grid__header,
+.time-grid__header-days,
+.time-grid__all-day,
 .time-grid__body {
   display: grid;
   grid-template-columns:
     var(--time-grid-gutter)
     repeat(var(--time-grid-columns), minmax(0, 1fr));
+}
+
+.time-grid__all-day {
+  border-top: 1px solid var(--border);
+}
+
+.time-grid__all-day-gutter,
+.time-grid__all-day-day {
+  min-width: 0;
+  min-height: 30px;
+  border-right: 1px solid var(--border);
+}
+
+.time-grid__all-day-day {
+  display: flex;
+  max-height: 76px;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.time-grid__all-day-day:last-child {
+  border-right: 0;
+}
+
+.time-grid__all-day-event {
+  flex: none;
 }
 
 .time-grid__day {
@@ -24,6 +49,10 @@
 
 .time-grid__day:last-child {
   border-right: 0;
+}
+
+.time-grid__day[data-armed="true"] {
+  background: var(--accent-subtle);
 }
 
 .time-grid__slot {
@@ -63,12 +92,63 @@
   }
 }
 
-@media (max-width: 767px) {
-  .time-grid {
-    --time-grid-gutter: 44px;
+.time-grid__scroll {
+  scrollbar-width: thin;
+}
+
+@media (width <= 768px) {
+  .time-grid__scroll {
+    scrollbar-width: none;
   }
 
-  .time-grid[data-view="week"] .time-grid__content {
-    min-width: 740px;
+  .time-grid__scroll::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (width <= 768px), (height <= 500px) {
+  .time-grid__all-day-gutter,
+  .time-grid__all-day-day,
+  .time-grid__day {
+    border-right: 0;
+  }
+}
+
+@container (width <= 600px) {
+  .time-grid__header-days,
+  .time-grid__all-day,
+  .time-grid__body {
+    --time-grid-gutter: 40px;
+  }
+
+  .time-grid__hour {
+    padding-inline: 2px;
+    font-size: 0.6875rem;
+  }
+
+  .time-grid__events {
+    inset: 0 1px;
+  }
+
+  .time-grid__event {
+    padding: 1px 2px;
+    font-size: 0.6875rem;
+  }
+
+  .time-grid:not([data-days="1"], [data-days="2"]) .time-grid__event-time {
+    display: none;
+  }
+
+  .time-grid:not([data-days="1"], [data-days="2"], [data-days="3"]) .time-grid__event-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (height <= 500px) {
+  .time-grid__day-header {
+    flex-direction: row;
+    gap: 4px;
+    min-height: 44px;
   }
 }

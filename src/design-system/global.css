@@ -1,6 +1,17 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+@custom-variant short (@media (height <= 500px));
+
+@custom-variant compact {
+  @media (width <= 768px) {
+    @slot;
+  }
+  @media (height <= 500px) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -78,9 +89,23 @@
   html,
   body,
   #root {
-    min-width: 20rem;
-    min-height: 100%;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
     margin: 0;
+  }
+
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  #root {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   html {
@@ -93,8 +118,6 @@
   }
 
   body {
-    min-height: 100vh;
-    min-height: 100dvh;
     font-family: var(--font-family-sans);
     font-size: var(--font-size-md);
     font-weight: var(--ds-font-weight-regular);
@@ -109,6 +132,67 @@
   *:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .ds-field {
+    border: 0;
+    border-radius: var(--ds-radius-control);
+    background-color: var(--surface-muted);
+    color: var(--text-primary);
+    box-shadow: none;
+    caret-color: var(--text-primary);
+  }
+
+  .ds-field[data-field-variant="inline"] {
+    background-color: transparent;
+  }
+
+  .ds-field:hover:not(:disabled),
+  .ds-field:focus {
+    background-color: var(--surface-hover);
+  }
+
+  .ds-field:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    background-color: color-mix(in srgb, var(--text-primary) 12%, var(--background));
+  }
+
+  .ds-field[data-state="open"] {
+    background-color: var(--surface-hover);
+  }
+
+  .ds-field[aria-invalid="true"] {
+    background-color: var(--status-danger-subtle);
+  }
+
+  .ds-field:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .ds-field::placeholder {
+    color: var(--text-tertiary);
+  }
+}
+
+.calendar-gestures {
+  touch-action: pan-y pinch-zoom;
+}
+
+@media (pointer: coarse) {
+  .calendar-surface {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ds-field:focus-visible {
+    outline: 2px solid Highlight;
   }
 }
 

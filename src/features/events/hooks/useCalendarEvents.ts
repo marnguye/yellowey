@@ -23,16 +23,13 @@ export function useCalendarEvents() {
   const updateEvent = useCallback((id: string, input: UpdateEventInput) => {
     const validated = validateEvent(input);
 
-    setEvents((current) =>
-      current.map((event) =>
-        event.id === id
-          ? {
-              ...event,
-              ...validated,
-            }
-          : event,
-      ),
-    );
+    setEvents((current) => {
+      if (!current.some((event) => event.id === id)) {
+        return current;
+      }
+
+      return current.map((event) => (event.id === id ? { ...validated, id: event.id } : event));
+    });
   }, []);
 
   const deleteEvent = useCallback((id: string) => {

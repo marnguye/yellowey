@@ -9,21 +9,27 @@ import { Timeline } from "../Timeline/Timeline";
 interface CalendarSidebarProps {
   selectedDate: Date;
   events: readonly CalendarEvent[];
+  selectedEventId: string | null;
+  createDisabled: boolean;
   vimEnabled: boolean;
   onSelectDate: (date: Date) => void;
   onPreviousMonth: () => void;
   onNextMonth: () => void;
   onCreateEvent: () => void;
+  onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
 }
 
 export function CalendarSidebar({
   selectedDate,
   events,
+  selectedEventId,
+  createDisabled,
   vimEnabled,
   onSelectDate,
   onPreviousMonth,
   onNextMonth,
   onCreateEvent,
+  onSelectEvent,
 }: CalendarSidebarProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -32,11 +38,20 @@ export function CalendarSidebar({
       </div>
 
       <div className="px-3 pb-2">
-        <Button variant="accent" className="w-full justify-start" onClick={onCreateEvent}>
+        <Button
+          variant="accent"
+          className="w-full justify-start"
+          disabled={createDisabled}
+          onClick={onCreateEvent}
+        >
           <Plus aria-hidden="true" />
           <span>New event</span>
 
-          {vimEnabled && <kbd className="ml-auto font-mono text-xs opacity-70">a</kbd>}
+          {vimEnabled && (
+            <kbd aria-hidden="true" className="ml-auto font-mono text-xs opacity-70">
+              a
+            </kbd>
+          )}
         </Button>
       </div>
 
@@ -47,7 +62,12 @@ export function CalendarSidebar({
         onNextMonth={onNextMonth}
       />
 
-      <Timeline selectedDate={selectedDate} events={events} />
+      <Timeline
+        selectedDate={selectedDate}
+        events={events}
+        selectedEventId={selectedEventId}
+        onSelectEvent={onSelectEvent}
+      />
 
       <section className="mx-3 border-t border-border px-1 py-4" aria-label="Calendars">
         <h2 className="mb-2 text-xs font-medium text-secondary">Calendars</h2>

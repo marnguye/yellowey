@@ -137,7 +137,7 @@ export function MiniCalendar({
             <button
               key={index}
               type="button"
-              className="relative grid aspect-square w-full min-w-0 place-items-center rounded-control border border-transparent bg-transparent p-0 text-sm tabular-nums text-primary cursor-pointer hover:bg-surface-hover focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[outside=true]:text-tertiary data-[today=true]:border-strong data-[today=true]:font-semibold aria-pressed:border-transparent aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
+              className="relative grid aspect-square w-full min-w-0 place-items-center rounded-control border border-transparent bg-transparent p-0 text-sm tabular-nums text-primary cursor-pointer hover:bg-surface-hover focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[outside=true]:text-tertiary data-[today=true]:bg-accent-subtle data-[today=true]:font-semibold aria-pressed:!bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
               data-outside={outside}
               data-today={currentDay}
               aria-pressed={selected}

@@ -1,26 +1,53 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { CommandRegistry } from "../../../app/commands/command.types";
 import type { CalendarView } from "../calendar.types";
 
-import { addDays, addMonths, endOfMonth, getToday, startOfMonth } from "../utils/calendarDate";
-
-function movePeriod(date: Date, view: CalendarView, direction: -1 | 1): Date {
-  switch (view) {
-    case "day":
-      return addDays(date, direction);
-
-    case "week":
-      return addDays(date, direction * 7);
-
-    case "month":
-      return addMonths(date, direction);
-  }
-}
+import {
+  addDays,
+  addMonths,
+  endOfMonth,
+  getDateKey,
+  getToday,
+  startOfMonth,
+} from "../utils/calendarDate";
+import { CUSTOM_DAY_COUNTS, getVisibleDays, movePeriod } from "../utils/calendarPeriod";
 
 export function useCalendarNavigation() {
-  const [selectedDate, setSelectedDate] = useState(getToday);
-  const [view, setView] = useState<CalendarView>("month");
+  const [{ selectedDate, anchorDate }, setDates] = useState(() => {
+    const today = getToday();
+
+    return { selectedDate: today, anchorDate: today };
+  });
+  const [view, setViewState] = useState<CalendarView>("month");
+
+  const setSelectedDate = useCallback((next: Date | ((date: Date) => Date)) => {
+    setDates((current) => {
+      const date = typeof next === "function" ? next(current.selectedDate) : next;
+
+      return { selectedDate: date, anchorDate: date };
+    });
+  }, []);
+
+  const selectVisibleDate = useCallback(
+    (date: Date) => {
+      setDates((current) => {
+        const visible =
+          view !== "month" &&
+          getVisibleDays(current.anchorDate, view).some(
+            (day) => getDateKey(day) === getDateKey(date),
+          );
+
+        return { selectedDate: date, anchorDate: visible ? current.anchorDate : date };
+      });
+    },
+    [view],
+  );
+
+  const setView = useCallback((next: CalendarView) => {
+    setViewState(next);
+    setDates((current) => ({ ...current, anchorDate: current.selectedDate }));
+  }, []);
 
   const commands = useMemo<CommandRegistry>(
     () => ({
@@ -93,13 +120,22 @@ export function useCalendarNavigation() {
         label: "Month view",
         execute: () => setView("month"),
       },
+
+      ...Object.fromEntries(
+        CUSTOM_DAY_COUNTS.map((count) => [
+          `calendar.view.${count}days`,
+          { label: `${count} day view`, execute: () => setView(count) },
+        ]),
+      ),
     }),
-    [view],
+    [view, setView, setSelectedDate],
   );
 
   return {
     selectedDate,
+    anchorDate,
     setSelectedDate,
+    selectVisibleDate,
     view,
     setView,
     commands,

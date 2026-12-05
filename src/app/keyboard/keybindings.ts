@@ -26,6 +26,13 @@ export const VIM_KEYBINDINGS: readonly Keybinding[] = [
   { keys: ["d"], command: "calendar.view.day" },
   { keys: ["w"], command: "calendar.view.week" },
   { keys: ["m"], command: "calendar.view.month" },
+  { keys: ["2"], command: "calendar.view.2days" },
+  { keys: ["3"], command: "calendar.view.3days" },
+  { keys: ["4"], command: "calendar.view.4days" },
+  { keys: ["5"], command: "calendar.view.5days" },
+  { keys: ["6"], command: "calendar.view.6days" },
 
   { keys: ["a"], command: "event.create" },
+  { keys: ["e"], command: "event.edit" },
+  { keys: ["x"], command: "event.delete" },
 ];

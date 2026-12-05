@@ -30,10 +30,6 @@ interface UseKeyboardOptions {
 
 export function useKeyboard({ commands, enabled }: UseKeyboardOptions) {
   useEffect(() => {
-    if (!enabled) {
-      return;
-    }
-
     let pendingKeys: string[] = [];
     let lastKeyAt: number | null = null;
 
@@ -63,8 +59,34 @@ export function useKeyboard({ commands, enabled }: UseKeyboardOptions) {
         return;
       }
 
-      if (event.key === "Escape" || event.key.length !== 1) {
+      if (event.key === "Escape") {
         resetSequence();
+
+        if (event.repeat) {
+          return;
+        }
+
+        const command = commands["event.escape"];
+
+        if (command && command.enabled !== false) {
+          event.preventDefault();
+          command.execute();
+        }
+
+        return;
+      }
+
+      if (!enabled) {
+        resetSequence();
+        return;
+      }
+
+      if (event.key.length !== 1) {
+        resetSequence();
+        return;
+      }
+
+      if (event.repeat) {
         return;
       }
 
@@ -72,10 +94,6 @@ export function useKeyboard({ commands, enabled }: UseKeyboardOptions) {
 
       if (lastKeyAt !== null && now - lastKeyAt > SEQUENCE_TIMEOUT) {
         resetSequence();
-      }
-
-      if (event.repeat && pendingKeys.length > 0) {
-        return;
       }
 
       let candidate = [...pendingKeys, event.key];
@@ -106,10 +124,6 @@ export function useKeyboard({ commands, enabled }: UseKeyboardOptions) {
         return;
       }
 
-      if (event.repeat) {
-        return;
-      }
-
       pendingKeys = candidate;
       lastKeyAt = now;
 
@@ -122,7 +136,9 @@ export function useKeyboard({ commands, enabled }: UseKeyboardOptions) {
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+
       window.removeEventListener("blur", resetSequence);
+
       document.removeEventListener("focusin", resetSequence);
     };
   }, [commands, enabled]);

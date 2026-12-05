@@ -13,7 +13,11 @@ export type CommandId =
   | "calendar.view.day"
   | "calendar.view.week"
   | "calendar.view.month"
-  | "event.create";
+  | `calendar.view.${2 | 3 | 4 | 5 | 6}days`
+  | "event.create"
+  | "event.edit"
+  | "event.delete"
+  | "event.escape";
 
 export interface Command {
   label: string;

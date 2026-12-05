@@ -29,6 +29,10 @@ function getEventSegments(date: Date, events: readonly CalendarEvent[]): EventSe
   const segments: EventSegment[] = [];
 
   for (const event of events) {
+    if (event.allDay) {
+      continue;
+    }
+
     const start = new Date(event.startsAt);
     const end = new Date(event.endsAt);
 

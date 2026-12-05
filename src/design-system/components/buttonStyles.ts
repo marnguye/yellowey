@@ -2,11 +2,13 @@ import type { ButtonVariant, ControlSize } from "./Button";
 
 const variants: Record<ButtonVariant, string> = {
   accent:
-    "border-accent bg-accent text-accent-foreground hover:brightness-[0.96] active:brightness-90",
-  neutral: "border-border bg-surface text-primary hover:bg-surface-hover active:bg-accent-subtle",
+    "border-transparent bg-accent text-accent-foreground hover:brightness-[0.96] active:brightness-90",
+  neutral:
+    "border-transparent bg-surface-muted text-primary hover:bg-surface-hover active:bg-accent-subtle",
   quiet:
     "border-transparent bg-transparent text-primary hover:bg-surface-hover active:bg-accent-subtle",
-  danger: "border-danger bg-surface text-danger hover:bg-surface-hover active:bg-accent-subtle",
+  danger:
+    "border-transparent bg-danger-subtle text-danger hover:brightness-95 active:brightness-90",
 };
 
 const sizes: Record<ControlSize, string> = {

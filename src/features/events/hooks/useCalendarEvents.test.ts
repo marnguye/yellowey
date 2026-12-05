@@ -107,4 +107,34 @@ describe("useCalendarEvents", () => {
       });
     }).toThrow("End time must be after start time.");
   });
+
+  it("rejects malformed timestamps before changing application state", () => {
+    const { result } = renderHook(useCalendarEvents);
+
+    expect(() =>
+      result.current.createEvent({
+        ...validEvent,
+        startsAt: "2026-02-30T09:00:00Z",
+      }),
+    ).toThrow("Invalid event date or time.");
+    expect(result.current.events).toEqual([]);
+  });
+
+  it("leaves the event unchanged when an update fails validation", () => {
+    const { result } = renderHook(useCalendarEvents);
+
+    act(() => {
+      result.current.createEvent(validEvent);
+    });
+    const original = result.current.events[0];
+
+    expect(() =>
+      result.current.updateEvent(original.id, {
+        ...validEvent,
+        title: "Invalid update",
+        endsAt: validEvent.startsAt,
+      }),
+    ).toThrow("End time must be after start time.");
+    expect(result.current.events).toEqual([original]);
+  });
 });
