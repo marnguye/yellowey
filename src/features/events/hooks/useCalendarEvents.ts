@@ -1,45 +1,76 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CalendarEvent, CreateEventInput, UpdateEventInput } from "../event.types";
+import type { EventRepository } from "../repositories/eventRepository";
 
+import { errorMessage } from "../utils/errorMessage";
 import { validateEvent } from "../utils/eventValidation";
 
-export function useCalendarEvents() {
+type LoadState =
+  { status: "loading" } | { status: "ready" } | { status: "failed"; message: string };
+
+export function useCalendarEvents(repository: EventRepository) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const createEvent = useCallback((input: CreateEventInput): CalendarEvent => {
-    const validated = validateEvent(input);
-
-    const event: CalendarEvent = {
-      ...validated,
-      id: crypto.randomUUID(),
-    };
-
-    setEvents((current) => [...current, event]);
-
-    return event;
+  const enqueue = useCallback(<T>(operation: () => Promise<T>): Promise<T> => {
+    const result = queue.current.then(operation);
+    queue.current = result.catch(() => undefined);
+    return result;
   }, []);
 
-  const updateEvent = useCallback((id: string, input: UpdateEventInput) => {
-    const validated = validateEvent(input);
+  const load = useCallback(
+    () =>
+      enqueue(async () => {
+        setEvents(await repository.list());
+        setLoadState({ status: "ready" });
+      }).catch((error: unknown) => {
+        setLoadState({
+          status: "failed",
+          message: errorMessage(error, "Unable to load events."),
+        });
+      }),
+    [enqueue, repository],
+  );
 
-    setEvents((current) => {
-      if (!current.some((event) => event.id === id)) {
-        return current;
-      }
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-      return current.map((event) => (event.id === id ? { ...validated, id: event.id } : event));
-    });
-  }, []);
+  const retry = useCallback(() => {
+    setLoadState({ status: "loading" });
+    void load();
+  }, [load]);
 
-  const deleteEvent = useCallback((id: string) => {
-    setEvents((current) => current.filter((event) => event.id !== id));
-  }, []);
+  const createEvent = useCallback(
+    (input: CreateEventInput) =>
+      enqueue(async () => {
+        const saved = await repository.create(validateEvent(input));
+        setEvents((current) => [...current, saved]);
+        return saved;
+      }),
+    [enqueue, repository],
+  );
 
-  return {
-    events,
-    createEvent,
-    updateEvent,
-    deleteEvent,
-  };
+  const updateEvent = useCallback(
+    (id: string, input: UpdateEventInput) =>
+      enqueue(async () => {
+        const saved = await repository.update(id, validateEvent(input));
+        setEvents((current) => current.map((event) => (event.id === id ? saved : event)));
+        return saved;
+      }),
+    [enqueue, repository],
+  );
+
+  const deleteEvent = useCallback(
+    (id: string) =>
+      enqueue(async () => {
+        await repository.delete(id);
+        setEvents((current) => current.filter((event) => event.id !== id));
+      }),
+    [enqueue, repository],
+  );
+
+  return { events, loadState, retry, createEvent, updateEvent, deleteEvent };
 }

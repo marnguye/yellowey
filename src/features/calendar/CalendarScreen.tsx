@@ -2,16 +2,17 @@ import { useState } from "react";
 
 import { AppShell } from "../../app/layouts/AppShell";
 import { useCompactLayout } from "../../shared/useCompactLayout";
-import { EventInspector } from "../events/components/EventInspector/EventInspector";
-import type { CalendarEvent, CreateEventInput } from "../events/event.types";
+import type { CalendarEvent } from "../events/event.types";
 import { useCalendarEvents } from "../events/hooks/useCalendarEvents";
 import { useEventInspector } from "../events/hooks/useEventInspector";
-import { getEventStart } from "../events/utils/eventRange";
+import type { EventRepository } from "../events/repositories/eventRepository";
 import { CalendarCreateButton } from "./components/CalendarCreateButton/CalendarCreateButton";
 import { CalendarEventMenu } from "./components/CalendarEventMenu/CalendarEventMenu";
+import { CalendarInspector } from "./components/CalendarInspector/CalendarInspector";
 import { CalendarSchedulePanel } from "./components/CalendarSchedulePanel/CalendarSchedulePanel";
 import { CalendarSidebar } from "./components/CalendarSidebar/CalendarSidebar";
 import { CalendarStatusBar } from "./components/CalendarStatusBar/CalendarStatusBar";
+import { CalendarStorageNotice } from "./components/CalendarStorageNotice/CalendarStorageNotice";
 import { CalendarToolbar } from "./components/CalendarToolbar/CalendarToolbar";
 import { MonthView } from "./components/MonthView/MonthView";
 import { TimeGrid } from "./components/TimeGrid/TimeGrid";
@@ -20,7 +21,7 @@ import { useCalendarNavigation } from "./hooks/useCalendarNavigation";
 import { useCalendarTouch } from "./hooks/useCalendarTouch";
 import { getViewCommand } from "./utils/calendarViews";
 
-export function CalendarScreen() {
+export function CalendarScreen({ repository }: { repository: EventRepository }) {
   const [vimEnabled, setVimEnabled] = useState(true);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const compact = useCompactLayout();
@@ -28,7 +29,8 @@ export function CalendarScreen() {
   const { selectedDate, anchorDate, view, selectVisibleDate } = navigation;
   const inspector = useEventInspector();
   const { state, editing } = inspector;
-  const { events, createEvent, updateEvent, deleteEvent } = useCalendarEvents();
+  const store = useCalendarEvents(repository);
+  const { events } = store;
   const run = useCalendarCommands(navigation.commands, inspector, selectedDate, vimEnabled);
 
   const selectedEventId = state.mode === "details" || state.mode === "edit" ? state.eventId : null;
@@ -56,24 +58,6 @@ export function CalendarScreen() {
       selectVisibleDate(date);
       inspector.show(event.id, edit ? "edit" : "details");
     }
-  }
-
-  function reveal(event: CalendarEvent) {
-    const date = getEventStart(event);
-    date.setHours(0, 0, 0, 0);
-    selectVisibleDate(date);
-
-    if (!compact) {
-      inspector.show(event.id);
-      return;
-    }
-
-    inspector.close();
-    requestAnimationFrame(() => {
-      document.querySelector(`[data-event-id="${event.id}"]`)?.scrollIntoView?.({
-        block: "nearest",
-      });
-    });
   }
 
   const gridProps = {
@@ -124,23 +108,14 @@ export function CalendarScreen() {
       }
       inspector={
         state.mode !== "closed" ? (
-          <EventInspector
+          <CalendarInspector
             state={state}
+            inspector={inspector}
+            store={store}
             event={selectedEvent}
-            onClose={inspector.close}
-            onEdit={inspector.edit}
-            onCancelEdit={inspector.cancelEdit}
+            compact={compact}
+            onSelectDate={selectVisibleDate}
             onRequestDelete={() => run("event.delete")}
-            onCancelDelete={inspector.cancelDelete}
-            onCreate={(input: CreateEventInput) => reveal(createEvent(input))}
-            onUpdate={(id, input) => {
-              updateEvent(id, input);
-              reveal({ ...input, id });
-            }}
-            onDelete={(id) => {
-              deleteEvent(id);
-              inspector.close();
-            }}
           />
         ) : undefined
       }
@@ -177,6 +152,8 @@ export function CalendarScreen() {
         {compact && state.mode === "closed" && (
           <CalendarCreateButton onClick={() => run("event.create")} />
         )}
+
+        <CalendarStorageNotice loadState={store.loadState} onRetry={store.retry} />
 
         {menu && (
           <CalendarEventMenu

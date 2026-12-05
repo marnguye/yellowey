@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { createMemoryEventRepository } from "../events/repositories/memoryEventRepository";
 import { CalendarScreen } from "./CalendarScreen";
 
 beforeEach(() => {
@@ -42,7 +43,7 @@ async function selectCalendarView(view: "Day" | "Week" | "Month") {
 }
 
 it("creates an all-day event, opens it across views, edits it, and confirms deletion", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
 
@@ -197,7 +198,7 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
 });
 
 it("guards dirty drafts and submits timed events with Ctrl+Enter", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
 
@@ -260,7 +261,7 @@ it("guards dirty drafts and submits timed events with Ctrl+Enter", async () => {
 });
 
 it("opens MonthView events in details and edit modes without creating day events", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
 
@@ -306,7 +307,7 @@ it("opens MonthView events in details and edit modes without creating day events
 });
 
 it("keeps a clean Escape path and exposes event controls without nested buttons", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
 
@@ -341,7 +342,7 @@ it("keeps a clean Escape path and exposes event controls without nested buttons"
 });
 
 it("switches between calendar views using the dropdown", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   expect(screen.getByRole("region", { name: "Month calendar" })).toBeTruthy();
 
@@ -359,7 +360,7 @@ it("switches between calendar views using the dropdown", async () => {
 });
 
 it("selects a calendar view using a shortcut inside the dropdown", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   const trigger = screen.getByRole("combobox", { name: "Calendar view" });
 
@@ -381,7 +382,7 @@ it("selects a calendar view using a shortcut inside the dropdown", async () => {
 });
 
 it("switches calendar views with global Vim shortcuts", () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "d" });
 
@@ -409,7 +410,7 @@ it("switches calendar views with global Vim shortcuts", () => {
 });
 
 it("keeps DatePicker Escape and Vim keys inside the picker", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
   fireEvent.click(screen.getByRole("button", { name: "Starts date" }));
@@ -429,7 +430,7 @@ it("keeps DatePicker Escape and Vim keys inside the picker", async () => {
 });
 
 it("does not run global view shortcuts from a date property control", () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
   const dateTrigger = screen.getByRole("button", { name: "Starts date" });
@@ -445,7 +446,7 @@ it.each([
   ["w", "Week"],
   ["m", "Month"],
 ])("selects the %s view from the open dropdown", async (shortcut, label) => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   const trigger = screen.getByRole("combobox", { name: "Calendar view" });
   fireEvent.keyDown(trigger, { key: "Enter" });
@@ -459,7 +460,7 @@ it.each([
 });
 
 it("hides and disables view shortcut hints when Vim mode is off", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.click(screen.getByRole("button", { name: "Vim keyboard mode" }));
   const trigger = screen.getByRole("combobox", { name: "Calendar view" });
@@ -475,7 +476,7 @@ it("hides and disables view shortcut hints when Vim mode is off", async () => {
 });
 
 it("switches to custom day ranges with number shortcuts", () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   for (const count of [2, 3, 4, 5, 6]) {
     fireEvent.keyDown(window, { key: String(count) });
@@ -486,7 +487,7 @@ it("switches to custom day ranges with number shortcuts", () => {
 });
 
 it("creates an event from a tapped time slot", () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "d" });
   const column = document.querySelector('[data-gesture="slot"]')!;
@@ -497,8 +498,8 @@ it("creates an event from a tapped time slot", () => {
   expect(screen.getByLabelText<HTMLInputElement>("Starts time").value).toBe("00:00");
 });
 
-it("submits a draft only once", () => {
-  render(<CalendarScreen />);
+it("submits a draft only once", async () => {
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
   fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Once" } });
@@ -508,6 +509,7 @@ it("submits a draft only once", () => {
     form.requestSubmit();
   });
 
+  await screen.findByRole("heading", { name: "Event details" });
   expect(screen.getByRole("region", { name: "Timeline" }).querySelectorAll("li")).toHaveLength(1);
 });
 
@@ -521,7 +523,7 @@ function stubCompactLayout() {
 
 it("shows the floating create button on compact layouts and hides it while editing", () => {
   stubCompactLayout();
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   const fabs = () => document.querySelectorAll('button[aria-label="New event"]');
   expect(fabs()).toHaveLength(1);
@@ -532,10 +534,11 @@ it("shows the floating create button on compact layouts and hides it while editi
 });
 
 it("opens event actions after a long press on an event", async () => {
-  render(<CalendarScreen />);
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
   fireEvent.keyDown(window, { key: "a" });
   fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Held" } });
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+  await screen.findByRole("heading", { name: "Event details" });
   fireEvent.keyDown(window, { key: "Escape" });
 
   vi.useFakeTimers();

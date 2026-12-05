@@ -10,11 +10,12 @@ import {
   moveFormStart,
   type EventFormValues,
 } from "../../utils/eventForm";
+import { errorMessage } from "../../utils/errorMessage";
 
 interface UseEventInspectorFormOptions {
   mode: "create" | "edit";
   initialValues: EventFormValues;
-  onSubmit: (input: CreateEventInput) => void;
+  onSubmit: (input: CreateEventInput) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -32,6 +33,7 @@ export function useEventInspectorForm({
   const [values, setValues] = useState<EventFormValues>(initialValues);
 
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const isDirty = isEventFormDirty(values, initialValues);
@@ -72,6 +74,10 @@ export function useEventInspectorForm({
   }
 
   function requestClose() {
+    if (submittedRef.current) {
+      return;
+    }
+
     if (isDirty) {
       setConfirmDiscard(true);
     } else {
@@ -112,16 +118,25 @@ export function useEventInspectorForm({
       return;
     }
 
+    let input: CreateEventInput;
+
     try {
-      const input = formToEvent(values);
-
-      submittedRef.current = true;
-      onSubmit(input);
+      input = formToEvent(values);
     } catch (error) {
-      submittedRef.current = false;
-
-      setError(error instanceof Error ? error.message : "Unable to save event.");
+      setError(errorMessage(error, "Unable to save event."));
+      return;
     }
+
+    submittedRef.current = true;
+    setSaving(true);
+    setError("");
+
+    onSubmit(input).catch((error: unknown) => {
+      submittedRef.current = false;
+      setSaving(false);
+      setError(errorMessage(error, "Unable to save event."));
+      requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
+    });
   }
 
   return {
@@ -130,6 +145,7 @@ export function useEventInspectorForm({
     keepEditingRef,
     values,
     error,
+    saving,
     confirmDiscard,
     updateField,
     updateStart,

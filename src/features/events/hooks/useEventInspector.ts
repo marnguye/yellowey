@@ -25,6 +25,12 @@ export function useEventInspector() {
 
   const close = useCallback(() => setState({ mode: "closed" }), []);
 
+  const closeEvent = useCallback((eventId: string) => {
+    setState((current) =>
+      "eventId" in current && current.eventId === eventId ? { mode: "closed" } : current,
+    );
+  }, []);
+
   const edit = useCallback(() => {
     setState((current) =>
       current.mode === "details" ? { mode: "edit", eventId: current.eventId } : current,
@@ -67,6 +73,7 @@ export function useEventInspector() {
     create,
     show,
     close,
+    closeEvent,
     edit,
     cancelEdit,
     requestDelete,

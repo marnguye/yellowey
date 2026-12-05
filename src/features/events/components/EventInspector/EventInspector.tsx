@@ -20,10 +20,10 @@ interface EventInspectorProps {
   onRequestDelete: () => void;
   onCancelDelete: () => void;
 
-  onCreate: (input: CreateEventInput) => void;
+  onCreate: (input: CreateEventInput) => Promise<void>;
 
-  onUpdate: (id: string, input: UpdateEventInput) => void;
-  onDelete: (id: string) => void;
+  onUpdate: (id: string, input: UpdateEventInput) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
 }
 
 export function EventInspector({
@@ -96,6 +96,7 @@ export function EventInspector({
         />
       ) : event && state.mode === "details" ? (
         <EventInspectorDetails
+          key={event.id}
           event={event}
           confirmDelete={state.deleteConfirmation ?? false}
           onEdit={onEdit}

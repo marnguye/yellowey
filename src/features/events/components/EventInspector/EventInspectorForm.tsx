@@ -10,7 +10,7 @@ import { useEventInspectorForm } from "./useEventInspectorForm";
 interface EventInspectorFormProps {
   mode: "create" | "edit";
   initialValues: EventFormValues;
-  onSubmit: (input: CreateEventInput) => void;
+  onSubmit: (input: CreateEventInput) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -26,6 +26,7 @@ export function EventInspectorForm({
     keepEditingRef,
     values,
     error,
+    saving,
     confirmDiscard,
     updateField,
     updateStart,
@@ -59,7 +60,7 @@ export function EventInspectorForm({
           values={values}
           titleRef={titleRef}
           error={error}
-          disabled={confirmDiscard}
+          disabled={confirmDiscard || saving}
           onChange={updateField}
           onStartChange={updateStart}
         />
@@ -67,6 +68,7 @@ export function EventInspectorForm({
 
       <EventInspectorFormFooter
         mode={mode}
+        saving={saving}
         canSubmit={Boolean(values.title.trim())}
         confirmDiscard={confirmDiscard}
         keepEditingRef={keepEditingRef}

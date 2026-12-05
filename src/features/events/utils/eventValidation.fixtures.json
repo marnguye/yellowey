@@ -1,0 +1,270 @@
+{
+  "cases": [
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "output": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      }
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T10:00:00+01:00",
+        "endsAt": "2026-12-17T10:00:00.5Z"
+      },
+      "output": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.500Z"
+      }
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T23:00:00Z",
+        "endsAt": "2026-12-18T01:00:00Z"
+      },
+      "output": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T23:00:00.000Z",
+        "endsAt": "2026-12-18T01:00:00.000Z"
+      }
+    },
+    {
+      "input": {
+        "title": "\ufeff  Caf\u00e9 \u2615 '); DROP TABLE events;-- \n",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z",
+        "location": "  ",
+        "description": " a\nb "
+      },
+      "output": {
+        "title": "Caf\u00e9 \u2615 '); DROP TABLE events;--",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z",
+        "description": "a\nb"
+      }
+    },
+    {
+      "input": {
+        "title": "\u0085",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "output": {
+        "title": "\u0085",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      }
+    },
+    {
+      "input": {
+        "title": "Trip",
+        "allDay": true,
+        "startsAt": "2028-02-29",
+        "endsAt": "2028-03-02"
+      },
+      "output": {
+        "title": "Trip",
+        "allDay": true,
+        "startsAt": "2028-02-29",
+        "endsAt": "2028-03-02"
+      }
+    },
+    {
+      "input": {
+        "title": " \ufeff ",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Event title is required."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T09:00:00.000Z"
+      },
+      "error": "End time must be after start time."
+    },
+    {
+      "input": {
+        "title": "Trip",
+        "allDay": true,
+        "startsAt": "2026-12-17",
+        "endsAt": "2026-12-17"
+      },
+      "error": "End date must be after start date."
+    },
+    {
+      "input": {
+        "title": "Trip",
+        "allDay": true,
+        "startsAt": "2026-02-29",
+        "endsAt": "2026-03-02"
+      },
+      "error": "Invalid calendar date."
+    },
+    {
+      "input": {
+        "title": "Trip",
+        "allDay": true,
+        "startsAt": "2026-12-17T09:00:00.000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid calendar date."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-02-30T09:00:00Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T24:00:00Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:60Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17 09:00:00Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00.0000Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00.Z",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00+14:30",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00+15:00",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17T09:00:00+01:60",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "2026-12-17",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    },
+    {
+      "input": {
+        "title": "Meeting",
+        "startsAt": "\u00e9",
+        "endsAt": "2026-12-17T10:00:00.000Z"
+      },
+      "error": "Invalid event date or time."
+    }
+  ],
+  "limits": [
+    {
+      "field": "title",
+      "character": "a",
+      "count": 200,
+      "valid": true
+    },
+    {
+      "field": "title",
+      "character": "a",
+      "count": 201,
+      "valid": false
+    },
+    {
+      "field": "title",
+      "character": "\ud83d\ude00",
+      "count": 100,
+      "valid": true
+    },
+    {
+      "field": "title",
+      "character": "\ud83d\ude00",
+      "count": 101,
+      "valid": false
+    },
+    {
+      "field": "location",
+      "character": "a",
+      "count": 500,
+      "valid": true
+    },
+    {
+      "field": "location",
+      "character": "a",
+      "count": 501,
+      "valid": false
+    },
+    {
+      "field": "description",
+      "character": "a",
+      "count": 10000,
+      "valid": true
+    },
+    {
+      "field": "description",
+      "character": "a",
+      "count": 10001,
+      "valid": false
+    }
+  ]
+}

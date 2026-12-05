@@ -1,14 +1,28 @@
 pub mod commands;
+mod database;
+mod events;
+
+use std::sync::Arc;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .setup(|_app| {
+        .setup(|app| {
+            let path = app.path().app_data_dir()?.join("yellowey.sqlite3");
+            app.manage(Arc::new(database::Database::new(path)));
             #[cfg(target_os = "ios")]
-            fill_safe_areas(_app)?;
+            fill_safe_areas(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::app_info::get_app_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info::get_app_info,
+            events::commands::list_events,
+            events::commands::create_event,
+            events::commands::update_event,
+            events::commands::delete_event
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
@@ -16,8 +30,6 @@ pub fn run() {
 #[cfg(target_os = "ios")]
 fn fill_safe_areas(app: &tauri::App) -> tauri::Result<()> {
     use objc2::{msg_send, rc::Retained, runtime::AnyObject};
-    use tauri::Manager;
-
     const NEVER: isize = 2;
 
     for webview in app.webview_windows().values() {

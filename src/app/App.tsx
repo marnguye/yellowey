@@ -1,7 +1,10 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { lazy, Suspense } from "react";
 
 import { CalendarScreen } from "../features/calendar/CalendarScreen";
 import { ApplicationInfoScreen } from "../features/application-info/ApplicationInfoScreen";
+import { createMemoryEventRepository } from "../features/events/repositories/memoryEventRepository";
+import { tauriEventRepository } from "../platform/tauri/tauriEventRepository";
 
 import "../design-system/global.css";
 
@@ -12,6 +15,9 @@ const ComponentShowcase = import.meta.env.DEV
       })),
     )
   : null;
+
+const eventRepository =
+  import.meta.env.DEV && !isTauri() ? createMemoryEventRepository() : tauriEventRepository;
 
 export default function App() {
   if (import.meta.env.DEV) {
@@ -30,5 +36,5 @@ export default function App() {
     }
   }
 
-  return <CalendarScreen />;
+  return <CalendarScreen repository={eventRepository} />;
 }

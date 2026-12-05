@@ -4,6 +4,7 @@ import { Button } from "../../../../design-system/components";
 
 interface EventInspectorFormFooterProps {
   mode: "create" | "edit";
+  saving: boolean;
   canSubmit: boolean;
   confirmDiscard: boolean;
   keepEditingRef: Ref<HTMLDivElement>;
@@ -14,6 +15,7 @@ interface EventInspectorFormFooterProps {
 
 export function EventInspectorFormFooter({
   mode,
+  saving,
   canSubmit,
   confirmDiscard,
   keepEditingRef,
@@ -43,12 +45,17 @@ export function EventInspectorFormFooter({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button type="button" variant="quiet" title="Esc" onClick={onCancel}>
+          <Button type="button" variant="quiet" title="Esc" disabled={saving} onClick={onCancel}>
             Cancel
           </Button>
 
-          <Button type="submit" variant="accent" title="Cmd/Ctrl + Enter" disabled={!canSubmit}>
-            {mode === "create" ? "Create event" : "Save changes"}
+          <Button
+            type="submit"
+            variant="accent"
+            title="Cmd/Ctrl + Enter"
+            disabled={!canSubmit || saving}
+          >
+            {saving ? "Saving…" : mode === "create" ? "Create event" : "Save changes"}
           </Button>
         </div>
       )}

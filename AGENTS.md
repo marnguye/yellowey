@@ -12,6 +12,9 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/design-system.md](d
 - Named exports, type-only imports, no `any`, no commented-out code, no dead code.
 - One responsibility per file. Review files over 150 lines; over 200 needs a reason listed in the architecture doc.
 - Date-only values (`YYYY-MM-DD`), local wall-clock time and absolute timestamps are different things. Never convert between them implicitly. All-day end dates are exclusive.
+- Events are read and written only through `EventRepository`. SQL lives only in `src-tauri`; expose no generic query command and never fall back to temporary storage in a production build.
+- Schema changes are new migrations. Never edit a released migration or discard user data.
+- Do not log event titles, descriptions or locations.
 - No new framework, remote resource, analytics or unsafe HTML. Do not weaken the Tauri CSP or capabilities.
 - Do not change a test to accept an accidental behavior change.
 - Keep the docs accurate in the same change.

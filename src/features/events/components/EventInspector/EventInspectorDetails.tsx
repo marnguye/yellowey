@@ -13,7 +13,7 @@ interface EventInspectorDetailsProps {
   onClose: () => void;
   onRequestDelete: () => void;
   onCancelDelete: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<void>;
 }
 
 export function EventInspectorDetails({

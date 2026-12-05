@@ -1,7 +1,8 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createMemoryEventRepository } from "../repositories/memoryEventRepository";
 import { useCalendarEvents } from "./useCalendarEvents";
 
 afterEach(cleanup);
@@ -12,19 +13,24 @@ const validEvent = {
   endsAt: "2026-12-17T10:00:00.000Z",
 };
 
-describe("useCalendarEvents", () => {
-  it("starts with an empty collection", () => {
-    const { result } = renderHook(useCalendarEvents);
+function setup(repository = createMemoryEventRepository()) {
+  return renderHook(() => useCalendarEvents(repository));
+}
 
+describe("useCalendarEvents", () => {
+  it("starts with an empty collection", async () => {
+    const { result } = setup();
+
+    await waitFor(() => expect(result.current.loadState.status).toBe("ready"));
     expect(result.current.events).toEqual([]);
   });
 
-  it("creates an event with a unique identifier", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("creates an event with a unique identifier", async () => {
+    const { result } = setup();
 
-    act(() => {
-      result.current.createEvent(validEvent);
-      result.current.createEvent(validEvent);
+    await act(async () => {
+      await result.current.createEvent(validEvent);
+      await result.current.createEvent(validEvent);
     });
 
     expect(result.current.events).toHaveLength(2);
@@ -32,11 +38,11 @@ describe("useCalendarEvents", () => {
     expect(result.current.events[0].id).not.toBe(result.current.events[1].id);
   });
 
-  it("normalizes the event title", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("normalizes the event title", async () => {
+    const { result } = setup();
 
-    act(() => {
-      result.current.createEvent({
+    await act(async () => {
+      await result.current.createEvent({
         ...validEvent,
         title: "  Project meeting  ",
       });
@@ -45,17 +51,17 @@ describe("useCalendarEvents", () => {
     expect(result.current.events[0].title).toBe("Project meeting");
   });
 
-  it("updates an existing event without changing its id", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("updates an existing event without changing its id", async () => {
+    const { result } = setup();
 
-    act(() => {
-      result.current.createEvent(validEvent);
+    await act(async () => {
+      await result.current.createEvent(validEvent);
     });
 
     const id = result.current.events[0].id;
 
-    act(() => {
-      result.current.updateEvent(id, {
+    await act(async () => {
+      await result.current.updateEvent(id, {
         ...validEvent,
         title: "Updated meeting",
       });
@@ -68,73 +74,135 @@ describe("useCalendarEvents", () => {
     });
   });
 
-  it("deletes an existing event", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("deletes an existing event", async () => {
+    const { result } = setup();
 
-    act(() => {
-      result.current.createEvent(validEvent);
+    await act(async () => {
+      await result.current.createEvent(validEvent);
     });
 
     const id = result.current.events[0].id;
 
-    act(() => {
-      result.current.deleteEvent(id);
+    await act(async () => {
+      await result.current.deleteEvent(id);
     });
 
     expect(result.current.events).toEqual([]);
   });
 
-  it("rejects an empty event title", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("rejects an empty event title", async () => {
+    const { result } = setup();
 
-    expect(() => {
+    await expect(
       result.current.createEvent({
         ...validEvent,
         title: " ",
-      });
-    }).toThrow("Event title is required.");
+      }),
+    ).rejects.toThrow("Event title is required.");
 
     expect(result.current.events).toEqual([]);
   });
 
-  it("rejects invalid date ranges", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("rejects invalid date ranges", async () => {
+    const { result } = setup();
 
-    expect(() => {
+    await expect(
       result.current.createEvent({
         ...validEvent,
         endsAt: validEvent.startsAt,
-      });
-    }).toThrow("End time must be after start time.");
+      }),
+    ).rejects.toThrow("End time must be after start time.");
   });
 
-  it("rejects malformed timestamps before changing application state", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("rejects malformed timestamps before changing application state", async () => {
+    const { result } = setup();
 
-    expect(() =>
+    await expect(
       result.current.createEvent({
         ...validEvent,
         startsAt: "2026-02-30T09:00:00Z",
       }),
-    ).toThrow("Invalid event date or time.");
+    ).rejects.toThrow("Invalid event date or time.");
     expect(result.current.events).toEqual([]);
   });
 
-  it("leaves the event unchanged when an update fails validation", () => {
-    const { result } = renderHook(useCalendarEvents);
+  it("leaves the event unchanged when an update fails validation", async () => {
+    const { result } = setup();
 
-    act(() => {
-      result.current.createEvent(validEvent);
+    await act(async () => {
+      await result.current.createEvent(validEvent);
     });
     const original = result.current.events[0];
 
-    expect(() =>
+    await expect(
       result.current.updateEvent(original.id, {
         ...validEvent,
         title: "Invalid update",
         endsAt: validEvent.startsAt,
       }),
-    ).toThrow("End time must be after start time.");
+    ).rejects.toThrow("End time must be after start time.");
     expect(result.current.events).toEqual([original]);
+  });
+
+  it("reports loading, failure and a successful retry", async () => {
+    const repository = createMemoryEventRepository();
+    const saved = await repository.create(validEvent);
+    const list = vi
+      .spyOn(repository, "list")
+      .mockRejectedValueOnce(new Error("Unable to access the event database."));
+    const { result } = setup(repository);
+
+    expect(result.current.loadState.status).toBe("loading");
+    await waitFor(() =>
+      expect(result.current.loadState).toEqual({
+        status: "failed",
+        message: "Unable to access the event database.",
+      }),
+    );
+
+    act(() => result.current.retry());
+
+    await waitFor(() => expect(result.current.loadState.status).toBe("ready"));
+    expect(result.current.events).toEqual([saved]);
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("applies rapid updates in the order they were requested", async () => {
+    const repository = createMemoryEventRepository();
+    const saved = await repository.create(validEvent);
+    const update = repository.update;
+    let release = () => {};
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const spy = vi.spyOn(repository, "update").mockImplementationOnce(async (id, input) => {
+      await slow;
+      return update(id, input);
+    });
+    const { result } = setup(repository);
+
+    await act(async () => {
+      const first = result.current.updateEvent(saved.id, { ...validEvent, title: "First" });
+      const second = result.current.updateEvent(saved.id, { ...validEvent, title: "Second" });
+      await Promise.resolve();
+      release();
+      await Promise.all([first, second]);
+    });
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(result.current.events[0].title).toBe("Second");
+  });
+
+  it("keeps the stored event when a delete fails", async () => {
+    const repository = createMemoryEventRepository();
+    const saved = await repository.create(validEvent);
+    vi.spyOn(repository, "delete").mockRejectedValue(new Error("Disk full"));
+    const { result } = setup(repository);
+
+    await act(async () => {
+      await expect(result.current.deleteEvent(saved.id)).rejects.toThrow("Disk full");
+    });
+
+    expect(result.current.events).toEqual([saved]);
   });
 });

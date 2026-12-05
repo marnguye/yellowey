@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { Pencil } from "lucide-react";
 
 import { Button } from "../../../../design-system/components";
+import { errorMessage } from "../../utils/errorMessage";
 
 interface EventInspectorDetailsFooterProps {
   title: string;
@@ -10,7 +11,7 @@ interface EventInspectorDetailsFooterProps {
   onEdit: () => void;
   onRequestDelete: () => void;
   onCancelDelete: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<void>;
 }
 
 export function EventInspectorDetailsFooter({
@@ -24,6 +25,25 @@ export function EventInspectorDetailsFooter({
   const cancelDeleteRef = useRef<HTMLDivElement>(null);
   const deleteButtonRef = useRef<HTMLDivElement>(null);
   const wasConfirmingDelete = useRef(false);
+  const deletingRef = useRef(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
+  function handleDelete() {
+    if (deletingRef.current) {
+      return;
+    }
+
+    deletingRef.current = true;
+    setDeleting(true);
+    setError("");
+
+    onDelete().catch((error: unknown) => {
+      deletingRef.current = false;
+      setDeleting(false);
+      setError(errorMessage(error, "Unable to delete event."));
+    });
+  }
 
   useLayoutEffect(() => {
     if (confirmDelete) {
@@ -39,6 +59,11 @@ export function EventInspectorDetailsFooter({
 
   return (
     <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 py-3">
+      {error && (
+        <p className="m-0 w-full text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
       {confirmDelete ? (
         <div className="flex w-full flex-col gap-3">
           <p className="m-0 break-words text-sm" role="alert">
@@ -47,25 +72,25 @@ export function EventInspectorDetailsFooter({
 
           <div className="flex items-center justify-end gap-2">
             <div ref={cancelDeleteRef}>
-              <Button type="button" variant="neutral" onClick={onCancelDelete}>
+              <Button type="button" variant="neutral" disabled={deleting} onClick={onCancelDelete}>
                 Cancel
               </Button>
             </div>
 
-            <Button type="button" variant="danger" onClick={onDelete}>
-              Delete
+            <Button type="button" variant="danger" disabled={deleting} onClick={handleDelete}>
+              {deleting ? "Deleting…" : "Delete"}
             </Button>
           </div>
         </div>
       ) : (
         <>
           <div ref={deleteButtonRef}>
-            <Button type="button" variant="danger" onClick={onRequestDelete}>
+            <Button type="button" variant="danger" disabled={deleting} onClick={onRequestDelete}>
               Delete event
             </Button>
           </div>
 
-          <Button type="button" variant="neutral" onClick={onEdit}>
+          <Button type="button" variant="neutral" disabled={deleting} onClick={onEdit}>
             <Pencil aria-hidden="true" />
             Edit event
           </Button>
