@@ -1,23 +1,9 @@
-import { useState } from "react";
 import { CalendarDays, Check, CircleHelp, MoreHorizontal } from "lucide-react";
-import {
-  Button,
-  Checkbox,
-  DatePicker,
-  Dialog,
-  DropdownMenu,
-  IconButton,
-  Input,
-  Select,
-  Separator,
-  Switch,
-  Tooltip,
-} from "../components";
+import { Button, Dialog, DropdownMenu, IconButton, Separator, Tooltip } from "../components";
 import { AppearanceSelect } from "./AppearanceSelect";
+import { ComponentShowcaseFields } from "./ComponentShowcaseFields";
 
 export function ComponentShowcase() {
-  const [date, setDate] = useState("2026-12-04");
-
   return (
     <div className="grid w-full max-w-5xl content-start gap-6 py-3">
       <header className="flex items-center justify-between gap-4 border-b border-border pb-4 max-[42rem]:items-start">
@@ -58,64 +44,7 @@ export function ComponentShowcase() {
           </div>
         </section>
 
-        <section className="grid min-w-0 content-start gap-3" aria-labelledby="fields-heading">
-          <h2
-            id="fields-heading"
-            className="m-0 text-xs font-medium uppercase tracking-label text-secondary"
-          >
-            Fields
-          </h2>
-          <label className="grid gap-1 text-xs text-secondary">
-            <span>Search</span>
-            <Input type="search" placeholder="Find something" />
-          </label>
-          <label className="grid gap-1 text-xs text-secondary">
-            <span>Disabled field</span>
-            <Input aria-label="Disabled field" disabled placeholder="Not editable" />
-          </label>
-          <div className="grid gap-1 text-xs text-secondary">
-            <label htmlFor="invalid-showcase-field">Invalid field</label>
-            <Input
-              id="invalid-showcase-field"
-              aria-invalid="true"
-              aria-describedby="invalid-showcase-field-error"
-              value="Review this value"
-              readOnly
-            />
-            <span id="invalid-showcase-field-error" className="text-danger" role="alert">
-              Choose a valid value.
-            </span>
-          </div>
-          <label className="grid gap-1 text-xs text-secondary">
-            <span>Event date</span>
-            <DatePicker value={date} label="Event date" onChange={setDate} />
-          </label>
-          <label className="grid gap-1 text-xs text-secondary">
-            <span>Notes</span>
-            <textarea
-              className="ds-field min-h-20 resize-y px-3 py-2 text-sm placeholder:text-tertiary"
-              data-field-variant="inline"
-              placeholder="Add notes"
-            />
-          </label>
-          <label className="grid gap-1 text-xs text-secondary">
-            <span>Display density</span>
-            <Select defaultValue="comfortable">
-              <option value="compact">Compact</option>
-              <option value="comfortable">Comfortable</option>
-            </Select>
-          </label>
-          <div className="flex min-h-control-touch items-center justify-between gap-2 max-[42rem]:items-start max-[42rem]:flex-col">
-            <span className="flex min-h-control-touch items-center gap-2 text-sm text-primary">
-              <Checkbox aria-label="Show weekends" defaultChecked />
-              Show weekends
-            </span>
-            <span className="flex min-h-control-touch items-center gap-2 text-sm text-primary">
-              <Switch aria-label="Use 24-hour time" />
-              24-hour time
-            </span>
-          </div>
-        </section>
+        <ComponentShowcaseFields />
 
         <section className="grid min-w-0 content-start gap-3" aria-labelledby="menus-heading">
           <h2

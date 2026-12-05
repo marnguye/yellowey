@@ -1,0 +1,88 @@
+import * as Popover from "@radix-ui/react-popover";
+import { useId } from "react";
+import type { RefObject } from "react";
+
+import { getToday } from "../../../shared/calendarDate";
+import { Button } from "../Button";
+import { DatePickerCalendar } from "./DatePickerCalendar";
+import { DatePickerHeader } from "./DatePickerHeader";
+import { DatePickerMonthSelect } from "./DatePickerMonthSelect";
+import { DatePickerYearSelect } from "./DatePickerYearSelect";
+import { isWithinRange } from "./datePickerDates";
+import type { DateRange } from "./datePickerDates";
+import type { DatePickerState } from "./useDatePicker";
+
+interface DatePickerContentProps {
+  contentRef: RefObject<HTMLDivElement | null>;
+  picker: DatePickerState;
+  range: DateRange;
+  value: string;
+  label: string;
+  locale: string;
+}
+
+export function DatePickerContent({
+  contentRef,
+  picker,
+  range,
+  value,
+  label,
+  locale,
+}: DatePickerContentProps) {
+  const headingId = useId();
+  const { focusedDate, panel } = picker;
+  const today = getToday();
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, options).format(focusedDate);
+
+  return (
+    <Popover.Portal>
+      <Popover.Content
+        ref={contentRef}
+        align="start"
+        sideOffset={6}
+        collisionPadding={8}
+        aria-label={`${label} date picker`}
+        className="ds-popover z-50 max-h-[var(--radix-popover-content-available-height)] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain p-2 pointer-coarse:w-[min(21rem,calc(100vw-1rem))]"
+        data-keyboard-ignore
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          picker.focusCurrent();
+        }}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <DatePickerHeader
+          picker={picker}
+          range={range}
+          headingId={headingId}
+          monthLabel={format({ month: "long" })}
+          heading={format({ month: "long", year: "numeric" })}
+        />
+
+        {panel === "days" && (
+          <DatePickerCalendar
+            picker={picker}
+            range={range}
+            value={value}
+            labelledBy={headingId}
+            locale={locale}
+          />
+        )}
+        {panel === "months" && (
+          <DatePickerMonthSelect picker={picker} range={range} locale={locale} />
+        )}
+        {panel === "years" && <DatePickerYearSelect picker={picker} range={range} />}
+
+        <div className="mt-1 flex justify-end">
+          <Button
+            variant="quiet"
+            disabled={!isWithinRange(today, range)}
+            onClick={() => picker.selectDate(today)}
+          >
+            Today
+          </Button>
+        </div>
+      </Popover.Content>
+    </Popover.Portal>
+  );
+}

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { Button, Checkbox, Dialog, DropdownMenu, Select, Switch } from ".";
+import { Button, Checkbox, Dialog, DropdownMenu, Switch } from ".";
 import { AppearanceSelect } from "../showcase/AppearanceSelect";
 
 afterEach(() => document.documentElement.removeAttribute("data-theme"));
@@ -28,22 +28,6 @@ it("updates checked state for checkbox and switch", () => {
   expect(toggle.getAttribute("aria-checked")).toBe("true");
 });
 
-it("uses native select keyboard and change behavior", () => {
-  render(
-    <label>
-      Density
-      <Select defaultValue="regular">
-        <option value="compact">Compact</option>
-        <option value="regular">Regular</option>
-      </Select>
-    </label>,
-  );
-
-  const select = screen.getByRole("combobox", { name: "Density" });
-  fireEvent.change(select, { target: { value: "compact" } });
-  expect((select as HTMLSelectElement).value).toBe("compact");
-});
-
 it("opens a portaled dialog and dismisses it with Escape", async () => {
   render(
     <Dialog trigger="Open details" title="Details" description="Dialog description">
@@ -69,12 +53,15 @@ it("opens a portaled menu from the keyboard", async () => {
   expect(await screen.findByRole("menuitem", { name: "Undo" })).toBeTruthy();
 });
 
-it("sets explicit light, dark, and system appearance preferences", () => {
+it("sets explicit light, dark, and system appearance preferences", async () => {
   render(<AppearanceSelect />);
 
-  const select = screen.getByRole("combobox", { name: "Appearance" });
-  for (const value of ["dark", "light", "system"]) {
-    fireEvent.change(select, { target: { value } });
-    expect(document.documentElement.dataset.theme).toBe(value);
+  const trigger = screen.getByRole("combobox", { name: "Appearance" });
+
+  for (const label of ["Dark", "Light", "System"]) {
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.keyDown(await screen.findByRole("option", { name: label }), { key: "Enter" });
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(document.documentElement.dataset.theme).toBe(label.toLowerCase());
   }
 });

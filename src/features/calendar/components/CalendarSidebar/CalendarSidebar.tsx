@@ -2,7 +2,6 @@ import { Plus } from "lucide-react";
 
 import { Button } from "../../../../design-system/components";
 import type { CalendarEvent } from "../../../events/event.types";
-
 import { MiniCalendar } from "../MiniCalendar/MiniCalendar";
 import { Timeline } from "../Timeline/Timeline";
 
@@ -32,23 +31,19 @@ export function CalendarSidebar({
   onSelectEvent,
 }: CalendarSidebarProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-[var(--toolbar-height)] items-center px-4">
-        <span className="text-base font-semibold tracking-tight">Yellowey</span>
-      </div>
-
-      <div className="px-3 pb-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-[var(--toolbar-height)] shrink-0 items-center px-3">
         <Button
           variant="accent"
           className="w-full justify-start"
           disabled={createDisabled}
           onClick={onCreateEvent}
         >
-          <Plus aria-hidden="true" />
+          <Plus className="size-icon-md" aria-hidden="true" />
           <span>New event</span>
 
           {vimEnabled && (
-            <kbd aria-hidden="true" className="ml-auto font-mono text-xs opacity-70">
+            <kbd aria-hidden="true" className="ml-auto font-mono text-xs font-normal opacity-70">
               a
             </kbd>
           )}
@@ -69,8 +64,8 @@ export function CalendarSidebar({
         onSelectEvent={onSelectEvent}
       />
 
-      <section className="mx-3 border-t border-border px-1 py-4" aria-label="Calendars">
-        <h2 className="mb-2 text-xs font-medium text-secondary">Calendars</h2>
+      <section className="px-4 py-2" aria-label="Calendars">
+        <h2 className="m-0 mb-1 text-sm font-medium text-primary">Calendars</h2>
 
         <p className="m-0 text-xs text-tertiary">No calendars added</p>
       </section>

@@ -10,8 +10,9 @@ import {
   getDateKey,
   getToday,
   startOfMonth,
-} from "../utils/calendarDate";
-import { CUSTOM_DAY_COUNTS, getVisibleDays, movePeriod } from "../utils/calendarPeriod";
+} from "../../../shared/calendarDate";
+import { getVisibleDays, movePeriod } from "../utils/calendarPeriod";
+import { CALENDAR_VIEWS, getViewCommand } from "../utils/calendarViews";
 
 export function useCalendarNavigation() {
   const [{ selectedDate, anchorDate }, setDates] = useState(() => {
@@ -106,25 +107,10 @@ export function useCalendarNavigation() {
         execute: () => setSelectedDate((date) => movePeriod(date, view, -1)),
       },
 
-      "calendar.view.day": {
-        label: "Day view",
-        execute: () => setView("day"),
-      },
-
-      "calendar.view.week": {
-        label: "Week view",
-        execute: () => setView("week"),
-      },
-
-      "calendar.view.month": {
-        label: "Month view",
-        execute: () => setView("month"),
-      },
-
       ...Object.fromEntries(
-        CUSTOM_DAY_COUNTS.map((count) => [
-          `calendar.view.${count}days`,
-          { label: `${count} day view`, execute: () => setView(count) },
+        CALENDAR_VIEWS.map(({ value, label }) => [
+          getViewCommand(value),
+          { label: `${label} view`, execute: () => setView(value) },
         ]),
       ),
     }),

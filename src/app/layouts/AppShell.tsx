@@ -28,7 +28,7 @@ export function AppShell({
     <div className="app-shell bg-background text-primary" data-inspector-open={hasInspector}>
       {sidebar && (
         <aside
-          className="app-shell__sidebar min-h-0 min-w-0 flex-col overflow-y-auto border-r border-border bg-surface-muted"
+          className="app-shell__sidebar min-h-0 min-w-0 flex-col overflow-y-auto bg-surface-muted"
           aria-label="Calendar sidebar"
         >
           {sidebar}
@@ -37,7 +37,7 @@ export function AppShell({
 
       <div className="app-shell__workspace" data-mobile-navigation={mobileNavigation != null}>
         {toolbar && (
-          <header className="app-shell__toolbar flex min-h-[var(--toolbar-height)] items-center border-b border-border bg-background px-3 py-1 min-[769px]:px-4 min-[769px]:py-2 compact:py-1">
+          <header className="app-shell__toolbar flex min-h-[var(--toolbar-height)] items-center bg-background px-3 py-1 min-[769px]:px-4">
             {toolbar}
           </header>
         )}
@@ -47,7 +47,7 @@ export function AppShell({
         </main>
 
         {statusbar && (
-          <footer className="app-shell__statusbar min-h-[var(--statusbar-height)] items-center justify-between border-t border-border bg-surface-muted px-3 text-xs text-secondary">
+          <footer className="app-shell__statusbar min-h-[var(--statusbar-height)] items-center justify-between bg-surface-muted px-3 text-xs text-secondary">
             {statusbar}
           </footer>
         )}

@@ -1,0 +1,31 @@
+import type { CalendarEvent } from "../../../events/event.types";
+
+import { formatEventRange } from "./timelineFormat";
+
+interface TimelineEventProps {
+  event: CalendarEvent;
+  occurrenceDate: Date;
+  selected: boolean;
+  onSelect: (event: CalendarEvent, date: Date, edit?: boolean) => void;
+}
+
+export function TimelineEvent({ event, occurrenceDate, selected, onSelect }: TimelineEventProps) {
+  return (
+    <button
+      type="button"
+      className="flex min-h-control-regular w-full min-w-0 cursor-pointer items-start gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 text-left text-primary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-secondary data-[selected=true]:bg-accent-subtle compact:min-h-control-touch pointer-coarse:min-h-control-touch"
+      data-selected={selected}
+      aria-pressed={selected}
+      onClick={() => onSelect(event, occurrenceDate)}
+      onDoubleClick={() => onSelect(event, occurrenceDate, true)}
+    >
+      <span className="mt-1.5 size-[6px] shrink-0 rounded-round bg-accent" aria-hidden="true" />
+
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-xs tabular-nums text-secondary">{formatEventRange(event)}</span>
+
+        <span className="break-words text-sm font-medium leading-tight">{event.title}</span>
+      </span>
+    </button>
+  );
+}

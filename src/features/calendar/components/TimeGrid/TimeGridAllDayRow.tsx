@@ -1,31 +1,30 @@
+import { fullDateFormatter } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getEventsForDay } from "../../../events/utils/eventRange";
-import { formatDateInput } from "../../../events/utils/eventDate";
+import { getDateKey } from "../../../../shared/calendarDate";
 
-interface AllDayRowProps {
+interface TimeGridAllDayRowProps {
   days: Date[];
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
 }
 
-const weekdayFormatter = new Intl.DateTimeFormat("en", {
-  weekday: "long",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-});
-
-export function AllDayRow({ days, events, selectedEventId, onSelectEvent }: AllDayRowProps) {
+export function TimeGridAllDayRow({
+  days,
+  events,
+  selectedEventId,
+  onSelectEvent,
+}: TimeGridAllDayRowProps) {
   return (
     <div className="time-grid__all-day" aria-label="All-day events">
-      <div className="time-grid__all-day-gutter" aria-hidden="true" />
+      <div aria-hidden="true" />
       {days.map((date) => (
         <div
-          key={formatDateInput(date)}
+          key={getDateKey(date)}
           className="time-grid__all-day-day"
           role="group"
-          aria-label={`All-day events for ${weekdayFormatter.format(date)}`}
+          aria-label={`All-day events for ${fullDateFormatter.format(date)}`}
         >
           {getEventsForDay(events, date)
             .filter((event) => event.allDay)
@@ -33,6 +32,8 @@ export function AllDayRow({ days, events, selectedEventId, onSelectEvent }: AllD
               <button
                 key={event.id}
                 data-event-id={event.id}
+                data-gesture="event"
+                data-date={getDateKey(date)}
                 type="button"
                 className="time-grid__event time-grid__all-day-event rounded-sm border-0 bg-event-yellow px-1.5 py-1 text-left text-xs leading-tight text-event-yellow-text cursor-pointer hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[selected=true]:ring-2 data-[selected=true]:ring-focus"
                 data-selected={event.id === selectedEventId}

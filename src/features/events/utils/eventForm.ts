@@ -2,14 +2,10 @@ import type { CalendarEvent, CreateEventInput } from "../event.types";
 
 import type { EventDraft } from "../eventInspector.types";
 
-import {
-  addCalendarDays,
-  calendarDateToLocalDate,
-  formatDateInput,
-  isCalendarDate,
-  localDateTimeToIso,
-} from "./eventDate";
+import { calendarDateToLocalDate, getDateKey, isCalendarDate } from "../../../shared/calendarDate";
+import { addCalendarDays, localDateTimeToIso } from "./eventDate";
 
+import { formatMinute } from "../../../shared/formatters";
 import { validateEvent } from "./eventValidation";
 
 export interface EventFormValues {
@@ -31,21 +27,15 @@ export function createEventDraft(date: Date, startMinute = 540): EventDraft {
     ? Math.max(0, Math.min(1439, Math.floor(startMinute)))
     : 540;
   const endMinute = normalizedStart + 60;
-  const dateKey = formatDateInput(day);
+  const dateKey = getDateKey(day);
 
   return {
     date: day,
     endDate: calendarDateToLocalDate(addCalendarDays(dateKey, Math.floor(endMinute / 1440))),
-    startTime: formatMinuteOfDay(normalizedStart),
-    endTime: formatMinuteOfDay(endMinute % 1440),
+    startTime: formatMinute(normalizedStart),
+    endTime: formatMinute(endMinute % 1440),
   };
 }
-
-function formatMinuteOfDay(minutes: number): string {
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
-export { formatDateInput } from "./eventDate";
 
 export function formatTimeInput(date: Date): string {
   const hours = String(date.getHours()).padStart(2, "0");
@@ -55,14 +45,14 @@ export function formatTimeInput(date: Date): string {
 }
 
 export function draftToForm(draft: EventDraft): EventFormValues {
-  const date = formatDateInput(draft.date);
+  const date = getDateKey(draft.date);
 
   return {
     title: "",
     allDay: false,
     date,
     startTime: draft.startTime,
-    endDate: formatDateInput(draft.endDate),
+    endDate: getDateKey(draft.endDate),
     endTime: draft.endTime,
     location: "",
     description: "",
@@ -93,9 +83,9 @@ export function eventToForm(event: CalendarEvent): EventFormValues {
   return {
     ...content,
     allDay: false,
-    date: formatDateInput(start),
+    date: getDateKey(start),
     startTime: formatTimeInput(start),
-    endDate: formatDateInput(end),
+    endDate: getDateKey(end),
     endTime: formatTimeInput(end),
   };
 }
@@ -147,7 +137,7 @@ export function moveFormStart(
         ...values,
         date,
         startTime,
-        endDate: formatDateInput(newEnd),
+        endDate: getDateKey(newEnd),
         endTime: formatTimeInput(newEnd),
       };
     }

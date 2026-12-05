@@ -1,6 +1,7 @@
 import type { CreateEventInput } from "../event.types";
 
-import { isCalendarDate, isIsoTimestamp } from "./eventDate";
+import { isCalendarDate } from "../../../shared/calendarDate";
+import { isIsoTimestamp } from "./eventDate";
 
 export const EVENT_LIMITS = {
   title: 200,

@@ -149,9 +149,10 @@
     background-color: transparent;
   }
 
-  .ds-field:hover:not(:disabled),
-  .ds-field:focus {
-    background-color: var(--surface-hover);
+  @media (hover: hover) {
+    .ds-field:hover:not(:disabled) {
+      background-color: var(--surface-hover);
+    }
   }
 
   .ds-field:focus-visible {
@@ -176,10 +177,79 @@
   .ds-field::placeholder {
     color: var(--text-tertiary);
   }
+
+  .ds-popover {
+    border: 0;
+    border-radius: var(--ds-radius-panel);
+    background-color: var(--surface);
+    color: var(--text-primary);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--overlay) 45%, transparent);
+  }
+
+  .ds-menu-item {
+    display: flex;
+    min-height: var(--control-regular);
+    cursor: pointer;
+    align-items: center;
+    gap: var(--space-2);
+    border-radius: var(--ds-radius-control);
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-sm);
+    outline: none;
+    user-select: none;
+  }
+
+  .ds-menu-item[data-highlighted] {
+    background-color: var(--surface-hover);
+  }
+
+  .ds-menu-item[data-disabled] {
+    pointer-events: none;
+    color: var(--interactive-disabled);
+  }
+
+  .ds-option {
+    min-height: var(--control-regular);
+    cursor: pointer;
+    border: 0;
+    border-radius: var(--ds-radius-control);
+    background-color: transparent;
+    color: var(--text-primary);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (hover: hover) {
+    .ds-option:hover:not(:disabled) {
+      background-color: var(--surface-hover);
+    }
+  }
+
+  .ds-option[aria-pressed="true"] {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+    font-weight: var(--ds-font-weight-semibold);
+  }
+
+  .ds-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  @media (pointer: coarse) {
+    .ds-menu-item,
+    .ds-option {
+      min-height: var(--control-touch);
+    }
+  }
 }
 
 .calendar-gestures {
   touch-action: pan-y pinch-zoom;
+}
+
+[data-gesture="event"][data-armed="true"] {
+  filter: brightness(0.9);
 }
 
 @media (pointer: coarse) {
@@ -191,6 +261,15 @@
 }
 
 @media (forced-colors: active) {
+  .ds-popover {
+    border: 1px solid CanvasText;
+  }
+
+  .ds-menu-item[data-highlighted],
+  .ds-option[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+
   .ds-field:focus-visible {
     outline: 2px solid Highlight;
   }

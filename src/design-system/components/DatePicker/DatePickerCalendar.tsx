@@ -1,0 +1,105 @@
+import type { KeyboardEvent } from "react";
+
+import {
+  getDateKey,
+  getMonthDays,
+  getToday,
+  isSameDay,
+  isSameMonth,
+} from "../../../shared/calendarDate";
+import { getDateForKey } from "../../../shared/dateKeys";
+import { WEEKDAYS } from "../../../shared/weekdays";
+import { isWithinRange, parseDate } from "./datePickerDates";
+import type { DateRange } from "./datePickerDates";
+import type { DatePickerState } from "./useDatePicker";
+
+interface DatePickerCalendarProps {
+  picker: DatePickerState;
+  range: DateRange;
+  value: string;
+  labelledBy: string;
+  locale: string;
+}
+
+const DAY_CLASS =
+  "grid aspect-square w-full min-w-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-sm tabular-nums text-primary hover:bg-surface-hover data-[outside=true]:text-tertiary data-[today=true]:bg-accent-subtle data-[today=true]:font-semibold data-[selected=true]:!bg-accent data-[selected=true]:font-semibold data-[selected=true]:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:aspect-auto pointer-coarse:min-h-control-touch";
+
+export function DatePickerCalendar({
+  picker,
+  range,
+  value,
+  labelledBy,
+  locale,
+}: DatePickerCalendarProps) {
+  const selected = parseDate(value);
+  const today = getToday();
+  const days = getMonthDays(picker.focusedDate);
+  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
+
+  function handleKeyDown(event: KeyboardEvent, date: Date) {
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      picker.selectDate(date);
+      return;
+    }
+
+    const target = getDateForKey(date, event.key, event.shiftKey);
+
+    if (target) {
+      event.preventDefault();
+      picker.focusDate(target);
+    }
+  }
+
+  return (
+    <div className="grid text-center" role="grid" aria-labelledby={labelledBy}>
+      <div className="grid grid-cols-7" role="row">
+        {WEEKDAYS.map((weekday) => (
+          <div
+            key={weekday.long}
+            className="grid h-7 place-items-center text-xs text-tertiary"
+            role="columnheader"
+            aria-label={weekday.long}
+          >
+            {weekday.short.slice(0, 1)}
+          </div>
+        ))}
+      </div>
+
+      {Array.from({ length: 6 }, (_, week) => days.slice(week * 7, week * 7 + 7)).map((week) => (
+        <div className="grid grid-cols-7" role="row" key={getDateKey(week[0])}>
+          {week.map((date) => {
+            const isSelected = selected ? isSameDay(date, selected) : false;
+            const focused = isSameDay(date, picker.focusedDate);
+
+            return (
+              <div key={getDateKey(date)} role="gridcell" aria-selected={isSelected}>
+                <button
+                  type="button"
+                  className={DAY_CLASS}
+                  data-date={getDateKey(date)}
+                  data-outside={!isSameMonth(date, picker.focusedDate)}
+                  data-today={isSameDay(date, today)}
+                  data-selected={isSelected}
+                  data-autofocus={focused || undefined}
+                  aria-label={formatter.format(date)}
+                  aria-current={isSameDay(date, today) ? "date" : undefined}
+                  disabled={!isWithinRange(date, range)}
+                  tabIndex={focused ? 0 : -1}
+                  onClick={() => picker.selectDate(date)}
+                  onKeyDown={(event) => handleKeyDown(event, date)}
+                >
+                  {date.getDate()}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

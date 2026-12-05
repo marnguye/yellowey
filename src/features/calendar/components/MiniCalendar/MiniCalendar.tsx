@@ -5,7 +5,16 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { IconButton } from "../../../../design-system/components";
 
-import { addDays, getMonthDays, getToday, isSameDay, isSameMonth } from "../../utils/calendarDate";
+import { getDateForKey } from "../../../../shared/dateKeys";
+import { fullDateFormatter } from "../../../../shared/formatters";
+import { WEEKDAYS } from "../../../../shared/weekdays";
+import {
+  getDateKey,
+  getMonthDays,
+  getToday,
+  isSameDay,
+  isSameMonth,
+} from "../../../../shared/calendarDate";
 
 interface MiniCalendarProps {
   selectedDate: Date;
@@ -14,23 +23,9 @@ interface MiniCalendarProps {
   onNextMonth: () => void;
 }
 
-const WEEKDAYS = [
-  ["M", "Monday"],
-  ["T", "Tuesday"],
-  ["W", "Wednesday"],
-  ["T", "Thursday"],
-  ["F", "Friday"],
-  ["S", "Saturday"],
-  ["S", "Sunday"],
-] as const;
-
 const monthFormatter = new Intl.DateTimeFormat("en", {
   month: "long",
   year: "numeric",
-});
-
-const dateFormatter = new Intl.DateTimeFormat("en", {
-  dateStyle: "full",
 });
 
 export function MiniCalendar({
@@ -40,61 +35,46 @@ export function MiniCalendar({
   onNextMonth,
 }: MiniCalendarProps) {
   const gridRef = useRef<HTMLDivElement>(null);
+  const keyboardMoveRef = useRef(false);
 
   const today = getToday();
   const days = getMonthDays(selectedDate);
 
   useLayoutEffect(() => {
-    const grid = gridRef.current;
-
-    if (!grid?.contains(document.activeElement)) {
+    if (!keyboardMoveRef.current) {
       return;
     }
 
-    grid.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+    keyboardMoveRef.current = false;
+    gridRef.current
+      ?.querySelector<HTMLButtonElement>('[tabindex="0"]')
+      ?.focus({ preventScroll: true });
   }, [selectedDate]);
 
   function handleDayKeyDown(event: KeyboardEvent<HTMLButtonElement>, date: Date) {
-    if (event.altKey || event.ctrlKey || event.metaKey) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) {
       return;
     }
 
-    let offset: number;
+    const target = getDateForKey(date, event.key, event.shiftKey);
 
-    switch (event.key) {
-      case "ArrowLeft":
-        offset = -1;
-        break;
-
-      case "ArrowRight":
-        offset = 1;
-        break;
-
-      case "ArrowUp":
-        offset = -7;
-        break;
-
-      case "ArrowDown":
-        offset = 7;
-        break;
-
-      default:
-        return;
+    if (!target) {
+      return;
     }
 
     event.preventDefault();
-
-    onSelectDate(addDays(date, offset));
+    keyboardMoveRef.current = true;
+    onSelectDate(target);
   }
 
   return (
-    <section className="select-none p-3" aria-label="Mini calendar">
+    <section className="select-none px-3 py-1" aria-label="Mini calendar">
       <div className="mb-2 flex items-center justify-between gap-1">
-        <h2 className="m-0 pl-1 text-sm font-semibold tracking-[-0.01em]">
+        <h2 className="m-0 pl-1 text-sm font-medium tracking-tight text-primary">
           {monthFormatter.format(selectedDate)}
         </h2>
 
-        <div className="flex items-center">
+        <div className="flex items-center gap-0.5">
           <IconButton
             icon={ChevronLeft}
             size="compact"
@@ -112,12 +92,12 @@ export function MiniCalendar({
       </div>
 
       <div
-        className="mb-1 grid grid-cols-7 gap-0.5 text-center text-xs text-tertiary"
+        className="mb-1 grid grid-cols-7 gap-0.5 text-center text-xs text-secondary"
         aria-hidden="true"
       >
-        {WEEKDAYS.map(([short, full]) => (
-          <span className="grid h-6 place-items-center" key={full} title={full}>
-            {short}
+        {WEEKDAYS.map((day) => (
+          <span key={day.long} className="grid h-6 place-items-center" title={day.long}>
+            {day.short.slice(0, 1)}
           </span>
         ))}
       </div>
@@ -128,21 +108,21 @@ export function MiniCalendar({
         role="group"
         aria-label="Choose a date"
       >
-        {days.map((date, index) => {
+        {days.map((date) => {
           const selected = isSameDay(date, selectedDate);
           const currentDay = isSameDay(date, today);
           const outside = !isSameMonth(date, selectedDate);
 
           return (
             <button
-              key={index}
+              key={getDateKey(date)}
               type="button"
-              className="relative grid aspect-square w-full min-w-0 place-items-center rounded-control border border-transparent bg-transparent p-0 text-sm tabular-nums text-primary cursor-pointer hover:bg-surface-hover focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[outside=true]:text-tertiary data-[today=true]:bg-accent-subtle data-[today=true]:font-semibold aria-pressed:!bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
+              className="relative grid aspect-square w-full min-w-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-sm tabular-nums text-primary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-secondary data-[outside=true]:text-tertiary data-[today=true]:bg-accent-subtle data-[today=true]:font-semibold aria-pressed:!bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
               data-outside={outside}
               data-today={currentDay}
               aria-pressed={selected}
               aria-current={currentDay ? "date" : undefined}
-              aria-label={dateFormatter.format(date)}
+              aria-label={fullDateFormatter.format(date)}
               tabIndex={selected ? 0 : -1}
               onClick={() => onSelectDate(date)}
               onKeyDown={(event) => handleDayKeyDown(event, date)}

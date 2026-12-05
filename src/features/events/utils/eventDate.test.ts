@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { addCalendarDays, isCalendarDate, isIsoTimestamp, localDateTimeToIso } from "./eventDate";
+import { isCalendarDate } from "../../../shared/calendarDate";
+import { addCalendarDays, isIsoTimestamp, localDateTimeToIso } from "./eventDate";
 
 describe("event date utilities", () => {
   it("validates calendar dates and advances exclusive end boundaries", () => {

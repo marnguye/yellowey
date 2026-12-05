@@ -6,8 +6,8 @@ import type { EventInspectorState } from "../../eventInspector.types";
 
 import { draftToForm, eventToForm } from "../../utils/eventForm";
 
-import { EventForm } from "./EventForm";
-import { EventDetails } from "./EventDetails";
+import { EventInspectorForm } from "./EventInspectorForm";
+import { EventInspectorDetails } from "./EventInspectorDetails";
 
 interface EventInspectorProps {
   state: Exclude<EventInspectorState, { mode: "closed" }>;
@@ -57,9 +57,7 @@ export function EventInspector({
         });
       } else {
         document
-          .querySelector<HTMLButtonElement>(
-            '.month-view__date-button[aria-pressed="true"], .time-grid__day-header[aria-pressed="true"]',
-          )
+          .querySelector<HTMLButtonElement>('[data-focus-fallback][aria-pressed="true"]')
           ?.focus({ preventScroll: true });
       }
     };
@@ -81,7 +79,7 @@ export function EventInspector({
       tabIndex={-1}
     >
       {state.mode === "create" ? (
-        <EventForm
+        <EventInspectorForm
           key="create"
           mode="create"
           initialValues={draftToForm(state.draft)}
@@ -89,7 +87,7 @@ export function EventInspector({
           onCancel={onClose}
         />
       ) : event && state.mode === "edit" ? (
-        <EventForm
+        <EventInspectorForm
           key={`edit-${event.id}`}
           mode="edit"
           initialValues={eventToForm(event)}
@@ -97,7 +95,7 @@ export function EventInspector({
           onCancel={onCancelEdit}
         />
       ) : event && state.mode === "details" ? (
-        <EventDetails
+        <EventInspectorDetails
           event={event}
           confirmDelete={state.deleteConfirmation ?? false}
           onEdit={onEdit}

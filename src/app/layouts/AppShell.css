@@ -1,8 +1,8 @@
 .app-shell {
   --sidebar-width: 240px;
   --inspector-width: 360px;
-  --toolbar-height: 52px;
-  --statusbar-height: 28px;
+  --toolbar-height: 48px;
+  --statusbar-height: 32px;
 
   position: fixed;
   inset: 0 0 var(--keyboard-inset, 0px) 0;
@@ -68,7 +68,7 @@
 
 @media (width > 768px) and (height > 500px) {
   .app-shell {
-    --toolbar-height: 56px;
+    --toolbar-height: 48px;
 
     grid-template-columns:
       var(--sidebar-width)
@@ -111,7 +111,7 @@
   }
 
   .app-shell__inspector {
-    border-left: 1px solid var(--border);
+    background: var(--surface-muted);
   }
 }
 

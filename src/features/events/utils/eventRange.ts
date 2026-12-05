@@ -1,8 +1,8 @@
 import type { CalendarEvent } from "../event.types";
 
-import { calendarDateToLocalDate } from "./eventDate";
+import { calendarDateToLocalDate } from "../../../shared/calendarDate";
 
-import { formatDateInput } from "./eventForm";
+import { getDateKey } from "../../../shared/calendarDate";
 
 export function getEventStart(event: CalendarEvent): Date {
   return event.allDay ? calendarDateToLocalDate(event.startsAt) : new Date(event.startsAt);
@@ -14,7 +14,7 @@ export function getEventEnd(event: CalendarEvent): Date {
 
 export function eventOccursOnDate(event: CalendarEvent, date: Date): boolean {
   if (event.allDay) {
-    const key = formatDateInput(date);
+    const key = getDateKey(date);
 
     return event.startsAt <= key && key < event.endsAt;
   }

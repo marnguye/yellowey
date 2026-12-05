@@ -1,3 +1,11 @@
+import type { CustomDayCount } from "../../features/calendar/calendar.types";
+
+export type ViewCommandId =
+  | "calendar.view.day"
+  | "calendar.view.week"
+  | "calendar.view.month"
+  | `calendar.view.${CustomDayCount}days`;
+
 export type CommandId =
   | "calendar.today"
   | "calendar.nextDay"
@@ -10,10 +18,7 @@ export type CommandId =
   | "calendar.endOfMonth"
   | "calendar.nextPeriod"
   | "calendar.previousPeriod"
-  | "calendar.view.day"
-  | "calendar.view.week"
-  | "calendar.view.month"
-  | `calendar.view.${2 | 3 | 4 | 5 | 6}days`
+  | ViewCommandId
   | "event.create"
   | "event.edit"
   | "event.delete"

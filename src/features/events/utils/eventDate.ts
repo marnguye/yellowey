@@ -1,11 +1,5 @@
 import { isCalendarDate } from "../../../shared/calendarDate";
 
-export {
-  calendarDateToLocalDate,
-  getDateKey as formatDateInput,
-  isCalendarDate,
-} from "../../../shared/calendarDate";
-
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/;

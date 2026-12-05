@@ -13,7 +13,7 @@ const IGNORED = "input, textarea, select, [contenteditable], [data-swipe-ignore]
 export interface GestureHandlers {
   onSwipe: (direction: -1 | 1) => void;
   onTap: (target: HTMLElement, clientY: number) => void;
-  onLongPress: (target: HTMLElement, clientY: number) => void;
+  onLongPress: (target: HTMLElement, clientY: number, clientX: number) => void;
 }
 
 interface Gesture {
@@ -97,9 +97,11 @@ export function useCalendarGestures(ref: RefObject<HTMLElement | null>, handlers
         return;
       }
 
-      const target = source?.closest("button:not([data-gesture-pass])")
-        ? null
-        : (source?.closest<HTMLElement>("[data-gesture]") ?? null);
+      const target =
+        source?.closest<HTMLElement>('[data-gesture="event"]') ??
+        (source?.closest("button:not([data-gesture-pass])")
+          ? null
+          : (source?.closest<HTMLElement>("[data-gesture]") ?? null));
 
       gesture = {
         id: event.pointerId,
@@ -193,8 +195,8 @@ export function useCalendarGestures(ref: RefObject<HTMLElement | null>, handlers
 
       if (armed) {
         suppressNextClick();
-        handlersRef.current.onLongPress(target, event.clientY);
-      } else {
+        handlersRef.current.onLongPress(target, event.clientY, event.clientX);
+      } else if (target.dataset.gesture !== "event") {
         handlersRef.current.onTap(target, event.clientY);
       }
     }

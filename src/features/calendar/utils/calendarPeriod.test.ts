@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { TimeGridView } from "../calendar.types";
-import { getDateKey } from "./calendarDate";
+import { getDateKey } from "../../../shared/calendarDate";
 import { getCalendarPeriodLabel, getVisibleDays, movePeriod } from "./calendarPeriod";
 
 const keys = (anchor: Date, view: TimeGridView) => getVisibleDays(anchor, view).map(getDateKey);

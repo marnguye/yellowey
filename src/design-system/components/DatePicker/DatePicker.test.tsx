@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { getDateKey, getToday } from "../../shared/calendarDate";
+import { getDateKey, getToday } from "../../../shared/calendarDate";
 import { DatePicker } from "./DatePicker";
 
 afterEach(cleanup);
@@ -71,12 +71,11 @@ describe("DatePicker", () => {
     render(<ControlledPicker />);
     await openPicker();
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Year" }), {
-      target: { value: "2024" },
-    });
-    fireEvent.change(screen.getByRole("combobox", { name: "Month" }), {
-      target: { value: "1" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: /^Choose year/ }));
+    fireEvent.click(screen.getByRole("button", { name: "2024" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Choose month/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Feb" }));
+    expect(screen.getByText("2026-12-04").textContent).toBe("2026-12-04");
 
     fireEvent.click(screen.getByRole("button", { name: "Thursday, 29 February 2024" }));
     expect(screen.getByText("2024-02-29").textContent).toBe("2024-02-29");
@@ -208,5 +207,18 @@ describe("DatePicker", () => {
       <DatePicker value="2026-12-04" onChange={() => undefined} label="Starts date" disabled />,
     );
     expect(screen.getByRole("button", { name: "Starts date" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("bounds the year list and month list by the date constraints", async () => {
+    render(<ControlledPicker minDate="2026-03-10" maxDate="2027-02-01" />);
+    await openPicker();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Choose year/ }));
+    const years = screen.getByRole("group", { name: "Years" });
+    expect(years.textContent).toBe("20262027");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Choose month/ }));
+    expect(screen.getByRole("button", { name: "Feb" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Mar" }).hasAttribute("disabled")).toBe(false);
   });
 });

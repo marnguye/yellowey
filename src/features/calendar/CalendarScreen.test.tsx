@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 async function selectCalendarView(view: "Day" | "Week" | "Month") {
-  const trigger = screen.getByRole("button", {
+  const trigger = screen.getByRole("combobox", {
     name: "Calendar view",
   });
 
@@ -29,11 +29,11 @@ async function selectCalendarView(view: "Day" | "Week" | "Month") {
     key: "Enter",
   });
 
-  const option = await screen.findByRole("menuitemradio", {
+  const option = await screen.findByRole("option", {
     name: new RegExp(`^${view}`, "i"),
   });
 
-  fireEvent.click(option);
+  fireEvent.keyDown(option, { key: "Enter" });
 
   await waitFor(() => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -361,18 +361,16 @@ it("switches between calendar views using the dropdown", async () => {
 it("selects a calendar view using a shortcut inside the dropdown", async () => {
   render(<CalendarScreen />);
 
-  const trigger = screen.getByRole("button", {
-    name: "Calendar view",
-  });
+  const trigger = screen.getByRole("combobox", { name: "Calendar view" });
 
   fireEvent.keyDown(trigger, { key: "Enter" });
 
-  const menu = await screen.findByRole("menu");
+  const menu = await screen.findByRole("listbox");
 
   fireEvent.keyDown(menu, { key: "w" });
 
   await waitFor(() => {
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("listbox")).toBeNull();
 
     expect(
       screen.getByRole("region", {
@@ -449,13 +447,13 @@ it.each([
 ])("selects the %s view from the open dropdown", async (shortcut, label) => {
   render(<CalendarScreen />);
 
-  const trigger = screen.getByRole("button", { name: "Calendar view" });
+  const trigger = screen.getByRole("combobox", { name: "Calendar view" });
   fireEvent.keyDown(trigger, { key: "Enter" });
-  const menu = await screen.findByRole("menu");
+  const menu = await screen.findByRole("listbox");
   fireEvent.keyDown(menu, { key: shortcut });
 
   await waitFor(() => {
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.getByRole("region", { name: `${label} calendar` })).toBeTruthy();
   });
 });
@@ -464,18 +462,16 @@ it("hides and disables view shortcut hints when Vim mode is off", async () => {
   render(<CalendarScreen />);
 
   fireEvent.click(screen.getByRole("button", { name: "Vim keyboard mode" }));
-  const trigger = screen.getByRole("button", { name: "Calendar view" });
+  const trigger = screen.getByRole("combobox", { name: "Calendar view" });
   expect(trigger.querySelector("kbd")).toBeNull();
 
   fireEvent.keyDown(trigger, { key: "Enter" });
-  const menu = await screen.findByRole("menu");
+  const menu = await screen.findByRole("listbox");
   expect(menu.querySelector("kbd")).toBeNull();
 
   fireEvent.keyDown(menu, { key: "w" });
-  expect(screen.getByRole("menu")).toBe(menu);
-  expect(screen.getByRole("menuitemradio", { name: "Month" }).getAttribute("aria-checked")).toBe(
-    "true",
-  );
+  expect(screen.getByRole("listbox")).toBe(menu);
+  expect(screen.getByRole("option", { name: "Month" }).getAttribute("aria-selected")).toBe("true");
 });
 
 it("switches to custom day ranges with number shortcuts", () => {
@@ -513,4 +509,47 @@ it("submits a draft only once", () => {
   });
 
   expect(screen.getByRole("region", { name: "Timeline" }).querySelectorAll("li")).toHaveLength(1);
+});
+
+function stubCompactLayout() {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+it("shows the floating create button on compact layouts and hides it while editing", () => {
+  stubCompactLayout();
+  render(<CalendarScreen />);
+
+  const fabs = () => document.querySelectorAll('button[aria-label="New event"]');
+  expect(fabs()).toHaveLength(1);
+
+  fireEvent.click(fabs()[0]);
+  expect(screen.getByLabelText("Event title")).toBeTruthy();
+  expect(fabs()).toHaveLength(0);
+});
+
+it("opens event actions after a long press on an event", async () => {
+  render(<CalendarScreen />);
+  fireEvent.keyDown(window, { key: "a" });
+  fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Held" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+  fireEvent.keyDown(window, { key: "Escape" });
+
+  vi.useFakeTimers();
+  const event = document.querySelector('[data-gesture="event"]')!;
+  fireEvent.pointerDown(event, { pointerType: "touch", pointerId: 1, clientX: 100 });
+  act(() => {
+    vi.advanceTimersByTime(600);
+  });
+  fireEvent.pointerUp(event, { pointerType: "touch", pointerId: 1, clientX: 100 });
+  act(() => {
+    vi.advanceTimersByTime(400);
+  });
+  vi.useRealTimers();
+
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Delete “Held”?");
 });

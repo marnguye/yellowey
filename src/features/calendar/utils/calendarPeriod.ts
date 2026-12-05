@@ -1,6 +1,6 @@
-import type { CalendarView, CustomDayCount, TimeGridView } from "../calendar.types";
+import type { CalendarView, TimeGridView } from "../calendar.types";
 
-import { addDays, addMonths, startOfWeek } from "./calendarDate";
+import { addDays, addMonths, startOfWeek } from "../../../shared/calendarDate";
 
 const monthFormatter = new Intl.DateTimeFormat("en", {
   month: "long",
@@ -18,23 +18,6 @@ const rangeFormatter = new Intl.DateTimeFormat("en", {
   day: "numeric",
   year: "numeric",
 });
-
-export const CUSTOM_DAY_COUNTS: readonly CustomDayCount[] = [2, 3, 4, 5, 6];
-
-export const CALENDAR_VIEWS: readonly {
-  value: CalendarView;
-  label: string;
-  shortcut: string;
-}[] = [
-  { value: "day", label: "Day", shortcut: "d" },
-  ...CUSTOM_DAY_COUNTS.map((count) => ({
-    value: count,
-    label: `${count} days`,
-    shortcut: String(count),
-  })),
-  { value: "week", label: "Week", shortcut: "w" },
-  { value: "month", label: "Month", shortcut: "m" },
-];
 
 export function getDayCount(view: TimeGridView): number {
   if (view === "day") {
