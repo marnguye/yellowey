@@ -1,0 +1,33 @@
+# Development rules
+
+Details: [docs/architecture.md](docs/architecture.md), [docs/design-system.md](docs/design-system.md).
+
+## Mandatory
+
+- Run `pnpm check` and `git diff --check` before handing work over.
+- Run date tests under `TZ=UTC`, `TZ=Europe/Prague` and `TZ=America/Los_Angeles` after touching date logic.
+- Respect layers: `app` → `features` → `design-system` / `shared`. `design-system` and `shared` never import features.
+- One source of truth. Views come from `features/calendar/utils/calendarViews.ts`, date primitives from `shared/calendarDate.ts`, formatters from `shared/formatters.ts`.
+- Name internal components after their parent: `CalendarToolbarHeading`, not `Heading`.
+- Named exports, type-only imports, no `any`, no commented-out code, no dead code.
+- One responsibility per file. Review files over 150 lines; over 200 needs a reason listed in the architecture doc.
+- Date-only values (`YYYY-MM-DD`), local wall-clock time and absolute timestamps are different things. Never convert between them implicitly. All-day end dates are exclusive.
+- No new framework, remote resource, analytics or unsafe HTML. Do not weaken the Tauri CSP or capabilities.
+- Do not change a test to accept an accidental behavior change.
+- Keep the docs accurate in the same change.
+
+## Implementation conventions
+
+- Search for existing components, hooks, types and utilities before creating new ones.
+- Use typed configuration for repeated options and behaviors.
+- Derive values from existing state instead of maintaining duplicate state.
+- Keep shared components independent of feature-specific behavior.
+- Use design-system tokens and variants instead of duplicated styling.
+- Keep feature-specific code inside its owning feature.
+- Move code into shared only when it has a clear shared responsibility.
+- Keep native APIs behind platform adapters.
+- Prefer composition over inheritance and unnecessary abstraction.
+- Add regression tests when fixing bugs.
+- Preserve keyboard accessibility, touch behavior and both color themes.
+- Do not refactor unrelated modules without a concrete reason.
+- Remove obsolete implementations after replacing them.
