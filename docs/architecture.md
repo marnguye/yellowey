@@ -6,13 +6,14 @@ React, TypeScript, Tailwind CSS 4, Radix and Tauri 2. Events persist in a local 
 
 ```text
 src/
-├── app/                  commands, keyboard, layouts
+├── app/                  commands, keyboard, layouts, preferences
 ├── design-system/        components, showcase, tokens.css, global.css
 ├── features/
 │   ├── application-info/
 │   ├── calendar/         CalendarScreen, components, hooks, utils, calendar.types.ts
-│   └── events/           components, hooks, utils, event.types.ts
-├── platform/tauri/       Tauri command wrappers
+│   ├── events/           components, hooks, utils, event.types.ts
+│   └── settings/         SettingsPanel and its sections
+├── platform/tauri/       Tauri command and event wrappers
 └── shared/               date primitives, formatters, media query hook
 ```
 
@@ -32,11 +33,15 @@ src/
 
 ## State
 
-- `CalendarScreen` composes; it owns Vim mode and schedule visibility.
+- `CalendarScreen` composes the feature controllers and renders the shell. It owns only schedule visibility. `CalendarWorkspace` renders the grid, schedule panel and create button; `CalendarWorkspaceFeedback` renders manipulation feedback, the storage notice and the event menu; `CalendarSidebarPanels` and `CalendarPanelContent` render the sidebar panels.
+- `PreferencesProvider` (`app/preferences`): the one source of truth for application preferences, see Preferences.
+- `useSidebarLayout`: persisted width, collapsed state and section expansion, plus session-only panel (`calendar`, `shortcuts`, `settings`) and the transient `resizing` flag.
+- `useCalendarEventActions`: create and show actions shared by the grid, the touch layer and the sidebar.
 - `useCalendarEvents`: the only event collection, its load state and mutations.
 - `useCalendarNavigation`: selected date, anchor date, view.
 - `useEventOverlay`: closed, create, details, edit, delete confirmation, the anchor identity and the busy flag.
-- `useCalendarCommands`: command registry and keyboard binding.
+- `useCalendarCommands`: composes the command registry from the cursor, visual selection, event focus and clipboard hooks (interface commands live in `calendarInterfaceCommands.ts`) and feeds it to `useKeyboard`.
+- `useCalendarCursor`, `useVisualSelection`, `useEventFocus`, `useEventClipboard`: one responsibility each; see Keyboard.
 - `useCalendarTouch`: slot selection, event menu and touch resize mode on top of `useCalendarGestures`.
 - `useCalendarManipulation`: the preview of a move, resize or drag-to-create, timed or all-day.
 - `useEventReschedule`: the pending save of a manipulation, its notice and one level of Undo.
@@ -52,7 +57,7 @@ One controller, `useEventOverlay`, drives one surface: `EventPopover` (Radix Pop
 - Dismissal: outside click, Escape, Cancel or opening something else discards without confirmation. Escape first closes a nested picker or the delete confirmation. While saving or deleting, dismissal and replacement are ignored.
 - Success closes the surface; failure keeps it with its values. Focus returns to the anchor button, or the selected date.
 - Moving or resizing never opens the overlay. Deleting a stored event still asks for confirmation.
-- Vim commands work from the details surface (`data-keyboard-commands`); the editor ignores them. `Cmd/Ctrl+Enter` saves.
+- Vim commands work from the details surface (`data-keyboard-commands`); the editor is Insert mode and ignores them. `Cmd/Ctrl+Enter` saves.
 
 ## Calendar interactions
 
@@ -103,6 +108,77 @@ Drag-to-create opens the editor and stores nothing.
 - Feedback text names both dates for multi-day ranges and is `aria-hidden` while a pointer is moving, so no announcements per move.
 
 Limitations: edge paging needs a resting pointer and has no acceleration.
+
+## Keyboard
+
+Three layers, so the engine stays testable and free of calendar logic.
+
+1. `app/keyboard/keyboardEngine.ts` is pure: `resolveKey(bindings, state, input)` returns the next state and one outcome (`ignore`, `consume`, `run` with a count). It owns multi-key sequences (`gg`, `g2`), counts, the 1000ms sequence timeout, Escape cancelling pending input, mode-specific bindings and key repeat.
+2. `app/keyboard/keybindings.ts` is the one binding registry (`KEY_BINDINGS`): keys, modes, command, group, description, `countable`, `repeatable`, `hint`. The status bar hints, the shortcut reference (`shortcutReference.ts`) and the view selector shortcuts all derive from it. A test fails on a duplicate sequence in one mode or on a sequence that is the strict prefix of another.
+3. `app/keyboard/useKeyboard.ts` registers one `keydown` listener for the life of the component and reads commands, mode and enabled state from a ref, so React state changes never re-register it or leave a stale closure. Commands are called directly with `execute(count)`; no synthetic events.
+
+The listener ignores events that are `defaultPrevented`, composing (`isComposing`, keyCode 229), carry Ctrl, Meta or Alt, or target editable fields, comboboxes, listboxes, menus, links, `[data-keyboard-ignore]` and dialogs without `data-keyboard-commands`. Window blur and focus changes clear pending input; so does a change of mode. While Vim mode is off only Escape is processed. While a pointer manipulation owns the interaction every binding is off and Escape stays with the gesture owner.
+
+Modes: Normal, Visual (`v`, timed range), Visual Line (`V`, whole days), Insert (derived: the event editor is open) and Command (the `:` line is open). Visual state lives in `useVisualSelection` and is dropped when the view changes, when the editor opens, when a manipulation starts or on any pointer press.
+
+Counts: digits 1–9 start a count and `0` continues one; a standalone `0` is the first-slot motion. Counts are capped at `MAX_COUNT` (999). Only bindings marked `countable` accept one (`h j k l H L [ ]`); a count before any other binding cancels the sequence and runs nothing, so a count never repeats a write. A counted motion is one command invocation that computes the target once.
+
+Key repeat: only `repeatable` single-key motions run on `repeat`; every other repeated key is swallowed.
+
+### Cursor
+
+The cursor is the selected date from `useCalendarNavigation` plus a snapped minute of day held by `useCalendarCursor` (default 09:00). There is no second date. `calendarCursor.ts` holds the pure motions: horizontal motions change the date, vertical motions change the minute by `SNAP_MINUTES` and clamp inside the day. In Month, and in Visual Line mode, vertical motions move by a week and `0`/`$` do nothing. Dates move through `selectVisibleDate`, so the visible period only changes when the cursor leaves it. `TimeGridCursor` scrolls with `scrollIntoView({ block: "nearest" })`, so the vertical scroll only moves when the cursor would be off screen. Pointer creation sets the cursor minute; a pointer press clears keyboard selections.
+
+### Selection and events
+
+- Visual: the anchor is stored and the selection is derived from anchor and cursor with `getTimedSelection` or `getAllDaySelection` (Month always uses dates). It is passed as the same `selection` prop the drag-to-create preview uses, and `a` or Enter hand it to `overlay.create(selectionToDraft(...))`. Nothing is stored before the editor saves.
+- Event focus (`f`): an explicit scope. Inside it `Tab` and `Shift+Tab` walk `sortEvents` order (start, all-day first, end, id) and move the cursor to the event; outside it Tab is never prevented. The selected event id is separate from the overlay state. When the selected event disappears the nearest surviving event in the previous order is selected, or nothing.
+- Clipboard (`y`, `p`): `useEventClipboard` keeps an in-memory `EventClipboardItem` (content, elapsed duration, all-day span, no id). `p` builds an unsaved draft at the cursor through `pasteEventDraft`, which returns `null` for a nonexistent local time or an invalid range, and then the command is disabled. Nothing touches `localStorage` or the system clipboard.
+- Undo (`u`): `useEventReschedule.undo`, only while the reschedule notice is visible (8 seconds, or until dismissed or replaced). The stale-event and pending-save guards are unchanged. Creation, deletion and edits have no undo.
+- Command line (`:`): `CalendarCommandLine` in the status bar, parsed by `parseCommandLine` against an explicit table (`today`, `goto YYYY-MM-DD`, `day`, `week`, `month`, `view 2–6`, `new`, `sidebar`, `help`). Nothing is evaluated. Tab completes, arrows pick a suggestion, Enter runs, Escape cancels.
+- Sidebar (`b`, `:sidebar`): `sidebar.toggle` calls the persisted layout toggle and is disabled on compact layouts, during a manipulation, during a sidebar resize and while a save is pending.
+- Escape precedence (`event.escape`): active manipulation (gesture owner) → open overlay → command line (the input consumes its own Escape) → Visual selection → event focus scope → selected event → Settings or Shortcuts panel. A sidebar resize session also cancels on Escape (capture listener) and then ignores the panel.
+- Future user-defined bindings must resolve to registered `CommandId` values and pass a mode-aware conflict check (no duplicate sequence in one mode, no sequence that is a strict prefix of another) before they reach `resolveKey`. The shipped configuration is static.
+
+### Application commands and shortcuts
+
+Application accelerators are separate from modal Vim bindings and work with Vim mode off. `app/keyboard/applicationShortcuts.ts` holds the typed registry (`Cmd+,` on Apple platforms, `Ctrl+,` elsewhere, both open Settings). `useApplicationShortcuts` registers one `keydown` listener; it skips handled events, IME composition, key repeat, text fields, menus, listboxes and dialogs. No global operating-system shortcut is registered.
+
+`useApplicationCommands(run)` feeds the keyboard accelerators and the native menu through one `createCommandDeduper`, so a menu accelerator that also produces a WebView key event runs once (300 ms window per command). `run` is the calendar command runner, so a disabled command (editor open, manipulation, pending save) does nothing.
+
+## Preferences
+
+`app/preferences/preferences.ts` defines the typed schema and defaults; `PreferencesProvider` is the only owner. Storage is `localStorage` key `yellowey.preferences.v1`, written as `{ version: 1, ...values }`. `parsePreferences` validates each field independently and falls back to the default for a missing or invalid field; a missing, malformed or unknown-version payload and unavailable storage yield the defaults without blocking startup. Nothing is written on launch; a write happens only when a value changes. Events are never touched.
+
+| Preference       | Values                                  | Default |
+| ---------------- | --------------------------------------- | ------- |
+| `appearance`     | system, light, dark                     | system  |
+| `startupView`    | day, 2–6 days, week, month, last        | month   |
+| `lastView`       | any view (written on every view change) | month   |
+| `firstDayOfWeek` | monday, sunday                          | monday  |
+| `timeFormat`     | 24h, 12h                                | 24h     |
+| `eventDuration`  | 15, 30, 60, 90, 120 minutes             | 60      |
+| `vimEnabled`     | boolean                                 | true    |
+
+Sidebar width, collapsed state and section expansion keep their own key (`yellowey.sidebar.v1`); the selected sidebar panel is session state only. The appearance had no earlier persistent store, so there was nothing to migrate.
+
+Consumers: `useWeekStart` feeds `startOfWeek`, `getMonthDays`, `getMonthGridDays`, `getVisibleDays`, `getPeriodPages` and the date pickers (chronological day arithmetic and stored data are unchanged). `useTimeFormat` feeds `formatClockMinute` and `formatClockTime` for display only; `formatMinute` stays the 24-hour internal form value and `TimePicker` takes a `format` prop with explicit AM and PM conversion. `eventDuration` is the third argument of `createEventDraft`; selections, pasted drafts and all-day ranges are unaffected. `vimEnabled` disables the engine, drops Visual selection, event focus scope and the command line. `appearance` is applied as `data-theme` on the document root by the provider only.
+
+## Sidebar panels
+
+`useSidebarLayout` exposes `panel`: `calendar`, `shortcuts` or `settings`. `AppShell` stays generic: it renders the `sidebar` slot, a `page` slot and a `statusbarActive` flag. On desktop `CalendarSidebarPanels` swaps the contents of the sidebar and renders the footer navigation; opening a panel expands a collapsed sidebar. Below the compact breakpoint the sidebar is not rendered; the same `CalendarPanelContent` fills the `page` slot (a non-modal layer over the workspace, which stays mounted and `inert`) and `openPanel` leaves the persisted layout alone. Settings opens from the compact toolbar, Shortcuts from Settings. Back and Escape return to the calendar and focus `#main-content` if focus was lost.
+
+Compact layouts hide the status bar until something needs it: a Visual mode, a pending count or sequence, event focus scope or the command line (`data-active`). The command input sits above the keyboard because the shell already shrinks by `--keyboard-inset`.
+
+## Native menu
+
+macOS only (`#[cfg(target_os = "macos")]`, `src-tauri/src/menu.rs`), built with the Tauri 2 menu API: Yellowey (About Yellowey Calendar, Settings… `Cmd+,`, Hide, Hide Others, Show All, Quit), File (New Event), Edit (Undo, Redo, Cut, Copy, Paste, Select All, all predefined native items), View (Day, Week, Month, Today, Toggle Sidebar), Window (Minimize, Zoom, Close) and Help (Keyboard Shortcuts, GitHub Repository). Rust emits the `menu-action` event to the main window with one of eight allowlisted identifiers; `platform/tauri/nativeMenu.ts` maps each identifier to a `CommandId` and drops anything else. The GitHub item is handled in Rust. The capability grants only `core:event:allow-listen` and `core:event:allow-unlisten`. The listener is subscribed in an effect and unsubscribed in its cleanup, which keeps React StrictMode double mounts to one live subscription. iOS and other targets compile without the menu module.
+
+`open_repository` is a no-argument command that opens the fixed repository URL with the platform opener (`open` on macOS). It is not a generic URL opener. Where no opener exists (iOS) the Settings link falls back to the anchor's default navigation.
+
+## Development preview
+
+In development only (`import.meta.env.DEV`), `App` reads the `preview` query parameter: `http://localhost:1420/?preview=components` opens the lazy-loaded component showcase and `?preview=app-info` the application information screen. Neither branch exists in a production build.
 
 ## Storage
 
@@ -174,7 +250,8 @@ ESLint warns above 200 non-blank lines. Files over 150 lines worth knowing:
 
 - `useCalendarGestures.ts`: one pointer state machine; splitting would share mutable gesture state across files.
 - `useCalendarManipulation.ts`: one preview lifecycle around shared refs and the auto-scroll loop.
-- `CalendarScreen.tsx` (over 200 lines): composition only.
+- `CalendarScreen.tsx` stays under 200 lines because controllers are composed there and everything else is delegated.
+- `useCalendarCommands.ts` stays near 200 lines because it is the one place the command registry is assembled.
 - `calendarSelection.ts`: one range model and its pure helpers; splitting would scatter the boundary rules.
 - Test files and `tokens.css` are exempt.
 

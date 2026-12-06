@@ -4,7 +4,7 @@
 
 `src/design-system/tokens.css` is the source of truth for palette, type, spacing, radii, control sizes, status colors, and event colors. Keep semantic values there. `global.css` maps them with Tailwind 4 `@theme inline`; use semantic utilities such as `bg-background`, `text-primary`, `border-border`, and `rounded-control` in components. Keep generated utility names static so Tailwind can detect them.
 
-The system theme follows `prefers-color-scheme`. The development preview can set `data-theme="light"`, `"dark"`, or `"system"` on the document root. System remains the application default, and native form controls use the matching `color-scheme`.
+The system theme follows `prefers-color-scheme`. The `appearance` preference sets `data-theme="light"`, `"dark"`, or `"system"` on the document root; nothing else writes it. System remains the application default, and native form controls use the matching `color-scheme`.
 
 ## Components and interactions
 
@@ -19,15 +19,15 @@ Use the typed components in `src/design-system/components`. Editable fields use 
 | `Input`                                          | native input props                                                                                                                                                      |
 | `Switch`, `Checkbox`                             | Radix props, required `aria-label`                                                                                                                                      |
 | `Select`                                         | `value`, `options` (`value`, `label`, `shortcut?`, `disabled?`), `onChange`, `label`, `placeholder?`, `size` compact or regular, `disabled`, `invalid`, `showShortcuts` |
-| `DatePicker`                                     | `value`, `onChange`, `label`, `variant` field or heading, `minDate`, `maxDate`, `disabled`, `invalid`, `errorMessage`, `locale`, `displayValue`                         |
-| `TimePicker`                                     | `value` (`HH:mm`), `onChange`, `label`, `disabled`, `invalid`                                                                                                           |
+| `DatePicker`                                     | `value`, `onChange`, `label`, `variant` field or heading, `minDate`, `maxDate`, `disabled`, `invalid`, `errorMessage`, `locale`, `weekStart`, `displayValue`            |
+| `TimePicker`                                     | `value` (`HH:mm`), `onChange`, `label`, `format` 24h or 12h, `disabled`, `invalid`                                                                                      |
 | `DropdownMenu`, `Dialog`, `Tooltip`, `Separator` | Radix wrappers                                                                                                                                                          |
 
-`Select` is a Radix value listbox, not a menu. With `showShortcuts`, pressing an option's shortcut while open selects it.
+`Select` is a Radix value listbox, not a menu. With `showShortcuts`, typing an option's shortcut while open selects it; multi-key shortcuts such as `g2` are matched within one second.
 
 `DatePicker` holds date-only values. Browsing months or years never calls `onChange`; only picking a day or Today does. The year list is limited to 60 years either side of the shown year, clipped to the constraints.
 
-`TimePicker` accepts typed `9`, `930`, `9:30` or `09:30`, keeps any minute, and offers hour and quarter-hour columns. Invalid input stays in the field, marks it invalid, blocks form submission and leaves the committed value alone.
+`TimePicker` accepts typed `9`, `930`, `9:30` or `09:30`, keeps any minute, and offers hour and quarter-hour columns. With `format="12h"` it shows `9:30 AM`, accepts `9:30 pm`, `9p` or `12am` (12 AM is 00:00, 12 PM is 12:00) as well as 24-hour entries, and adds an AM or PM column; the value stays `HH:mm`. Invalid input stays in the field, marks it invalid, blocks form submission and leaves the committed value alone.
 
 Shared classes: `ds-field` (editable fields and triggers), `ds-popover`, `ds-menu-item`, `ds-option`.
 
@@ -45,7 +45,7 @@ Compact is `width <= 768px` or `height <= 500px`. It appears in the `compact` va
 
 ## Calendar views and gestures
 
-Views are `day`, `2`-`6`, `week` and `month`. Keys `d`, `2`-`6`, `w`, `m` select them. Custom ranges start at the anchor date, weeks start on Monday. Day, custom ranges, Week and Month page horizontally with the neighbouring period following the finger. A flick (0.4 px/ms over at least 32px) or a drag past 35% of the width (at most 240px) changes period; a reversal or shorter drag returns. Settling takes 160–260ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`; reduced motion switches immediately. Mouse and trackpad do not page; use the toolbar or keyboard.
+Views are `day`, `2`-`6`, `week` and `month`. Keys `d`, `g2`-`g6`, `w`, `m` select them; digits are counts. Custom ranges start at the anchor date, weeks start on Monday. Day, custom ranges, Week and Month page horizontally with the neighbouring period following the finger. A flick (0.4 px/ms over at least 32px) or a drag past 35% of the width (at most 240px) changes period; a reversal or shorter drag returns. Settling takes 160–260ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`; reduced motion switches immediately. Mouse and trackpad do not page; use the toolbar or keyboard.
 
 - Desktop: drag an event by any segment to move it, drag the top edge of its first segment or the bottom edge of its last to resize, drag empty time across days to create. Drag in the all-day row or in Month to create a date range.
 - Touch: hold an event for Edit, Resize and Delete; hold and move to drag it; hold empty time, the all-day row or a Month day, then move, to create a range. Resize shows touch-sized handles until the next tap or swipe.
@@ -75,3 +75,13 @@ See [architecture.md](architecture.md#calendar-interactions) for ownership and p
 - `global.css` owns field hover and focus states so custom editor fields and shared controls stay consistent. It also owns `ds-event` and the overlay entry animations.
 
 Ordinary component layout, spacing, type, borders, colors, and states use Tailwind utilities.
+
+## Keyboard interface
+
+- Status bar: the mode label (`NORMAL`, `VISUAL`, `VISUAL LINE`, `INSERT`, `COMMAND`, plus `· EVENTS` inside event focus) in a button that toggles Vim mode, a fixed-width pending-key readout so typing a count never shifts the layout, and context hints derived from the binding registry. Hints are hidden on narrow screens.
+- Cursor: a `--focus-ring` outline over a faint accent fill, one 15-minute slot tall in the selected column of timed views and an inset ring on the selected day in Month. It is `aria-hidden`; the mode label carries the state. It is hidden when Vim mode is off or the editor is open.
+- Keyboard selection reuses the dashed draft preview of drag-to-create.
+- Command line: replaces the hints in the status bar, `:` prefix, monospace, errors in `--danger` in a status region, suggestions in a listbox above the bar.
+- Shortcut reference: the Shortcuts sidebar panel, generated from the binding registry and grouped by purpose. Each row is a description on the left and a `kbd` on the right; rows that apply only to Visual modes say so. Application accelerators and the command line table follow, then the note that counts apply only to motions.
+- Sidebar panels: `SidebarPanelHeader` (Back, title) is shared by Settings and Shortcuts. The footer navigation holds Calendar, Keyboard shortcuts and Settings icon buttons with a native tooltip (`title`) and `aria-current="page"` on the active one.
+- Settings: compact vertical sections (Appearance, Calendar, Keyboard, About) of a label above a `Select`, one `Switch` row and a quiet text link; no cards, dividers or uppercase headings. Every control saves on change.
