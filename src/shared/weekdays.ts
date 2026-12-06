@@ -6,3 +6,7 @@ export const WEEKDAYS = Array.from({ length: 7 }, (_, index) => {
 
   return { short: short.format(date), long: long.format(date) };
 });
+
+export function getWeekdays(weekStart: 0 | 1) {
+  return weekStart === 1 ? WEEKDAYS : [WEEKDAYS[6], ...WEEKDAYS.slice(0, 6)];
+}

@@ -1,0 +1,382 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { PreferencesProvider } from "../../app/preferences/PreferencesProvider";
+import { PREFERENCES_STORAGE_KEY, DEFAULT_PREFERENCES } from "../../app/preferences/preferences";
+import type { Preferences } from "../../app/preferences/preferences";
+import { createMemoryEventRepository } from "../events/repositories/memoryEventRepository";
+import { CalendarScreen } from "./CalendarScreen";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 7, 12));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.documentElement.removeAttribute("data-theme");
+});
+
+const flush = () => act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+
+function store(patch: Partial<Preferences>) {
+  localStorage.setItem(
+    PREFERENCES_STORAGE_KEY,
+    JSON.stringify({ version: 1, ...DEFAULT_PREFERENCES, ...patch }),
+  );
+}
+
+const stored = () =>
+  JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? "{}") as Partial<Preferences>;
+
+const sidebarLayout = () =>
+  JSON.parse(localStorage.getItem("yellowey.sidebar.v1") ?? "{}") as {
+    width?: number;
+    collapsed?: boolean;
+  };
+
+async function setup() {
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={createMemoryEventRepository()} />
+    </PreferencesProvider>,
+  );
+  await flush();
+}
+
+function stubCompact() {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+function press(key: string, init: KeyboardEventInit = {}, target: Element | Window = window) {
+  fireEvent.keyDown(target, { key, shiftKey: key !== key.toLowerCase(), ...init });
+}
+
+async function choose(label: string, option: string) {
+  fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });
+  fireEvent.keyDown(await screen.findByRole("option", { name: option }), { key: "Enter" });
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+}
+
+const shell = () => document.querySelector<HTMLElement>(".app-shell")!;
+const nav = () => screen.getByRole("navigation", { name: "Sidebar navigation" });
+const status = () => screen.getByRole("button", { name: "Vim keyboard mode" }).textContent;
+
+describe("sidebar panels", () => {
+  it("replaces the sidebar contents without a dialog and keeps the calendar visible", async () => {
+    await setup();
+
+    expect(
+      within(nav()).getByRole("button", { name: "Calendar" }).getAttribute("aria-current"),
+    ).toBe("page");
+
+    fireEvent.click(within(nav()).getByRole("button", { name: "Settings" }));
+
+    expect(screen.getByRole("region", { name: "Settings" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region", { name: "Month calendar" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Mini calendar" })).toBeNull();
+    expect(
+      within(nav()).getByRole("button", { name: "Settings" }).getAttribute("aria-current"),
+    ).toBe("page");
+
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Settings" })).getByRole("button", {
+        name: "Keyboard shortcuts",
+      }),
+    );
+    expect(screen.getByRole("region", { name: "Keyboard shortcuts" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to calendar" }));
+    expect(screen.getByRole("region", { name: "Mini calendar" })).toBeTruthy();
+  });
+
+  it("starts on the calendar panel every launch and keeps the panel out of storage", async () => {
+    await setup();
+    fireEvent.click(within(nav()).getByRole("button", { name: "Settings" }));
+
+    expect(localStorage.getItem("yellowey.sidebar.v1")).not.toContain("settings");
+    cleanup();
+    await setup();
+
+    expect(screen.getByRole("region", { name: "Mini calendar" })).toBeTruthy();
+  });
+
+  it("expands a collapsed desktop sidebar when a panel opens", async () => {
+    localStorage.setItem("yellowey.sidebar.v1", JSON.stringify({ collapsed: true, width: 300 }));
+    await setup();
+    expect(shell().dataset.sidebarVisible).toBe("false");
+
+    press(",", { ctrlKey: true });
+
+    expect(shell().dataset.sidebarVisible).toBe("true");
+    expect(screen.getByRole("region", { name: "Settings" })).toBeTruthy();
+    expect(sidebarLayout().width).toBe(300);
+  });
+
+  it("opens Settings from the shortcut while Vim mode is off", async () => {
+    store({ vimEnabled: false });
+    await setup();
+
+    press("j");
+    press(",", { ctrlKey: true });
+
+    expect(screen.getByRole("region", { name: "Settings" })).toBeTruthy();
+    expect(status()).toBe("Vim off");
+  });
+
+  it("ignores the shortcut in text fields and for the wrong platform modifier", async () => {
+    await setup();
+    press(",", { metaKey: true });
+    expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
+
+    press("a");
+    const title = screen.getByLabelText("Event title");
+    press(",", { ctrlKey: true }, title);
+    expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
+  });
+
+  it("opens Shortcuts and Settings from the command line", async () => {
+    await setup();
+
+    for (const [name, region] of [
+      ["settings", "Settings"],
+      ["help", "Keyboard shortcuts"],
+    ]) {
+      press(":");
+      fireEvent.change(screen.getByLabelText("Command"), { target: { value: name } });
+      fireEvent.keyDown(screen.getByLabelText("Command"), { key: "Enter" });
+      expect(screen.getByRole("region", { name: region })).toBeTruthy();
+    }
+  });
+});
+
+describe("escape and focus", () => {
+  it("cancels a visual selection before closing the panel and then restores focus", async () => {
+    await setup();
+    press(",", { ctrlKey: true });
+    press("V");
+    expect(status()).toBe("VISUAL LINE");
+
+    press("Escape");
+    expect(status()).toBe("NORMAL");
+    expect(screen.getByRole("region", { name: "Settings" })).toBeTruthy();
+
+    press("Escape");
+    expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(document.getElementById("main-content")),
+    );
+  });
+
+  it("lets an open event editor own Escape and keeps its draft", async () => {
+    await setup();
+    press(",", { ctrlKey: true });
+    press("a");
+    fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Draft" } });
+
+    press("Escape", {}, screen.getByLabelText("Event title"));
+
+    expect(screen.getByRole("region", { name: "Settings" })).toBeTruthy();
+  });
+
+  it("blocks panel navigation while an event editor is open", async () => {
+    await setup();
+    press("a");
+
+    press(",", { ctrlKey: true });
+    press("?");
+
+    expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Event title").value).toBe("");
+  });
+});
+
+describe("preferences in the interface", () => {
+  it("applies and persists the theme immediately", async () => {
+    await setup();
+    expect(document.documentElement.dataset.theme).toBe("system");
+
+    press(",", { ctrlKey: true });
+    await choose("Theme", "Dark");
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(stored().appearance).toBe("dark");
+  });
+
+  it("switches time labels between 24-hour and 12-hour display", async () => {
+    store({ startupView: "week" });
+    await setup();
+
+    expect(screen.getAllByText("13:00").length).toBeGreaterThan(0);
+
+    press(",", { ctrlKey: true });
+    await choose("Time format", "12-hour");
+
+    expect(screen.getAllByText("1:00 PM").length).toBeGreaterThan(0);
+    expect(screen.queryByText("13:00")).toBeNull();
+    expect(stored().timeFormat).toBe("12h");
+  });
+
+  it("starts weeks on Sunday when configured", async () => {
+    await setup();
+    const headers = () =>
+      Array.from(
+        screen
+          .getByRole("region", { name: "Month calendar" })
+          .querySelectorAll("[aria-hidden] span"),
+      ).map((node) => node.textContent);
+
+    expect(headers().slice(0, 2)).toEqual(["Mon", "Tue"]);
+
+    press(",", { ctrlKey: true });
+    await choose("First day of week", "Sunday");
+
+    expect(headers().slice(0, 2)).toEqual(["Sun", "Mon"]);
+    expect(stored().firstDayOfWeek).toBe("sunday");
+  });
+
+  it("applies the default duration to new events only", async () => {
+    store({ eventDuration: 30 });
+    await setup();
+
+    press("a");
+
+    expect(screen.getByLabelText<HTMLInputElement>("Starts time").value).toBe("09:00");
+    expect(screen.getByLabelText<HTMLInputElement>("Ends time").value).toBe("09:30");
+  });
+
+  it("uses the startup view, and the last used view when asked", async () => {
+    store({ startupView: "week" });
+    await setup();
+    expect(screen.getByRole("region", { name: "Week calendar" })).toBeTruthy();
+    cleanup();
+
+    store({ startupView: "last", lastView: 4 });
+    await setup();
+    expect(screen.getByRole("region", { name: "4 day calendar" })).toBeTruthy();
+
+    press("d");
+    expect(stored().lastView).toBe("day");
+  });
+
+  it("does not navigate when the startup preference changes", async () => {
+    await setup();
+    press(",", { ctrlKey: true });
+    await choose("Startup view", "Day");
+
+    expect(stored().startupView).toBe("day");
+    expect(screen.getByRole("region", { name: "Month calendar" })).toBeTruthy();
+  });
+
+  it("keeps the Vim switch and the status bar toggle in sync and persisted", async () => {
+    await setup();
+    press(",", { ctrlKey: true });
+    const toggle = screen.getByRole("switch", { name: "Vim mode" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(toggle);
+    expect(status()).toBe("Vim off");
+    expect(stored().vimEnabled).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Vim keyboard mode" }));
+    expect(screen.getByRole("switch", { name: "Vim mode" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(stored().vimEnabled).toBe(true);
+  });
+
+  it("cancels pending sequences, selections and the command line when Vim turns off", async () => {
+    await setup();
+    const toggle = () => fireEvent.click(screen.getByRole("button", { name: "Vim keyboard mode" }));
+
+    press("V");
+    press("3");
+    expect(status()).toBe("VISUAL LINE");
+    toggle();
+    expect(status()).toBe("Vim off");
+    toggle();
+    expect(status()).toBe("NORMAL");
+    expect(document.querySelector("[data-keyboard-pending]")?.textContent).toBe("");
+
+    press(":");
+    expect(screen.getByLabelText("Command")).toBeTruthy();
+    toggle();
+    expect(screen.queryByLabelText("Command")).toBeNull();
+    toggle();
+    expect(screen.queryByLabelText("Command")).toBeNull();
+    expect(status()).toBe("NORMAL");
+  });
+
+  it("keeps ordinary keys available while Vim mode is off", async () => {
+    store({ vimEnabled: false });
+    await setup();
+
+    press("a");
+
+    expect(screen.queryByLabelText("Event title")).toBeNull();
+  });
+});
+
+describe("compact layout", () => {
+  it("opens one Settings page without a sidebar and leaves layout preferences alone", async () => {
+    stubCompact();
+    localStorage.setItem("yellowey.sidebar.v1", JSON.stringify({ collapsed: true, width: 300 }));
+    await setup();
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+
+    expect(screen.getAllByRole("region", { name: "Settings" })).toHaveLength(1);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(sidebarLayout().collapsed).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+    expect(screen.getAllByRole("region", { name: "Keyboard shortcuts" })).toHaveLength(1);
+
+    press("Escape");
+    expect(screen.queryByRole("region", { name: "Keyboard shortcuts" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Month calendar" })).toBeTruthy();
+  });
+
+  it("keeps the calendar mounted behind the page", async () => {
+    stubCompact();
+    await setup();
+    const calendar = screen.getByRole("region", { name: "Month calendar" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("main", { hidden: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to calendar" }));
+
+    expect(screen.getByRole("region", { name: "Month calendar" })).toBe(calendar);
+  });
+
+  it("shows the status area for the command line and hides it when idle", async () => {
+    stubCompact();
+    await setup();
+    const footer = () => document.querySelector<HTMLElement>(".app-shell__statusbar")!;
+    expect(footer().dataset.active).toBe("false");
+
+    press(":");
+    expect(footer().dataset.active).toBe("true");
+    expect(within(footer()).getByLabelText("Command")).toBeTruthy();
+
+    press("Escape", {}, screen.getByLabelText("Command"));
+    expect(footer().dataset.active).toBe("false");
+
+    press("V");
+    expect(footer().dataset.active).toBe("true");
+    press("Escape");
+
+    press("3");
+    expect(footer().dataset.active).toBe("true");
+  });
+});

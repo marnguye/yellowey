@@ -1,0 +1,101 @@
+import type { CalendarView } from "../../features/calendar/calendar.types";
+import { DEFAULT_VISIBLE_HOURS, parseVisibleHours } from "./visibleHours";
+import type { VisibleHours } from "./visibleHours";
+
+export const PREFERENCES_STORAGE_KEY = "yellowey.preferences.v1";
+export const PREFERENCES_VERSION = 1;
+
+export const APPEARANCES = ["system", "light", "dark"] as const;
+export const FIRST_DAYS_OF_WEEK = ["monday", "sunday"] as const;
+export const TIME_FORMATS = ["24h", "12h"] as const;
+export const EVENT_DURATIONS = [15, 30, 60, 90, 120] as const;
+export const STARTUP_VIEWS = ["day", 2, 3, 4, 5, 6, "week", "month", "last"] as const;
+export const VIEWS = ["day", 2, 3, 4, 5, 6, "week", "month"] as const;
+
+export type Appearance = (typeof APPEARANCES)[number];
+export type FirstDayOfWeek = (typeof FIRST_DAYS_OF_WEEK)[number];
+export type TimeFormat = (typeof TIME_FORMATS)[number];
+export type EventDuration = (typeof EVENT_DURATIONS)[number];
+export type StartupView = (typeof STARTUP_VIEWS)[number];
+
+export interface Preferences {
+  appearance: Appearance;
+  startupView: StartupView;
+  lastView: CalendarView;
+  firstDayOfWeek: FirstDayOfWeek;
+  timeFormat: TimeFormat;
+  eventDuration: EventDuration;
+  vimEnabled: boolean;
+  visibleHours: VisibleHours;
+}
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  appearance: "system",
+  startupView: "month",
+  lastView: "month",
+  firstDayOfWeek: "monday",
+  timeFormat: "24h",
+  eventDuration: 60,
+  vimEnabled: true,
+  visibleHours: DEFAULT_VISIBLE_HOURS,
+};
+
+function pick<T>(options: readonly T[], value: unknown, fallback: T): T {
+  return options.find((option) => option === value) ?? fallback;
+}
+
+export function parsePreferences(value: unknown): Preferences {
+  if (typeof value !== "object" || value === null) {
+    return DEFAULT_PREFERENCES;
+  }
+
+  const data = value as Record<string, unknown>;
+
+  if (data.version !== PREFERENCES_VERSION) {
+    return DEFAULT_PREFERENCES;
+  }
+
+  return {
+    appearance: pick(APPEARANCES, data.appearance, DEFAULT_PREFERENCES.appearance),
+    startupView: pick(STARTUP_VIEWS, data.startupView, DEFAULT_PREFERENCES.startupView),
+    lastView: pick(VIEWS, data.lastView, DEFAULT_PREFERENCES.lastView),
+    firstDayOfWeek: pick(
+      FIRST_DAYS_OF_WEEK,
+      data.firstDayOfWeek,
+      DEFAULT_PREFERENCES.firstDayOfWeek,
+    ),
+    timeFormat: pick(TIME_FORMATS, data.timeFormat, DEFAULT_PREFERENCES.timeFormat),
+    eventDuration: pick(EVENT_DURATIONS, data.eventDuration, DEFAULT_PREFERENCES.eventDuration),
+    vimEnabled:
+      typeof data.vimEnabled === "boolean" ? data.vimEnabled : DEFAULT_PREFERENCES.vimEnabled,
+    visibleHours: parseVisibleHours(data.visibleHours),
+  };
+}
+
+export function loadPreferences(): Preferences {
+  try {
+    const stored = localStorage.getItem(PREFERENCES_STORAGE_KEY);
+
+    return stored ? parsePreferences(JSON.parse(stored)) : DEFAULT_PREFERENCES;
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
+}
+
+export function savePreferences(preferences: Preferences): void {
+  try {
+    localStorage.setItem(
+      PREFERENCES_STORAGE_KEY,
+      JSON.stringify({
+        version: PREFERENCES_VERSION,
+        ...preferences,
+      }),
+    );
+  } catch {
+    // Preferences stay active for the session when storage is unavailable.
+  }
+}
+
+export function getStartupView(preferences: Preferences): CalendarView {
+  return preferences.startupView === "last" ? preferences.lastView : preferences.startupView;
+}

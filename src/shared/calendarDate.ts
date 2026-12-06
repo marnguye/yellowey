@@ -70,21 +70,23 @@ export function addMonths(date: Date, amount: number): Date {
   return target;
 }
 
-export function startOfWeek(date: Date): Date {
-  return addDays(date, -((date.getDay() + 6) % 7));
+export type WeekStart = 0 | 1;
+
+export function startOfWeek(date: Date, weekStart: WeekStart = 1): Date {
+  return addDays(date, -((date.getDay() - weekStart + 7) % 7));
 }
 
-export function getMonthDays(date: Date): Date[] {
-  const firstDay = startOfWeek(startOfMonth(date));
+export function getMonthDays(date: Date, weekStart: WeekStart = 1): Date[] {
+  const firstDay = startOfWeek(startOfMonth(date), weekStart);
 
   return Array.from({ length: 42 }, (_, index) => addDays(firstDay, index));
 }
 
-export function getMonthGridDays(date: Date): Date[] {
+export function getMonthGridDays(date: Date, weekStart: WeekStart = 1): Date[] {
   const firstDay = startOfMonth(date);
   const lastDay = endOfMonth(date);
-  const gridStart = startOfWeek(firstDay);
-  const gridEnd = addDays(startOfWeek(lastDay), 6);
+  const gridStart = startOfWeek(firstDay, weekStart);
+  const gridEnd = addDays(startOfWeek(lastDay, weekStart), 6);
   const days: Date[] = [];
 
   for (let current = gridStart; current <= gridEnd; current = addDays(current, 1)) {

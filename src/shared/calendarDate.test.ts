@@ -74,4 +74,27 @@ describe("calendar date utilities", () => {
   it("preserves four-digit dates before year 100", () => {
     expect(getDateKey(calendarDateToLocalDate("0099-02-28"))).toBe("0099-02-28");
   });
+
+  it("starts weeks on Monday by default and on Sunday on request", () => {
+    const sunday = new Date(2026, 11, 6);
+    const wednesday = new Date(2026, 11, 9);
+
+    expect(getDateKey(startOfWeek(sunday))).toBe("2026-11-30");
+    expect(getDateKey(startOfWeek(sunday, 0))).toBe("2026-12-06");
+    expect(getDateKey(startOfWeek(wednesday, 0))).toBe("2026-12-06");
+    expect(getDateKey(startOfWeek(wednesday, 1))).toBe("2026-12-07");
+    expect(getDateKey(startOfWeek(new Date(2026, 11, 5), 0))).toBe("2026-11-29");
+  });
+
+  it("builds month grids aligned to the chosen first weekday", () => {
+    const monday = getMonthGridDays(new Date(2026, 11, 1), 1);
+    const sunday = getMonthGridDays(new Date(2026, 11, 1), 0);
+
+    expect(monday[0].getDay()).toBe(1);
+    expect(sunday[0].getDay()).toBe(0);
+    expect(getDateKey(sunday[0])).toBe("2026-11-29");
+    expect(sunday).toHaveLength(35);
+    expect(getMonthDays(new Date(2026, 11, 1), 0)[0].getDay()).toBe(0);
+    expect(getMonthDays(new Date(2026, 11, 1), 0)).toHaveLength(42);
+  });
 });
