@@ -19,14 +19,14 @@ export interface EventFormValues {
   description: string;
 }
 
-export function createEventDraft(date: Date, startMinute = 540, untilMinute?: number): EventDraft {
+export function createEventDraft(date: Date, startMinute = 540, durationMinutes = 60): EventDraft {
   const day = new Date(date);
   day.setHours(0, 0, 0, 0);
 
   const normalizedStart = Number.isFinite(startMinute)
     ? Math.max(0, Math.min(1439, Math.floor(startMinute)))
     : 540;
-  const endMinute = untilMinute ?? normalizedStart + 60;
+  const endMinute = normalizedStart + durationMinutes;
   const dateKey = getDateKey(day);
 
   return {
@@ -48,14 +48,14 @@ export function draftToForm(draft: EventDraft): EventFormValues {
   const date = getDateKey(draft.date);
 
   return {
-    title: "",
+    title: draft.title ?? "",
     allDay: draft.allDay ?? false,
     date,
     startTime: draft.startTime,
     endDate: getDateKey(draft.endDate),
     endTime: draft.endTime,
-    location: "",
-    description: "",
+    location: draft.location ?? "",
+    description: draft.description ?? "",
   };
 }
 

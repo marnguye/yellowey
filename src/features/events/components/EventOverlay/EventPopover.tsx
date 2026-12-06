@@ -4,6 +4,7 @@ import type { ReactNode, RefObject } from "react";
 
 import type { OpenEventOverlayState } from "../../eventOverlay.types";
 import { measureEventAnchor } from "../../utils/eventAnchor";
+import { EVENT_POPOVER_LAYOUT, getEventPopoverPlacement } from "../../utils/eventPopoverPlacement";
 import { eventOverlayFocus } from "./eventOverlayFocus";
 import { eventOverlayLabel } from "./eventOverlayLabels";
 
@@ -31,6 +32,21 @@ export function EventPopover({
     [state],
   );
 
+  const placement = useMemo(() => {
+    if (state?.mode === "create" && state.anchorPoint) {
+      return getEventPopoverPlacement(state.anchorPoint, {
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    }
+
+    return {
+      side: "right",
+      align: "start",
+      alignOffset: 0,
+    } as const;
+  }, [state]);
+
   return (
     <Popover.Root open={state !== null} onOpenChange={(open) => !open && onDismiss()}>
       <Popover.Anchor virtualRef={anchorRef} />
@@ -40,10 +56,13 @@ export function EventPopover({
           <Popover.Content
             {...eventOverlayFocus(restoreRef)}
             className="ds-popover ds-overlay-enter z-40 flex max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-var(--space-6)))] flex-col overflow-hidden border border-border"
-            side="right"
-            align="start"
-            sideOffset={8}
-            collisionPadding={12}
+            side={placement.side}
+            align={placement.align}
+            alignOffset={placement.alignOffset}
+            sideOffset={EVENT_POPOVER_LAYOUT.offset}
+            collisionPadding={EVENT_POPOVER_LAYOUT.collisionPadding}
+            avoidCollisions
+            sticky="partial"
             updatePositionStrategy="always"
             aria-label={eventOverlayLabel(state.mode)}
             data-keyboard-commands={state.mode === "details" || undefined}

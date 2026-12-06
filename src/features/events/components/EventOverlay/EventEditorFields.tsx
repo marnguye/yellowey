@@ -2,6 +2,8 @@ import type { Ref } from "react";
 
 import { AlignLeft, CalendarDays, Clock, MapPin } from "lucide-react";
 
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { DatePicker, Switch, TimePicker } from "../../../../design-system/components";
 
 import type { EventFormValues } from "../../utils/eventForm";
@@ -32,6 +34,9 @@ export function EventEditorFields({
   onChange,
   onStartChange,
 }: EventEditorFieldsProps) {
+  const timeFormat = useTimeFormat();
+  const weekStart = useWeekStart();
+
   return (
     <fieldset
       className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 disabled:opacity-60"
@@ -52,6 +57,7 @@ export function EventEditorFields({
         <EventPropertyRow icon={Clock}>
           <TimePicker
             label="Starts time"
+            format={timeFormat}
             value={values.startTime}
             invalid={Boolean(error)}
             onChange={(time) => onStartChange(values.date, time)}
@@ -61,6 +67,7 @@ export function EventEditorFields({
           </span>
           <TimePicker
             label="Ends time"
+            format={timeFormat}
             value={values.endTime}
             invalid={Boolean(error)}
             onChange={(time) => onChange("endTime", time)}
@@ -72,6 +79,7 @@ export function EventEditorFields({
         <div className="min-w-0">
           <DatePicker
             label="Starts date"
+            weekStart={weekStart}
             value={values.date}
             invalid={Boolean(error)}
             errorMessage={error}
@@ -84,6 +92,7 @@ export function EventEditorFields({
         <div className="min-w-0">
           <DatePicker
             label="Ends date"
+            weekStart={weekStart}
             value={values.endDate}
             minDate={values.date}
             invalid={Boolean(error)}

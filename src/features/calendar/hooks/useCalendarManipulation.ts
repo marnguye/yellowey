@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { CalendarEvent, CreateEventInput } from "../../events/event.types";
+import type { EventAnchorPoint } from "../../events/eventOverlay.types";
 import { isSameEventContent } from "../../events/utils/eventMove";
 import type { CalendarDragHandler, CalendarDragSession } from "../utils/calendarGesture.types";
 import { canGrab, getGrabOffset, resolveManipulation } from "../utils/calendarManipulation";
 import type { CalendarManipulationSource } from "../utils/calendarManipulation";
-import { isSameSelection } from "../utils/calendarSelection";
+import { isSameManipulationState } from "../utils/calendarManipulationState";
+import type { CalendarManipulationState } from "../utils/calendarManipulationState";
 import type { CalendarSelection } from "../utils/calendarSelection";
 import {
   getAutoScrollStep,
@@ -15,26 +17,24 @@ import {
   getDropTarget,
 } from "../utils/timeGridDrag";
 
+export type { CalendarManipulationState } from "../utils/calendarManipulationState";
+
 interface UseCalendarManipulationOptions {
   rootRef: RefObject<HTMLElement | null>;
   events: readonly CalendarEvent[];
   enabled: boolean;
   onCommit: (before: CalendarEvent, input: CreateEventInput) => void;
-  onSelectRange: (selection: CalendarSelection, releaseDate: string) => void;
-}
-
-export interface CalendarManipulationState {
-  eventId: string | null;
-  preview: CalendarEvent | null;
-  selection: CalendarSelection | null;
-  releaseDate: string | null;
-  invalid: boolean;
+  onSelectRange: (
+    selection: CalendarSelection,
+    releaseDate: string,
+    releasePoint: EventAnchorPoint,
+  ) => void;
 }
 
 export function useCalendarManipulation(options: UseCalendarManipulationOptions) {
   const optionsRef = useRef(options);
   const active = useRef<CalendarManipulationSource | null>(null);
-  const position = useRef({ x: 0, y: 0 });
+  const position = useRef<EventAnchorPoint>({ x: 0, y: 0 });
   const frame = useRef(0);
   const target = useRef<HTMLElement | null>(null);
   const [state, setState] = useState<CalendarManipulationState | null>(null);
@@ -56,8 +56,10 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
     cancelAnimationFrame(frame.current);
     active.current = null;
     mark(null);
+
     optionsRef.current.rootRef.current?.removeAttribute("data-manipulating");
     optionsRef.current.rootRef.current?.removeAttribute("data-drop-invalid");
+
     setState(null);
   }
 
@@ -86,21 +88,19 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
     const eventId = current.kind === "create" ? null : current.event.id;
     const invalid = !result.input && !result.selection;
     const preview = result.input && eventId ? { ...result.input, id: eventId } : null;
-    const releaseDate = result.drop?.date ?? null;
 
     mark(invalid || current.kind === "create" ? null : result.cell);
     optionsRef.current.rootRef.current?.toggleAttribute("data-drop-invalid", invalid);
 
-    setState((previous) =>
-      previous &&
-      previous.invalid === invalid &&
-      previous.releaseDate === releaseDate &&
-      previous.preview?.startsAt === preview?.startsAt &&
-      previous.preview?.endsAt === preview?.endsAt &&
-      isSameSelection(previous.selection, result.selection)
-        ? previous
-        : { eventId, preview, selection: result.selection, releaseDate, invalid },
-    );
+    const next: CalendarManipulationState = {
+      eventId,
+      preview,
+      selection: result.selection,
+      releaseDate: result.drop?.date ?? null,
+      invalid,
+    };
+
+    setState((previous) => (isSameManipulationState(previous, next) ? previous : next));
   }
 
   function autoScroll() {
@@ -114,11 +114,13 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
     if (container) {
       const bounds = container.getBoundingClientRect();
       const header = container.querySelector<HTMLElement>(".time-grid__header");
+
       const step = getAutoScrollStep(
         position.current.y,
         bounds.top + (header?.offsetHeight ?? 0),
         bounds.bottom,
       );
+
       const before = container.scrollTop;
 
       if (step) {
@@ -177,6 +179,7 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
   function commit() {
     const current = active.current;
     const result = resolve();
+    const releasePoint = { ...position.current };
     const { events, enabled, onCommit, onSelectRange } = optionsRef.current;
 
     stop();
@@ -187,7 +190,7 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
 
     if (current.kind === "create") {
       if (result.selection && result.drop) {
-        onSelectRange(result.selection, result.drop.date);
+        onSelectRange(result.selection, result.drop.date, releasePoint);
       }
 
       return;

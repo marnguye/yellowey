@@ -1,11 +1,13 @@
 import { Button } from "../../../../design-system/components";
 import { calendarDateToLocalDate, isSameDay } from "../../../../shared/calendarDate";
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
 import {
-  formatMinute,
+  formatClockMinute,
+  formatClockTime,
   fullDateFormatter,
   shortDateFormatter,
-  timeFormatter,
 } from "../../../../shared/formatters";
+import type { TimeFormat } from "../../../../shared/formatters";
 import { addCalendarDays } from "../../../events/utils/eventDate";
 import type { CalendarManipulationState } from "../../hooks/useCalendarManipulation";
 import type { RescheduleNotice } from "../../hooks/useEventReschedule";
@@ -25,15 +27,15 @@ function describeAllDay(first: Date, last: Date): string {
   return `${range} · All day`;
 }
 
-function describeTimed(start: Date, end: Date): string {
-  const first = `${shortDateFormatter.format(start)}, ${timeFormatter.format(start)}`;
+function describeTimed(start: Date, end: Date, format: TimeFormat): string {
+  const first = `${shortDateFormatter.format(start)}, ${formatClockTime(start, format)}`;
 
   return isSameDay(start, end)
-    ? `${fullDateFormatter.format(start)}, ${timeFormatter.format(start)} – ${timeFormatter.format(end)}`
-    : `${first} – ${shortDateFormatter.format(end)}, ${timeFormatter.format(end)}`;
+    ? `${fullDateFormatter.format(start)}, ${formatClockTime(start, format)} – ${formatClockTime(end, format)}`
+    : `${first} – ${shortDateFormatter.format(end)}, ${formatClockTime(end, format)}`;
 }
 
-function describeSelection(selection: CalendarSelection): string {
+function describeSelection(selection: CalendarSelection, format: TimeFormat): string {
   if (selection.kind === "all-day") {
     return describeAllDay(
       calendarDateToLocalDate(selection.startDate),
@@ -42,22 +44,25 @@ function describeSelection(selection: CalendarSelection): string {
   }
 
   const { start, end } = selection;
-  const times = `${formatMinute(start.minute)} – ${formatMinute(end.minute)}`;
+  const times = `${formatClockMinute(start.minute, format)} – ${formatClockMinute(end.minute, format)}`;
 
   if (start.date === end.date) {
     return times;
   }
 
-  return `${shortDateFormatter.format(calendarDateToLocalDate(start.date))}, ${formatMinute(start.minute)} – ${shortDateFormatter.format(calendarDateToLocalDate(end.date))}, ${formatMinute(end.minute)}`;
+  return `${shortDateFormatter.format(calendarDateToLocalDate(start.date))}, ${formatClockMinute(start.minute, format)} – ${shortDateFormatter.format(calendarDateToLocalDate(end.date))}, ${formatClockMinute(end.minute, format)}`;
 }
 
-function describe({ preview, selection, invalid }: CalendarManipulationState): string {
+function describe(
+  { preview, selection, invalid }: CalendarManipulationState,
+  format: TimeFormat,
+): string {
   if (invalid) {
     return "Can’t drop here";
   }
 
   if (selection) {
-    return describeSelection(selection);
+    return describeSelection(selection, format);
   }
 
   if (!preview) {
@@ -71,7 +76,7 @@ function describe({ preview, selection, invalid }: CalendarManipulationState): s
     );
   }
 
-  return describeTimed(new Date(preview.startsAt), new Date(preview.endsAt));
+  return describeTimed(new Date(preview.startsAt), new Date(preview.endsAt), format);
 }
 
 export function CalendarManipulationFeedback({
@@ -80,6 +85,8 @@ export function CalendarManipulationFeedback({
   onUndo,
   onDismiss,
 }: CalendarManipulationFeedbackProps) {
+  const timeFormat = useTimeFormat();
+
   if (!manipulation && !notice) {
     return null;
   }
@@ -90,7 +97,9 @@ export function CalendarManipulationFeedback({
       role={manipulation ? undefined : notice?.failed ? "alert" : "status"}
       aria-hidden={manipulation ? true : undefined}
     >
-      <span className="min-w-0">{manipulation ? describe(manipulation) : notice?.message}</span>
+      <span className="min-w-0">
+        {manipulation ? describe(manipulation, timeFormat) : notice?.message}
+      </span>
       {!manipulation && notice?.undo && (
         <Button size="compact" variant="neutral" onClick={onUndo}>
           Undo

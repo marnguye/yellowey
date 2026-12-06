@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 import type {
   EventAnchor,
+  EventAnchorPoint,
   EventDraft,
   EventOverlayState,
   OpenEventOverlayState,
@@ -20,7 +21,13 @@ export function useEventOverlay() {
   }, []);
 
   const create = useCallback(
-    (draft: EventDraft, anchorDate?: string) => open({ mode: "create", draft, anchorDate }),
+    (draft: EventDraft, anchorDate?: string, anchorPoint?: EventAnchorPoint) =>
+      open({
+        mode: "create",
+        draft,
+        anchorDate,
+        anchorPoint,
+      }),
     [open],
   );
 

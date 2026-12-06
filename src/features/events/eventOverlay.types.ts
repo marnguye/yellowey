@@ -4,6 +4,9 @@ export interface EventDraft {
   startTime: string;
   endTime: string;
   allDay?: boolean;
+  title?: string;
+  description?: string;
+  location?: string;
 }
 
 export interface EventAnchor {
@@ -11,10 +14,29 @@ export interface EventAnchor {
   date: string;
 }
 
+export interface EventAnchorPoint {
+  x: number;
+  y: number;
+}
+
 export type EventOverlayState =
   | { mode: "closed" }
-  | { mode: "create"; draft: EventDraft; anchorDate?: string }
-  | { mode: "details"; eventId: string; anchor: EventAnchor; deleteConfirmation?: boolean }
-  | { mode: "edit"; eventId: string; anchor: EventAnchor };
+  | {
+      mode: "create";
+      draft: EventDraft;
+      anchorDate?: string;
+      anchorPoint?: EventAnchorPoint;
+    }
+  | {
+      mode: "details";
+      eventId: string;
+      anchor: EventAnchor;
+      deleteConfirmation?: boolean;
+    }
+  | {
+      mode: "edit";
+      eventId: string;
+      anchor: EventAnchor;
+    };
 
 export type OpenEventOverlayState = Exclude<EventOverlayState, { mode: "closed" }>;

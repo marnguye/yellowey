@@ -23,6 +23,14 @@ describe("event form conversion", () => {
     expect(draft.endDate.getDate()).toBe(5);
   });
 
+  it("applies the configured default duration without touching explicit end handling", () => {
+    const draft = createEventDraft(new Date(2026, 11, 4), 9 * 60, 30);
+
+    expect(draft.startTime).toBe("09:00");
+    expect(draft.endTime).toBe("09:30");
+    expect(createEventDraft(new Date(2026, 11, 4), 23 * 60, 120).endTime).toBe("01:00");
+  });
+
   it("keeps a requested DST gap time visible for validation instead of normalizing it", () => {
     vi.stubEnv("TZ", "Europe/Prague");
 
