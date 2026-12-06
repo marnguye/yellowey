@@ -1,145 +1,107 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { CommandRegistry } from "../commands/command.types";
-import { VIM_KEYBINDINGS } from "./keybindings";
-
-const SEQUENCE_TIMEOUT = 800;
-
-const IGNORED_TARGETS = [
-  "input",
-  "textarea",
-  "select",
-  "a[href]",
-  '[contenteditable]:not([contenteditable="false"])',
-  '[role="textbox"]',
-  '[role="combobox"]',
-  '[role="dialog"]:not([data-keyboard-commands])',
-  '[role="menu"]',
-  '[role="listbox"]',
-  "[data-keyboard-ignore]",
-].join(",");
-
-function shouldIgnoreTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(IGNORED_TARGETS) !== null;
-}
+import { KEY_BINDINGS } from "./keybindings";
+import type { CalendarKeyBinding } from "./keybindings";
+import { isVimIgnoredTarget } from "./keyboardTargets";
+import { formatPendingKeys, getKeyToken, INITIAL_KEY_STATE, resolveKey } from "./keyboardEngine";
+import type { KeyboardMode } from "./keyboardEngine";
 
 interface UseKeyboardOptions {
   commands: CommandRegistry;
   enabled: boolean;
+  mode: KeyboardMode;
+  bindings?: readonly CalendarKeyBinding[];
 }
 
-export function useKeyboard({ commands, enabled }: UseKeyboardOptions) {
+export function useKeyboard({
+  commands,
+  enabled,
+  mode,
+  bindings = KEY_BINDINGS,
+}: UseKeyboardOptions) {
+  const [pending, setPending] = useState({ mode, text: "" });
+  const latest = useRef({ commands, enabled, mode, bindings });
+
   useEffect(() => {
-    let pendingKeys: string[] = [];
-    let lastKeyAt: number | null = null;
+    latest.current = { commands, enabled, mode, bindings };
+  });
 
-    function resetSequence() {
-      pendingKeys = [];
-      lastKeyAt = null;
-    }
+  useEffect(() => {
+    let state = INITIAL_KEY_STATE;
+    let stateMode = latest.current.mode;
 
-    function findMatches(keys: string[]) {
-      return VIM_KEYBINDINGS.filter(
-        (binding) =>
-          keys.length <= binding.keys.length &&
-          keys.every((key, index) => key === binding.keys[index]),
-      );
+    function reset() {
+      state = INITIAL_KEY_STATE;
+      setPending((current) => (current.text === "" ? current : { ...current, text: "" }));
     }
 
     function handleKeyDown(event: KeyboardEvent) {
+      const current = latest.current;
+      const token = getKeyToken(event);
+
       if (
+        token === null ||
         event.defaultPrevented ||
         event.isComposing ||
+        event.keyCode === 229 ||
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        shouldIgnoreTarget(event.target)
+        current.mode === "insert" ||
+        current.mode === "command" ||
+        isVimIgnoredTarget(event.target, token) ||
+        (!current.enabled && token !== "Escape")
       ) {
-        resetSequence();
-        return;
-      }
-
-      if (event.key === "Escape") {
-        resetSequence();
-
-        if (event.repeat) {
-          return;
-        }
-
-        const command = commands["event.escape"];
-
-        if (command && command.enabled !== false) {
-          event.preventDefault();
-          command.execute();
+        if (state !== INITIAL_KEY_STATE) {
+          reset();
         }
 
         return;
       }
 
-      if (!enabled) {
-        resetSequence();
+      if (stateMode !== current.mode) {
+        state = INITIAL_KEY_STATE;
+        stateMode = current.mode;
+      }
+
+      const result = resolveKey(current.bindings, state, {
+        token,
+        mode: current.mode,
+        repeat: event.repeat,
+        now: performance.now(),
+      });
+      const { outcome } = result;
+      state = result.state;
+      setPending({ mode: current.mode, text: formatPendingKeys(state) });
+
+      if (outcome.type === "ignore") {
         return;
       }
 
-      if (event.key.length !== 1) {
-        resetSequence();
+      if (outcome.type === "consume") {
+        event.preventDefault();
         return;
       }
 
-      if (event.repeat) {
-        return;
+      const command = current.commands[outcome.binding.command];
+
+      if (command && command.enabled !== false) {
+        event.preventDefault();
+        command.execute(outcome.count);
       }
-
-      const now = performance.now();
-
-      if (lastKeyAt !== null && now - lastKeyAt > SEQUENCE_TIMEOUT) {
-        resetSequence();
-      }
-
-      let candidate = [...pendingKeys, event.key];
-      let matches = findMatches(candidate);
-
-      if (matches.length === 0) {
-        candidate = [event.key];
-        matches = findMatches(candidate);
-      }
-
-      if (matches.length === 0) {
-        resetSequence();
-        return;
-      }
-
-      const exactMatch = matches.find((binding) => binding.keys.length === candidate.length);
-
-      if (exactMatch) {
-        const command = commands[exactMatch.command];
-
-        resetSequence();
-
-        if (command && command.enabled !== false) {
-          event.preventDefault();
-          command.execute();
-        }
-
-        return;
-      }
-
-      pendingKeys = candidate;
-      lastKeyAt = now;
-
-      event.preventDefault();
     }
 
     window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("blur", resetSequence);
-    document.addEventListener("focusin", resetSequence);
+    window.addEventListener("blur", reset);
+    document.addEventListener("focusin", reset);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-
-      window.removeEventListener("blur", resetSequence);
-
-      document.removeEventListener("focusin", resetSequence);
+      window.removeEventListener("blur", reset);
+      document.removeEventListener("focusin", reset);
     };
-  }, [commands, enabled]);
+  }, []);
+
+  return { pending: pending.mode === mode ? pending.text : "" };
 }

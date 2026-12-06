@@ -1,0 +1,140 @@
+.calendar-command-line {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.calendar-command-line__prefix {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+}
+
+.calendar-command-line__input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-primary);
+  outline: none;
+  caret-color: var(--text-primary);
+}
+
+.calendar-command-line__input::placeholder {
+  color: var(--text-secondary);
+}
+
+.calendar-command-line__popup {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  width: 23rem;
+  max-width: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.calendar-command-line__list {
+  max-height: min(17rem, 45dvh);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: var(--space-1);
+  list-style: none;
+}
+
+.calendar-command-line__option {
+  display: grid;
+  min-height: 28px;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--ds-radius-control);
+  padding: 4px var(--space-2);
+  cursor: pointer;
+}
+
+.calendar-command-line__option:hover {
+  background: var(--surface-hover);
+}
+
+.calendar-command-line__option[aria-selected="true"] {
+  background: var(--accent-subtle);
+}
+
+.calendar-command-line__usage {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.calendar-command-line__description {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.calendar-command-line__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border);
+  padding: 7px var(--space-3);
+  font-size: 0.6875rem;
+  color: var(--text-secondary);
+}
+
+.calendar-command-line__footer kbd {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.calendar-command-line__error {
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--danger);
+}
+
+@media (pointer: coarse) {
+  .calendar-command-line__option {
+    min-height: var(--control-touch);
+  }
+
+  .calendar-command-line__footer {
+    display: none;
+  }
+}
+
+@media (width <= 480px) {
+  .calendar-command-line__popup {
+    width: 100%;
+  }
+
+  .calendar-command-line__description {
+    white-space: normal;
+  }
+}

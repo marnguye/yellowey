@@ -1,26 +1,67 @@
+import type { ReactNode } from "react";
+
+import { MODE_LABELS } from "../../../../app/keyboard/shortcutReference";
+import type { KeyboardMode } from "../../../../app/keyboard/keyboardEngine";
+import { CalendarStatusBarHints } from "./CalendarStatusBarHints";
+
 interface CalendarStatusBarProps {
   vimEnabled: boolean;
-  editing: boolean;
+  mode: KeyboardMode;
+  pending: string;
+  eventFocus: boolean;
+  commandLine: ReactNode;
   onToggleVim: () => void;
 }
 
-export function CalendarStatusBar({ vimEnabled, editing, onToggleVim }: CalendarStatusBarProps) {
+export function CalendarStatusBar({
+  vimEnabled,
+  mode,
+  pending,
+  eventFocus,
+  commandLine,
+  onToggleVim,
+}: CalendarStatusBarProps) {
+  const label = vimEnabled ? MODE_LABELS[mode] : "Vim off";
+  const active = vimEnabled && mode !== "normal";
+
   return (
     <>
       <button
         type="button"
-        className="inline-flex min-h-6 cursor-pointer items-center rounded-sm border-0 bg-transparent px-2 font-mono text-xs text-secondary hover:bg-surface-hover hover:text-primary"
+        className="inline-flex min-h-5 shrink-0 cursor-pointer items-center rounded-sm border-0 bg-transparent px-2 font-mono text-xs font-medium text-secondary hover:bg-surface-hover hover:text-primary data-[active=true]:bg-accent-subtle data-[active=true]:text-primary"
+        data-active={active}
         aria-pressed={vimEnabled}
         aria-label="Vim keyboard mode"
+        title="Toggle Vim mode"
         onClick={onToggleVim}
       >
-        {!vimEnabled ? "Vim off" : editing ? "Insert" : "Normal"}
+        {label}
       </button>
 
-      {vimEnabled && !editing && (
-        <span className="whitespace-nowrap font-mono text-xs text-tertiary">
-          h j k l · H L · d 2–6 w m · a · e · x · t
-        </span>
+      {vimEnabled && eventFocus && (
+        <span className="shrink-0 font-mono text-xs text-secondary">EVENTS</span>
+      )}
+
+      {vimEnabled && mode === "command" ? (
+        commandLine
+      ) : (
+        <>
+          <div className="min-w-0 flex-1" />
+
+          {vimEnabled && (
+            <>
+              <span
+                className="min-w-8 shrink-0 text-right font-mono text-xs font-medium text-primary"
+                aria-hidden="true"
+                data-keyboard-pending
+              >
+                {pending}
+              </span>
+
+              <CalendarStatusBarHints mode={mode} />
+            </>
+          )}
+        </>
       )}
     </>
   );

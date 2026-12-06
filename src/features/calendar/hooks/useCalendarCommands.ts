@@ -1,52 +1,226 @@
-import { useMemo } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 
 import type { CommandId, CommandRegistry } from "../../../app/commands/command.types";
+import type { SidebarPanel } from "../../../app/layouts/useSidebarLayout";
+import { usePreferences } from "../../../app/preferences/PreferencesProvider";
 import { useKeyboard } from "../../../app/keyboard/useKeyboard";
-import { createEventDraft } from "../../events/utils/eventForm";
+import type { KeyboardMode } from "../../../app/keyboard/keyboardEngine";
+import { getDateKey } from "../../../shared/calendarDate";
+import type { CalendarEvent } from "../../events/event.types";
 import type { EventOverlayController } from "../../events/hooks/useEventOverlay";
+import { pasteEventDraft } from "../../events/utils/eventClipboard";
+import type { CommandLineAction } from "../utils/calendarCommandLine";
+import { createInterfaceCommands } from "../utils/calendarInterfaceCommands";
+import { createEventCommands } from "../utils/calendarEventCommands";
+import { useCalendarCursor } from "./useCalendarCursor";
+import type { useCalendarNavigation } from "./useCalendarNavigation";
+import { useEventClipboard } from "./useEventClipboard";
+import { useEventFocus } from "./useEventFocus";
+import type { useEventReschedule } from "./useEventReschedule";
+import { getVisualSelection, useVisualSelection } from "./useVisualSelection";
+import { CalendarVisibleHoursContext } from "../context/calendarVisibleHoursContext";
 
-export function useCalendarCommands(
-  navigation: CommandRegistry,
-  overlay: EventOverlayController,
-  selectedDate: Date,
-  vimEnabled: boolean,
-) {
-  const { state, editing, create, edit, requestDelete, escape } = overlay;
+interface CalendarCommandsOptions {
+  navigation: ReturnType<typeof useCalendarNavigation>;
+  overlay: EventOverlayController;
+  events: readonly CalendarEvent[];
+  reschedule: ReturnType<typeof useEventReschedule>;
+  toggleSidebar: () => void;
+  sidebarAvailable: boolean;
+  manipulating: boolean;
+  panelOpen: boolean;
+  sidebarResizing: boolean;
+  onOpenPanel: (panel: Exclude<SidebarPanel, "calendar">) => void;
+  onClosePanel: () => void;
+}
 
-  const commands = useMemo<CommandRegistry>(
-    () => ({
-      ...navigation,
-      "event.create": {
-        label: "New event",
-        enabled: !editing,
-        execute: () => create(createEventDraft(selectedDate)),
-      },
-      "event.edit": {
-        label: "Edit selected event",
-        enabled: state.mode === "details",
-        execute: edit,
-      },
-      "event.delete": {
-        label: "Request deletion of selected event",
-        enabled: state.mode === "details",
-        execute: requestDelete,
-      },
-      "event.escape": {
-        label: "Close event or dismiss confirmation",
-        enabled: state.mode !== "closed",
-        execute: escape,
-      },
-    }),
-    [navigation, selectedDate, state.mode, editing, create, edit, requestDelete, escape],
+export function useCalendarCommands({
+  navigation,
+  overlay,
+  events,
+  reschedule,
+  toggleSidebar,
+  sidebarAvailable,
+  manipulating,
+  panelOpen,
+  sidebarResizing,
+  onOpenPanel,
+  onClosePanel,
+}: CalendarCommandsOptions) {
+  const { vimEnabled, eventDuration, visibleHours } = usePreferences().preferences;
+  const { expand } = useContext(CalendarVisibleHoursContext);
+  const { selectedDate, view, selectVisibleDate } = navigation;
+  const { state, editing } = overlay;
+
+  const [commandLineOpen, setCommandLineOpen] = useState(false);
+
+  if (!vimEnabled && commandLineOpen) {
+    setCommandLineOpen(false);
+  }
+
+  const clipboard = useEventClipboard();
+  const visual = useVisualSelection(view, editing || manipulating || !vimEnabled);
+  const lineWise = visual.mode === "visualLine";
+
+  const cursor = useCalendarCursor({
+    selectedDate,
+    view,
+    lineWise,
+    selectVisibleDate,
+  });
+
+  const dateKey = getDateKey(selectedDate);
+
+  const cursorPoint = useMemo(
+    () => ({ date: dateKey, minute: cursor.minute }),
+    [dateKey, cursor.minute],
   );
 
-  useKeyboard({ commands, enabled: vimEnabled });
+  const focus = useEventFocus({
+    events,
+    cursor: { date: selectedDate, minute: cursor.minute },
+    onReveal: (target) => {
+      if (
+        !visibleHours.fullDay &&
+        (target.minute < visibleHours.startHour * 60 || target.minute >= visibleHours.endHour * 60)
+      ) {
+        expand();
+      }
 
-  return function executeCommand(id: CommandId) {
+      selectVisibleDate(target.date);
+      cursor.setMinute(target.minute);
+    },
+  });
+
+  if (!vimEnabled && focus.scope) {
+    focus.leaveScope();
+  }
+
+  const selection = useMemo(
+    () => getVisualSelection(visual.active, view, cursorPoint),
+    [visual.active, view, cursorPoint],
+  );
+
+  const overlayEventId = state.mode === "details" || state.mode === "edit" ? state.eventId : null;
+
+  const selectedEventId = overlayEventId ?? focus.focusedId;
+  const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
+
+  const mode: KeyboardMode = editing
+    ? "insert"
+    : commandLineOpen
+      ? "command"
+      : (visual.mode ?? "normal");
+
+  const pastedDraft = clipboard.item
+    ? pasteEventDraft(clipboard.item, dateKey, cursor.minute)
+    : null;
+
+  const sidebarBusy = manipulating || sidebarResizing || Boolean(reschedule.pending);
+  const sidebarEnabled = sidebarAvailable && !sidebarBusy;
+
+  const commands: CommandRegistry = {
+    ...navigation.commands,
+    ...cursor.commands,
+    ...createEventCommands({
+      overlay,
+      selectedEvent,
+      selectedDate,
+      minute: cursor.minute,
+      duration: eventDuration,
+      pastedDraft,
+      busy: editing || manipulating,
+      copy: clipboard.copy,
+      reschedule,
+      focus,
+    }),
+    "event.escape": {
+      label: "Cancel",
+      enabled:
+        !manipulating &&
+        (commandLineOpen ||
+          state.mode !== "closed" ||
+          visual.mode !== null ||
+          focus.scope ||
+          focus.focusedId !== null ||
+          panelOpen),
+      execute: () => {
+        if (state.mode !== "closed") {
+          overlay.escape();
+        } else if (commandLineOpen) {
+          setCommandLineOpen(false);
+        } else if (visual.mode) {
+          visual.clear();
+        } else if (focus.scope) {
+          focus.leaveScope();
+        } else if (focus.focusedId !== null) {
+          focus.clear();
+        } else if (panelOpen) {
+          onClosePanel();
+        }
+      },
+    },
+    ...createInterfaceCommands({
+      visual,
+      cursorPoint,
+      selection,
+      overlay,
+      dateKey,
+      busy: editing || manipulating,
+      panelsAvailable: !editing && !sidebarBusy,
+      sidebarEnabled,
+      toggleSidebar,
+      openCommandLine: () => setCommandLineOpen(true),
+      onOpenPanel,
+    }),
+  };
+
+  const { clear: clearSelection } = visual;
+
+  useEffect(() => {
+    window.addEventListener("pointerdown", clearSelection, true);
+
+    return () => window.removeEventListener("pointerdown", clearSelection, true);
+  }, [clearSelection]);
+
+  const { pending } = useKeyboard({
+    commands,
+    enabled: vimEnabled && !manipulating,
+    mode,
+  });
+
+  function run(id: CommandId) {
     const command = commands[id];
 
     if (command && command.enabled !== false) {
       command.execute();
     }
+  }
+
+  function executeCommandLine(action: CommandLineAction) {
+    setCommandLineOpen(false);
+
+    if (action.type === "goto") {
+      selectVisibleDate(action.date);
+    } else {
+      run(action.id);
+    }
+  }
+
+  return {
+    run,
+    mode,
+    pending,
+    selection,
+    selectedEventId,
+    eventFocusScope: focus.scope,
+    cursorMinute: cursor.minute,
+    setCursorMinute: cursor.setMinute,
+    selectEvent: focus.select,
+    commandLine: {
+      open: commandLineOpen,
+      execute: executeCommandLine,
+      cancel: () => setCommandLineOpen(false),
+    },
   };
 }
