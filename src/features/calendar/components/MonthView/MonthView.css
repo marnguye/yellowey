@@ -104,3 +104,7 @@
 .month-view__day:nth-child(7n + 1)::before {
   display: none;
 }
+
+.month-view__day[data-cursor="true"] {
+  box-shadow: inset 0 0 0 1px var(--calendar-cursor);
+}

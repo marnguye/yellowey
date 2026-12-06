@@ -59,4 +59,16 @@ describe("calendar periods", () => {
     expect(label).toContain("Dec 31, 2026");
     expect(label).toContain("Jan 1, 2027");
   });
+
+  it("builds the week view from the configured first weekday", () => {
+    const anchor = new Date(2026, 11, 9);
+    const monday = getVisibleDays(anchor, "week", 1).map(getDateKey);
+    const sunday = getVisibleDays(anchor, "week", 0).map(getDateKey);
+
+    expect(monday[0]).toBe("2026-12-07");
+    expect(sunday[0]).toBe("2026-12-06");
+    expect(sunday).toHaveLength(7);
+    expect(getVisibleDays(anchor, 3, 0).map(getDateKey)[0]).toBe("2026-12-09");
+    expect(movePeriod(anchor, "week", 1)).toEqual(new Date(2026, 11, 16));
+  });
 });

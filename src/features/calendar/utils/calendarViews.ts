@@ -12,7 +12,7 @@ export const CALENDAR_VIEWS: readonly {
   ...CUSTOM_DAY_COUNTS.map((count) => ({
     value: count,
     label: `${count} days`,
-    shortcut: String(count),
+    shortcut: `g${count}`,
   })),
   { value: "week", label: "Week", shortcut: "w" },
   { value: "month", label: "Month", shortcut: "m" },

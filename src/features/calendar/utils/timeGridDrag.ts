@@ -1,6 +1,6 @@
 import type { CalendarDropTarget } from "./calendarManipulation";
 import type { CalendarPointerPosition } from "./calendarGesture.types";
-import { getGridMinute } from "./timeGridGeometry";
+import { getGridMinute, readGridRange } from "./timeGridGeometry";
 
 const SCROLL_ZONE = 48;
 const SCROLL_STEP = 12;
@@ -18,18 +18,25 @@ export function getDropCell(
   return cell && root.contains(cell) && cell.closest("[data-pager-current]") ? cell : null;
 }
 
+function getColumnGridMinute(column: HTMLElement, clientY: number): number {
+  const range = readGridRange(column);
+  const minute = getGridMinute(column.getBoundingClientRect(), clientY, range);
+
+  return Math.max(range.startMinute, Math.min(range.endMinute, minute));
+}
+
 export function getDropTarget(
   cell: HTMLElement | null,
   clientY: number,
 ): CalendarDropTarget | null {
   const date = cell?.dataset.date;
+  const type = cell?.dataset.gesture;
 
-  if (!cell || !date) {
+  if (!cell || !date || (type !== "slot" && type !== "day" && type !== "allday")) {
     return null;
   }
 
-  const type = cell.dataset.gesture as CalendarDropTarget["type"];
-  const minute = type === "slot" ? getGridMinute(cell.getBoundingClientRect(), clientY) : 0;
+  const minute = type === "slot" ? getColumnGridMinute(cell, clientY) : 0;
 
   return { type, date, minute };
 }
@@ -39,7 +46,7 @@ export function getColumnMinute(root: HTMLElement, date: string, clientY: number
     `[data-pager-current] [data-gesture="slot"][data-date="${date}"]`,
   );
 
-  return column ? getGridMinute(column.getBoundingClientRect(), clientY) : null;
+  return column ? getColumnGridMinute(column, clientY) : null;
 }
 
 export function getAutoScrollStep(clientY: number, top: number, bottom: number): number {

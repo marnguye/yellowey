@@ -5,6 +5,7 @@ import { getDateKey } from "../../shared/calendarDate";
 import type { CreateEventInput } from "../events/event.types";
 import { localDateTimeToIso } from "../events/utils/eventDate";
 import { createMemoryEventRepository } from "../events/repositories/memoryEventRepository";
+import { PreferencesProvider } from "../../app/preferences/PreferencesProvider";
 import { CalendarScreen } from "./CalendarScreen";
 import { getPeriodPages, getVisibleDays, movePeriod } from "./utils/calendarPeriod";
 import { CALENDAR_VIEWS } from "./utils/calendarViews";
@@ -48,7 +49,11 @@ async function renderDay(events: CreateEventInput[] = [event]) {
 
   const update = vi.spyOn(repository, "update");
 
-  render(<CalendarScreen repository={repository} />);
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={repository} />
+    </PreferencesProvider>,
+  );
   await flush();
   fireEvent.keyDown(window, { key: "d" });
 
@@ -147,7 +152,7 @@ describe("calendar pager", () => {
 describe("neighbour periods", () => {
   it.each([
     ["w", 7, ".time-grid__body"],
-    ["3", 3, ".time-grid__body"],
+    ["g3", 3, ".time-grid__body"],
     ["m", 31, ".calendar-pager"],
   ])("hold real events before navigating with key %s", async (key, offsetDays, root) => {
     await renderDay([
@@ -158,7 +163,9 @@ describe("neighbour periods", () => {
         endsAt: new Date(Date.parse(event.endsAt) + offsetDays * DAY_MS).toISOString(),
       },
     ]);
-    fireEvent.keyDown(window, { key });
+    for (const part of key) {
+      fireEvent.keyDown(window, { key: part });
+    }
 
     const pages = document.querySelectorAll(`${root} .calendar-pager__page`);
 
@@ -276,6 +283,7 @@ describe("event movement", () => {
       pointerType: "mouse",
       pointerId: 1,
       button: 0,
+      clientX: 300,
       clientY: y,
     });
 
@@ -284,6 +292,9 @@ describe("event movement", () => {
     fireEvent.pointerUp(column, mouse(680));
 
     expect(document.activeElement).toBe(screen.getByLabelText("Event title"));
+    expect(screen.getByRole("dialog", { name: "New event" }).getAttribute("data-align")).toBe(
+      "end",
+    );
     expect(current("[data-event-draft]").textContent).toContain("10:00");
     expect(screen.getByLabelText<HTMLInputElement>("Starts time").value).toBe("10:00");
     expect(screen.getByLabelText<HTMLInputElement>("Ends time").value).toBe("11:30");

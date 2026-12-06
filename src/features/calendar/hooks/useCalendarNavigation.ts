@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 
+import { useWeekStart } from "../../../app/preferences/useWeekStart";
 import type { CommandRegistry } from "../../../app/commands/command.types";
 import type { CalendarView } from "../calendar.types";
 
 import {
-  addDays,
   addMonths,
   endOfMonth,
   getDateKey,
@@ -14,13 +14,14 @@ import {
 import { getVisibleDays, movePeriod } from "../utils/calendarPeriod";
 import { CALENDAR_VIEWS, getViewCommand } from "../utils/calendarViews";
 
-export function useCalendarNavigation() {
+export function useCalendarNavigation(initialView: CalendarView = "month") {
+  const weekStart = useWeekStart();
   const [{ selectedDate, anchorDate }, setDates] = useState(() => {
     const today = getToday();
 
     return { selectedDate: today, anchorDate: today };
   });
-  const [view, setViewState] = useState<CalendarView>("month");
+  const [view, setViewState] = useState<CalendarView>(initialView);
 
   const setSelectedDate = useCallback((next: Date | ((date: Date) => Date)) => {
     setDates((current) => {
@@ -31,11 +32,18 @@ export function useCalendarNavigation() {
   }, []);
 
   const movePage = useCallback(
-    (direction: -1 | 1) =>
-      setDates((current) => ({
-        selectedDate: movePeriod(current.selectedDate, view, direction),
-        anchorDate: movePeriod(current.anchorDate, view, direction),
-      })),
+    (direction: -1 | 1, count = 1) =>
+      setDates((current) => {
+        let selectedDate = current.selectedDate;
+        let anchorDate = current.anchorDate;
+
+        for (let step = 0; step < count; step++) {
+          selectedDate = movePeriod(selectedDate, view, direction);
+          anchorDate = movePeriod(anchorDate, view, direction);
+        }
+
+        return { selectedDate, anchorDate };
+      }),
     [view],
   );
 
@@ -44,14 +52,14 @@ export function useCalendarNavigation() {
       setDates((current) => {
         const visible =
           view !== "month" &&
-          getVisibleDays(current.anchorDate, view).some(
+          getVisibleDays(current.anchorDate, view, weekStart).some(
             (day) => getDateKey(day) === getDateKey(date),
           );
 
         return { selectedDate: date, anchorDate: visible ? current.anchorDate : date };
       });
     },
-    [view],
+    [view, weekStart],
   );
 
   const setView = useCallback((next: CalendarView) => {
@@ -66,34 +74,14 @@ export function useCalendarNavigation() {
         execute: () => setSelectedDate(getToday()),
       },
 
-      "calendar.nextDay": {
-        label: "Next day",
-        execute: () => setSelectedDate((date) => addDays(date, 1)),
-      },
-
-      "calendar.previousDay": {
-        label: "Previous day",
-        execute: () => setSelectedDate((date) => addDays(date, -1)),
-      },
-
-      "calendar.nextWeek": {
-        label: "Next week",
-        execute: () => setSelectedDate((date) => addDays(date, 7)),
-      },
-
-      "calendar.previousWeek": {
-        label: "Previous week",
-        execute: () => setSelectedDate((date) => addDays(date, -7)),
-      },
-
       "calendar.nextMonth": {
         label: "Next month",
-        execute: () => setSelectedDate((date) => addMonths(date, 1)),
+        execute: (count = 1) => setSelectedDate((date) => addMonths(date, count)),
       },
 
       "calendar.previousMonth": {
         label: "Previous month",
-        execute: () => setSelectedDate((date) => addMonths(date, -1)),
+        execute: (count = 1) => setSelectedDate((date) => addMonths(date, -count)),
       },
 
       "calendar.startOfMonth": {
@@ -108,12 +96,12 @@ export function useCalendarNavigation() {
 
       "calendar.nextPeriod": {
         label: "Next period",
-        execute: () => movePage(1),
+        execute: (count) => movePage(1, count),
       },
 
       "calendar.previousPeriod": {
         label: "Previous period",
-        execute: () => movePage(-1),
+        execute: (count) => movePage(-1, count),
       },
 
       ...Object.fromEntries(

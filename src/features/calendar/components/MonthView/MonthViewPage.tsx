@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { KeyboardEvent } from "react";
 
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { getDateKey, getMonthGridDays } from "../../../../shared/calendarDate";
 import type { CalendarEvent } from "../../../events/event.types";
 import type { CalendarSelection } from "../../utils/calendarSelection";
@@ -12,6 +13,7 @@ interface MonthViewPageProps {
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
   selection: CalendarSelection | null;
+  cursorEnabled: boolean;
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
@@ -20,14 +22,15 @@ interface MonthViewPageProps {
 }
 
 export function MonthViewPage({ selectedDate, events, ...dayProps }: MonthViewPageProps) {
+  const weekStart = useWeekStart();
   const month = getDateKey(selectedDate).slice(0, 7);
   const days = useMemo(
     () =>
-      getMonthGridDays(new Date(`${month}-01T00:00`)).map((date) => ({
+      getMonthGridDays(new Date(`${month}-01T00:00`), weekStart).map((date) => ({
         date,
         events: getEventsForDay(events, date),
       })),
-    [events, month],
+    [events, month, weekStart],
   );
 
   return (

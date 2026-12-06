@@ -1,52 +1,54 @@
 import { addDays } from "../../../../shared/calendarDate";
-import { timeFormatter } from "../../../../shared/formatters";
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { formatClockTime } from "../../../../shared/formatters";
+import type { TimeFormat } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
-import { getGridPercent } from "../../utils/timeGridGeometry";
 import { layoutDayEvents } from "../../utils/timeGridLayout";
+import { getGridIntervalStyle } from "../../utils/timeGridGeometry";
+import type { TimeGridRange } from "../../utils/timeGridGeometry";
 
 interface TimeGridDragPreviewProps {
   event: CalendarEvent;
   date: Date;
+  range: TimeGridRange;
 }
 
-function getLabel(event: CalendarEvent, date: Date): string {
+function getLabel(event: CalendarEvent, date: Date, format: TimeFormat): string {
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
   const first = start >= date;
   const last = end <= addDays(date, 1);
 
   if (first && last) {
-    return `${timeFormatter.format(start)} – ${timeFormatter.format(end)}`;
+    return `${formatClockTime(start, format)} – ${formatClockTime(end, format)}`;
   }
 
   if (first) {
-    return `${timeFormatter.format(start)} –`;
+    return `${formatClockTime(start, format)} –`;
   }
 
-  return last ? `– ${timeFormatter.format(end)}` : "";
+  return last ? `– ${formatClockTime(end, format)}` : "";
 }
 
-export function TimeGridDragPreview({ event, date }: TimeGridDragPreviewProps) {
+export function TimeGridDragPreview({ event, date, range }: TimeGridDragPreviewProps) {
+  const timeFormat = useTimeFormat();
   const item = layoutDayEvents(date, [event])[0];
 
   if (!item) {
     return null;
   }
 
-  const { startMinute, endMinute } = item;
+  const style = getGridIntervalStyle(item.startMinute, item.endMinute, range);
+
+  if (!style) {
+    return null;
+  }
 
   return (
-    <div
-      className="time-grid__drag-preview"
-      aria-hidden="true"
-      style={{
-        top: getGridPercent(startMinute),
-        height: getGridPercent(endMinute - startMinute),
-      }}
-    >
+    <div className="time-grid__drag-preview" aria-hidden="true" style={style}>
       <span className="time-grid__event-title truncate font-semibold">{event.title}</span>
 
-      <span className="truncate tabular-nums">{getLabel(event, date)}</span>
+      <span className="truncate tabular-nums">{getLabel(event, date, timeFormat)}</span>
     </div>
   );
 }

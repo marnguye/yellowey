@@ -1,18 +1,35 @@
 import { addDays, getDateKey } from "../../../../shared/calendarDate";
-import { getGridPercent } from "../../utils/timeGridGeometry";
+import { clipGridInterval, getGridPosition } from "../../utils/timeGridGeometry";
+import type { TimeGridRange } from "../../utils/timeGridGeometry";
 import type { PositionedEvent } from "../../utils/timeGridLayout";
 
 interface TimeGridResizeHandlesProps {
   item: PositionedEvent;
   date: Date;
   active: boolean;
+  range: TimeGridRange;
 }
 
-export function TimeGridResizeHandles({ item, date, active }: TimeGridResizeHandlesProps) {
+export function TimeGridResizeHandles({ item, date, active, range }: TimeGridResizeHandlesProps) {
   const { event, startMinute, endMinute, column, columnCount } = item;
+
+  const interval = clipGridInterval(startMinute, endMinute, range);
+
+  if (!interval) {
+    return null;
+  }
+
   const edges = [
-    { edge: "start", minute: startMinute, shown: new Date(event.startsAt) >= date },
-    { edge: "end", minute: endMinute, shown: new Date(event.endsAt) <= addDays(date, 1) },
+    {
+      edge: "start",
+      minute: startMinute,
+      shown: new Date(event.startsAt) >= date && !interval.clippedStart,
+    },
+    {
+      edge: "end",
+      minute: endMinute,
+      shown: new Date(event.endsAt) <= addDays(date, 1) && !interval.clippedEnd,
+    },
   ] as const;
 
   return edges
@@ -28,7 +45,7 @@ export function TimeGridResizeHandles({ item, date, active }: TimeGridResizeHand
         data-date={getDateKey(date)}
         data-active={active || undefined}
         style={{
-          top: getGridPercent(minute),
+          top: getGridPosition(minute, range),
           left: `${(column * 100) / columnCount}%`,
           width: `${100 / columnCount}%`,
         }}

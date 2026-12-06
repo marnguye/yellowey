@@ -7,6 +7,7 @@ import {
   isSameMonth,
   isWeekend,
 } from "../../../../shared/calendarDate";
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { fullDateFormatter } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import type { CalendarSelection } from "../../utils/calendarSelection";
@@ -20,6 +21,7 @@ interface MonthViewDayProps {
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
   selection: CalendarSelection | null;
+  cursorEnabled: boolean;
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
@@ -35,12 +37,14 @@ export function MonthViewDay({
   events,
   selectedEventId,
   selection,
+  cursorEnabled,
   onSelectDate,
   onCreateEvent,
   onSelectEvent,
   onShowMore,
   onKeyDown,
 }: MonthViewDayProps) {
+  const weekStart = useWeekStart();
   const selected = isSameDay(date, selectedDate);
   const today = isSameDay(date, getToday());
   const outside = !isSameMonth(date, selectedDate);
@@ -52,6 +56,7 @@ export function MonthViewDay({
     <div
       className="month-view__day relative flex min-h-0 min-w-0 flex-col items-stretch gap-1 overflow-hidden border-b border-border bg-background p-1.5 text-primary data-[weekend=true]:bg-surface-muted data-[outside=true]:text-tertiary"
       data-selected={selected}
+      data-cursor={selected && cursorEnabled}
       data-today={today}
       data-outside={outside}
       data-weekend={isWeekend(date)}
@@ -87,7 +92,7 @@ export function MonthViewDay({
           selection={active}
           date={key}
           editing={!selection}
-          rowStart={date.getDay() === 1}
+          rowStart={date.getDay() === weekStart}
         />
       )}
 

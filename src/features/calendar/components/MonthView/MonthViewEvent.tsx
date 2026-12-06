@@ -1,5 +1,6 @@
 import { getDateKey } from "../../../../shared/calendarDate";
-import { timeFormatter } from "../../../../shared/formatters";
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { formatClockTime } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getEventStart } from "../../../events/utils/eventRange";
 
@@ -11,10 +12,11 @@ interface MonthViewEventProps {
 }
 
 export function MonthViewEvent({ event, date, selected, onSelect }: MonthViewEventProps) {
+  const timeFormat = useTimeFormat();
   const key = getDateKey(date);
   const startKey = getDateKey(getEventStart(event));
   const continues = startKey < key;
-  const time = event.allDay ? null : timeFormatter.format(new Date(event.startsAt));
+  const time = event.allDay ? null : formatClockTime(new Date(event.startsAt), timeFormat);
 
   return (
     <button

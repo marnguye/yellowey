@@ -1,8 +1,10 @@
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 
 import { isSameDay } from "../../../../shared/calendarDate";
-import { formatMinute } from "../../../../shared/formatters";
+import { formatClockMinute } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import type { TimeGridView } from "../../calendar.types";
 import { useCurrentTime } from "../../hooks/useCurrentTime";
@@ -14,6 +16,8 @@ import { CalendarPager } from "../CalendarPager/CalendarPager";
 import { TimeGridBodyPage } from "./TimeGridBodyPage";
 import type { TimeGridInteraction } from "./timeGrid.types";
 import { TimeGridHeaderPage } from "./TimeGridHeaderPage";
+import { TimeGridVisibleHours } from "./TimeGridVisibleHours";
+import { useVisibleHours } from "../../../../app/preferences/useVisibleHours";
 
 import "./TimeGrid.css";
 
@@ -23,6 +27,7 @@ interface TimeGridProps extends Partial<TimeGridInteraction> {
   selectedDate: Date;
   slot?: TimedCalendarSelection | null;
   selection?: CalendarSelection | null;
+  cursorMinute?: number | null;
   events: readonly CalendarEvent[];
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date, startMinute: number) => void;
@@ -36,6 +41,7 @@ export function TimeGrid({
   anchorDate = selectedDate,
   slot = null,
   selection = null,
+  cursorMinute = null,
   events,
   onSelectDate,
   onCreateEvent,
@@ -51,24 +57,46 @@ export function TimeGrid({
   const headerHeightRef = useRef(0);
 
   const now = useCurrentTime();
-  const pages = getPeriodPages(selectedDate, anchorDate, view);
+  const weekStart = useWeekStart();
+  const timeFormat = useTimeFormat();
+  const pages = getPeriodPages(selectedDate, anchorDate, view, weekStart);
   const periodKey = pages[1].key;
+
+  const range = useVisibleHours();
+  const previousStartHourRef = useRef(range.startHour);
 
   useEffect(() => {
     const container = scrollRef.current;
 
-    if (!container || scrolledViewRef.current === view) {
+    if (!container) {
+      return;
+    }
+
+    const previousStartHour = previousStartHourRef.current;
+    previousStartHourRef.current = range.startHour;
+
+    if (scrolledViewRef.current === view) {
+      if (previousStartHour !== range.startHour) {
+        container.scrollTop = Math.max(
+          0,
+          container.scrollTop + (previousStartHour - range.startHour) * HOUR_HEIGHT,
+        );
+      }
+
       return;
     }
 
     scrolledViewRef.current = view;
 
     const current = new Date();
-    const visible = getVisibleDays(anchorDate, view).some((date) => isSameDay(date, current));
-    const hour = visible ? Math.max(0, getMinuteOfDay(current) / 60 - 1) : 8;
+    const visible = getVisibleDays(anchorDate, view, weekStart).some((date) =>
+      isSameDay(date, current),
+    );
 
-    container.scrollTop = HOUR_HEIGHT * hour;
-  }, [view, anchorDate]);
+    const hour = visible ? getMinuteOfDay(current) / 60 - 1 : 8;
+
+    container.scrollTop = HOUR_HEIGHT * Math.max(0, hour - range.startHour);
+  }, [view, anchorDate, weekStart, range.startHour]);
 
   useLayoutEffect(() => {
     const height = headerRef.current?.offsetHeight ?? 0;
@@ -114,18 +142,21 @@ export function TimeGrid({
                 />
               )}
             </CalendarPager>
+            <TimeGridVisibleHours anchorDate={anchorDate} view={view} events={events} />
           </div>
 
           <div className="time-grid__body">
             <div aria-hidden="true">
-              {Array.from({ length: 24 }, (_, hour) => (
-                <div
-                  className="time-grid__hour h-[var(--time-grid-hour-height)] select-none px-2 pt-[3px] text-right text-xs tabular-nums text-secondary"
-                  key={hour}
-                >
-                  {formatMinute(hour * 60)}
-                </div>
-              ))}
+              {Array.from({ length: range.hourCount }, (_, index) => range.startHour + index).map(
+                (hour) => (
+                  <div
+                    className="time-grid__hour h-[var(--time-grid-hour-height)] select-none px-2 pt-[3px] text-right text-xs tabular-nums text-secondary"
+                    key={hour}
+                  >
+                    {formatClockMinute(hour * 60, timeFormat)}
+                  </div>
+                ),
+              )}
             </div>
 
             <CalendarPager pages={pages}>
@@ -138,12 +169,14 @@ export function TimeGrid({
                   events={events}
                   slot={slot}
                   selection={selection}
+                  cursorMinute={cursorMinute}
                   selectedEventId={selectedEventId}
                   onCreateEvent={onCreateEvent}
                   onSelectEvent={onSelectEvent}
                   dragPreview={page.offset === 0 ? dragPreview : null}
                   draggingEventId={draggingEventId}
                   resizeEventId={resizeEventId}
+                  range={range}
                 />
               )}
             </CalendarPager>

@@ -2,7 +2,8 @@ import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 
 import { getDateForKey } from "../../../../shared/dateKeys";
-import { WEEKDAYS } from "../../../../shared/weekdays";
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
+import { getWeekdays } from "../../../../shared/weekdays";
 import type { CalendarEvent } from "../../../events/event.types";
 import type { CalendarSelection } from "../../utils/calendarSelection";
 import { getPeriodPages } from "../../utils/calendarPeriod";
@@ -15,6 +16,7 @@ interface MonthViewProps {
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
   selection: CalendarSelection | null;
+  cursorEnabled: boolean;
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
@@ -23,14 +25,15 @@ interface MonthViewProps {
 
 export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: MonthViewProps) {
   const gridRef = useRef<HTMLDivElement>(null);
-  const pages = getPeriodPages(selectedDate, selectedDate, "month");
+  const weekStart = useWeekStart();
+  const pages = getPeriodPages(selectedDate, selectedDate, "month", weekStart);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, date: Date) {
     if (event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
 
-    const target = getDateForKey(date, event.key, event.shiftKey);
+    const target = getDateForKey(date, event.key, event.shiftKey, weekStart);
 
     if (!target) {
       return;
@@ -57,7 +60,7 @@ export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: M
         className="grid shrink-0 select-none grid-cols-7 py-1 text-center text-xs font-medium text-secondary"
         aria-hidden="true"
       >
-        {WEEKDAYS.map((day) => (
+        {getWeekdays(weekStart).map((day) => (
           <span key={day.long}>{day.short}</span>
         ))}
       </div>

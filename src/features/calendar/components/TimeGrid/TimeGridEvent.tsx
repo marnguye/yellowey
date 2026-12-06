@@ -1,23 +1,44 @@
 import { addDays, getDateKey } from "../../../../shared/calendarDate";
-import { timeFormatter } from "../../../../shared/formatters";
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { formatClockTime } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
-import { MINUTES_PER_DAY } from "../../utils/timeGridLayout";
-import type { layoutDayEvents } from "../../utils/timeGridLayout";
+import { clipGridInterval, getGridIntervalStyle } from "../../utils/timeGridGeometry";
+import type { TimeGridRange } from "../../utils/timeGridGeometry";
+import type { PositionedEvent } from "../../utils/timeGridLayout";
 
 interface TimeGridEventProps {
-  item: ReturnType<typeof layoutDayEvents>[number];
+  item: PositionedEvent;
   date: Date;
+  range: TimeGridRange;
   selected: boolean;
   dragging: boolean;
   onSelect: (event: CalendarEvent, date: Date, edit?: boolean) => void;
 }
 
-export function TimeGridEvent({ item, date, selected, dragging, onSelect }: TimeGridEventProps) {
+export function TimeGridEvent({
+  item,
+  date,
+  range,
+  selected,
+  dragging,
+  onSelect,
+}: TimeGridEventProps) {
+  const timeFormat = useTimeFormat();
   const { event, startMinute, endMinute, column, columnCount } = item;
+
+  const interval = clipGridInterval(startMinute, endMinute, range);
+  const style = getGridIntervalStyle(startMinute, endMinute, range);
+
+  if (!interval || !style) {
+    return null;
+  }
+
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
-  const startLabel = start < date ? "Continues" : timeFormatter.format(start);
-  const endLabel = end > addDays(date, 1) ? "Continues" : timeFormatter.format(end);
+
+  const startLabel = start < date ? "Continues" : formatClockTime(start, timeFormat);
+  const endLabel = end > addDays(date, 1) ? "Continues" : formatClockTime(end, timeFormat);
+
   const width = 100 / columnCount;
 
   return (
@@ -30,12 +51,13 @@ export function TimeGridEvent({ item, date, selected, dragging, onSelect }: Time
       data-selected={selected}
       data-draggable="true"
       data-dragging={dragging || undefined}
+      data-clipped-start={interval.clippedStart || undefined}
+      data-clipped-end={interval.clippedEnd || undefined}
       aria-pressed={selected}
       aria-label={`${event.title}, ${startLabel} to ${endLabel}`}
       title={event.title}
       style={{
-        top: `${(startMinute / MINUTES_PER_DAY) * 100}%`,
-        height: `${((endMinute - startMinute) / MINUTES_PER_DAY) * 100}%`,
+        ...style,
         left: `${column * width}%`,
         width: `${width}%`,
       }}
@@ -51,6 +73,7 @@ export function TimeGridEvent({ item, date, selected, dragging, onSelect }: Time
       <span className="time-grid__event-title shrink-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold">
         {event.title}
       </span>
+
       <span className="time-grid__event-time overflow-hidden text-ellipsis whitespace-nowrap tabular-nums text-secondary">
         {startLabel} – {endLabel}
       </span>

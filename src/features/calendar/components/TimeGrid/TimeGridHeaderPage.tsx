@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { getDateKey } from "../../../../shared/calendarDate";
 import type { CalendarEvent } from "../../../events/event.types";
 import type { TimeGridView } from "../../calendar.types";
@@ -31,8 +32,12 @@ export function TimeGridHeaderPage({
   onSelectDate,
   onSelectEvent,
 }: TimeGridHeaderPageProps) {
+  const weekStart = useWeekStart();
   const key = getDateKey(anchor);
-  const days = useMemo(() => getVisibleDays(new Date(`${key}T00:00`), view), [key, view]);
+  const days = useMemo(
+    () => getVisibleDays(new Date(`${key}T00:00`), view, weekStart),
+    [key, view, weekStart],
+  );
 
   return (
     <>

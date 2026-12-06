@@ -21,6 +21,10 @@
   border-bottom: 1px solid var(--border);
 }
 
+.time-grid__visible-hours {
+  grid-column: 1 / -1;
+}
+
 .time-grid__all-day-day {
   display: flex;
   min-width: 0;
@@ -237,6 +241,18 @@
     font-size: 0.6875rem;
   }
 
+  .time-grid__event[data-clipped-start="true"] {
+    border-top: 1px dashed var(--focus-ring);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .time-grid__event[data-clipped-end="true"] {
+    border-bottom: 1px dashed var(--focus-ring);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
   .time-grid:not([data-days="1"], [data-days="2"]) .time-grid__event-time {
     display: none;
   }
@@ -254,4 +270,13 @@
     gap: 4px;
     min-height: 44px;
   }
+}
+
+.time-grid__cursor {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--calendar-cursor);
 }

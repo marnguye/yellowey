@@ -1,36 +1,49 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { formatMinute } from "../../../../shared/formatters";
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { formatClockMinute } from "../../../../shared/formatters";
+import type { TimeFormat } from "../../../../shared/formatters";
 import { DRAFT_TITLE } from "../../utils/calendarSelection";
 import type { CalendarSelectionSegment } from "../../utils/calendarSelection";
-import { getGridPercent } from "../../utils/timeGridGeometry";
+import { clipGridInterval, getGridIntervalStyle } from "../../utils/timeGridGeometry";
+import type { TimeGridRange } from "../../utils/timeGridGeometry";
 import { CalendarDraftTitle } from "../CalendarDraft/CalendarDraftTitle";
 
 interface TimeGridSelectionPreviewProps {
   date: string;
   segment: CalendarSelectionSegment;
   editing: boolean;
+  range: TimeGridRange;
 }
 
-function getLabel({ minute, endMinute, first, last }: CalendarSelectionSegment): string {
+function getLabel(
+  { minute, endMinute, first, last }: CalendarSelectionSegment,
+  format: TimeFormat,
+): string {
   if (first && last) {
-    return `${formatMinute(minute)} – ${formatMinute(endMinute)}`;
+    return `${formatClockMinute(minute, format)} – ${formatClockMinute(endMinute, format)}`;
   }
 
   if (first) {
-    return `${formatMinute(minute)} –`;
+    return `${formatClockMinute(minute, format)} –`;
   }
 
-  return last ? `– ${formatMinute(endMinute)}` : "";
+  return last ? `– ${formatClockMinute(endMinute, format)}` : "";
 }
 
 export function TimeGridSelectionPreview({
   date,
   segment,
   editing,
+  range,
 }: TimeGridSelectionPreviewProps) {
+  const timeFormat = useTimeFormat();
   const ref = useRef<HTMLDivElement>(null);
-  const scrollAnchor = editing && segment.first;
+
+  const interval = clipGridInterval(segment.minute, segment.endMinute, range);
+  const style = getGridIntervalStyle(segment.minute, segment.endMinute, range);
+
+  const scrollAnchor = editing && segment.first && style !== null;
 
   useLayoutEffect(() => {
     if (scrollAnchor && ref.current?.closest("[data-pager-current]")) {
@@ -38,26 +51,28 @@ export function TimeGridSelectionPreview({
     }
   }, [scrollAnchor]);
 
+  if (!interval || !style) {
+    return null;
+  }
+
   return (
     <div
       ref={ref}
       className="time-grid__selection"
       data-event-draft={editing || undefined}
       data-date={date}
-      data-first={segment.first}
-      data-last={segment.last}
+      data-first={segment.first && !interval.clippedStart}
+      data-last={segment.last && !interval.clippedEnd}
       aria-hidden="true"
-      style={{
-        top: getGridPercent(segment.minute),
-        height: getGridPercent(segment.endMinute - segment.minute),
-      }}
+      style={style}
     >
       {segment.first && (
         <span className="truncate font-semibold">
           {editing ? <CalendarDraftTitle /> : DRAFT_TITLE}
         </span>
       )}
-      <span className="truncate tabular-nums">{getLabel(segment)}</span>
+
+      <span className="truncate tabular-nums">{getLabel(segment, timeFormat)}</span>
     </div>
   );
 }

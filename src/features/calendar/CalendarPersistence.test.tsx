@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { createMemoryEventRepository } from "../events/repositories/memoryEventRepository";
+import { PreferencesProvider } from "../../app/preferences/PreferencesProvider";
 import { CalendarScreen } from "./CalendarScreen";
 
 afterEach(cleanup);
@@ -19,7 +20,11 @@ it("keeps the draft after a failed save, blocks duplicates and allows retry", as
         fail = reject;
       }),
   );
-  render(<CalendarScreen repository={repository} />);
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={repository} />
+    </PreferencesProvider>,
+  );
 
   fireEvent.keyDown(window, { key: "a" });
   fireEvent.change(title(), { target: { value: "Dentist" } });
@@ -47,14 +52,18 @@ it("keeps the draft after a failed save, blocks duplicates and allows retry", as
 it("keeps the event visible when deleting fails", async () => {
   const repository = createMemoryEventRepository();
   vi.spyOn(repository, "delete").mockRejectedValue(new Error("Disk full"));
-  render(<CalendarScreen repository={repository} />);
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={repository} />
+    </PreferencesProvider>,
+  );
 
   fireEvent.keyDown(window, { key: "a" });
   fireEvent.change(title(), { target: { value: "Dentist" } });
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const timeline = screen.getByRole("region", { name: "Timeline" });
-  fireEvent.click(timeline.querySelector("button")!);
+  fireEvent.click(timeline.querySelector("[data-timeline-event]")!);
   fireEvent.click(screen.getByRole("button", { name: "Delete event" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
@@ -65,7 +74,11 @@ it("keeps the event visible when deleting fails", async () => {
 it("offers a retry when storage cannot be opened", async () => {
   const repository = createMemoryEventRepository();
   vi.spyOn(repository, "list").mockRejectedValueOnce(new Error("Unable to open."));
-  render(<CalendarScreen repository={repository} />);
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={repository} />
+    </PreferencesProvider>,
+  );
 
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateEventInput } from "../events/event.types";
 import { createMemoryEventRepository } from "../events/repositories/memoryEventRepository";
 import { localDateTimeToIso } from "../events/utils/eventDate";
+import { PreferencesProvider } from "../../app/preferences/PreferencesProvider";
 import { CalendarScreen } from "./CalendarScreen";
 
 const flush = () => act(() => new Promise<void>((resolve) => setTimeout(resolve)));
@@ -48,7 +49,11 @@ async function renderView(key: "w" | "m", events: CreateEventInput[] = []) {
   const create = vi.spyOn(repository, "create");
   const update = vi.spyOn(repository, "update");
 
-  render(<CalendarScreen repository={repository} />);
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={repository} />
+    </PreferencesProvider>,
+  );
   await flush();
   fireEvent.keyDown(window, { key });
 

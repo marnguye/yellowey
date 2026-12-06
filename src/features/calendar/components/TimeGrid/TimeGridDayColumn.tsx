@@ -1,13 +1,21 @@
 import type { MouseEvent } from "react";
 
 import { getDateKey, isSameDay, isWeekend } from "../../../../shared/calendarDate";
-import { formatMinute, fullDateFormatter } from "../../../../shared/formatters";
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { formatClockMinute, fullDateFormatter } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getSelectionSegment } from "../../utils/calendarSelection";
 import type { CalendarSelection, TimedCalendarSelection } from "../../utils/calendarSelection";
-import { getGridPercent, getSlotMinute } from "../../utils/timeGridGeometry";
+import {
+  getGridIntervalStyle,
+  getGridPosition,
+  getSlotMinute,
+  isGridMinuteVisible,
+} from "../../utils/timeGridGeometry";
+import type { TimeGridRange } from "../../utils/timeGridGeometry";
 import type { PositionedEvent } from "../../utils/timeGridLayout";
 import type { TimeGridInteraction } from "./timeGrid.types";
+import { TimeGridCursor } from "./TimeGridCursor";
 import { TimeGridDraft } from "./TimeGridDraft";
 import { TimeGridDragPreview } from "./TimeGridDragPreview";
 import { TimeGridEvent } from "./TimeGridEvent";
@@ -18,8 +26,10 @@ interface TimeGridDayColumnProps extends TimeGridInteraction {
   now: Date;
   selected: boolean;
   items: PositionedEvent[];
+  range: TimeGridRange;
   slot: TimedCalendarSelection | null;
   selection: CalendarSelection | null;
+  cursorMinute: number | null;
   selectedEventId: string | null;
   onCreateEvent: (date: Date, startMinute: number) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
@@ -30,8 +40,10 @@ export function TimeGridDayColumn({
   now,
   selected,
   items,
+  range,
   slot,
   selection,
+  cursorMinute,
   selectedEventId,
   onCreateEvent,
   onSelectEvent,
@@ -39,8 +51,16 @@ export function TimeGridDayColumn({
   draggingEventId,
   resizeEventId,
 }: TimeGridDayColumnProps) {
+  const timeFormat = useTimeFormat();
   const dateKey = getDateKey(date);
   const slotSegment = slot ? getSelectionSegment(slot, dateKey) : null;
+
+  const slotStyle = slotSegment
+    ? getGridIntervalStyle(slotSegment.minute, slotSegment.endMinute, range)
+    : null;
+
+  const nowMinute = now.getHours() * 60 + now.getMinutes();
+  const hourCount = (range.endMinute - range.startMinute) / 60;
 
   function handleDoubleClick(event: MouseEvent<HTMLDivElement>) {
     onCreateEvent(date, getSlotMinute(event.currentTarget, event.clientY));
@@ -53,24 +73,23 @@ export function TimeGridDayColumn({
       data-selected={selected}
       data-gesture="slot"
       data-date={dateKey}
+      data-grid-start={range.startMinute}
+      data-grid-end={range.endMinute}
       onDoubleClick={handleDoubleClick}
     >
-      {Array.from({ length: 24 }, (_, hour) => (
+      {Array.from({ length: hourCount }, (_, hour) => (
         <div key={hour} className="time-grid__slot" aria-hidden="true" />
       ))}
 
-      {slotSegment && (
+      {slotSegment && slotStyle && (
         <button
           type="button"
           className="absolute inset-x-0.5 z-[2] cursor-pointer overflow-hidden rounded-sm border border-transparent bg-accent px-1 text-left text-xs font-semibold text-accent-foreground"
-          style={{
-            top: getGridPercent(slotSegment.minute),
-            height: getGridPercent(slotSegment.endMinute - slotSegment.minute),
-          }}
-          aria-label={`New event on ${fullDateFormatter.format(date)} at ${formatMinute(slotSegment.minute)}`}
+          style={slotStyle}
+          aria-label={`New event on ${fullDateFormatter.format(date)} at ${formatClockMinute(slotSegment.minute, timeFormat)}`}
           onClick={() => onCreateEvent(date, slotSegment.minute)}
         >
-          + {formatMinute(slotSegment.minute)}
+          + {formatClockMinute(slotSegment.minute, timeFormat)}
         </button>
       )}
 
@@ -80,30 +99,35 @@ export function TimeGridDayColumn({
             key={item.event.id}
             item={item}
             date={date}
+            range={range}
             selected={item.event.id === selectedEventId}
             dragging={item.event.id === draggingEventId}
             onSelect={onSelectEvent}
           />
         ))}
+
         {items.map((item) => (
           <TimeGridResizeHandles
             key={item.event.id}
             item={item}
             date={date}
+            range={range}
             active={item.event.id === resizeEventId}
           />
         ))}
       </div>
 
-      <TimeGridDraft date={dateKey} selection={selection} />
+      <TimeGridDraft date={dateKey} selection={selection} range={range} />
 
-      {dragPreview && <TimeGridDragPreview event={dragPreview} date={date} />}
+      {selected && cursorMinute !== null && <TimeGridCursor minute={cursorMinute} range={range} />}
 
-      {isSameDay(date, now) && (
+      {dragPreview && <TimeGridDragPreview event={dragPreview} date={date} range={range} />}
+
+      {isSameDay(date, now) && isGridMinuteVisible(nowMinute, range) && (
         <div
           className="time-grid__now pointer-events-none absolute left-0 right-0 z-[3] h-px bg-time-grid-now"
           aria-hidden="true"
-          style={{ top: getGridPercent(now.getHours() * 60 + now.getMinutes()) }}
+          style={{ top: getGridPosition(nowMinute, range) }}
         />
       )}
     </div>

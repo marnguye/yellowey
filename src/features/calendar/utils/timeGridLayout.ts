@@ -3,6 +3,8 @@ import type { CalendarEvent } from "../../events/event.types";
 import { addDays } from "../../../shared/calendarDate";
 
 import { MINUTES_PER_DAY } from "./timeGridConfig";
+import { clipGridInterval, FULL_DAY_RANGE } from "./timeGridGeometry";
+import type { TimeGridRange } from "./timeGridGeometry";
 export { MINUTES_PER_DAY, HOUR_HEIGHT } from "./timeGridConfig";
 
 interface EventSegment {
@@ -69,23 +71,42 @@ function getEventSegments(date: Date, events: readonly CalendarEvent[]): EventSe
   );
 }
 
-export function layoutDayEvents(date: Date, events: readonly CalendarEvent[]): PositionedEvent[] {
+export function countEventsOutsideVisibleHours(
+  dates: readonly Date[],
+  events: readonly CalendarEvent[],
+  range: TimeGridRange,
+): number {
+  const hidden = new Set<string>();
+
+  for (const date of dates) {
+    for (const segment of getEventSegments(date, events)) {
+      if (segment.startMinute < range.startMinute || segment.endMinute > range.endMinute) {
+        hidden.add(segment.event.id);
+      }
+    }
+  }
+
+  return hidden.size;
+}
+
+export function layoutDayEvents(
+  date: Date,
+  events: readonly CalendarEvent[],
+  range: TimeGridRange = FULL_DAY_RANGE,
+): PositionedEvent[] {
   const segments = getEventSegments(date, events);
 
   const result: PositionedEvent[] = [];
 
-  let group: PositionedEvent[] = [];
+  let group: Array<{ segment: EventSegment; column: number }> = [];
   let columnEnds: number[] = [];
   let groupEnd = -1;
 
   function flushGroup() {
     const columnCount = columnEnds.length;
 
-    for (const segment of group) {
-      result.push({
-        ...segment,
-        columnCount,
-      });
+    for (const item of group) {
+      result.push({ ...item.segment, column: item.column, columnCount });
     }
 
     group = [];
@@ -94,24 +115,29 @@ export function layoutDayEvents(date: Date, events: readonly CalendarEvent[]): P
   }
 
   for (const segment of segments) {
-    if (segment.startMinute >= groupEnd) {
+    const visible = clipGridInterval(segment.startMinute, segment.endMinute, range);
+
+    if (!visible) {
+      continue;
+    }
+
+    if (visible.startMinute >= groupEnd) {
       flushGroup();
     }
 
-    let column = columnEnds.findIndex((end) => end <= segment.startMinute);
+    let column = columnEnds.findIndex((end) => end <= visible.startMinute);
 
     if (column === -1) {
       column = columnEnds.length;
     }
 
-    columnEnds[column] = segment.endMinute;
+    columnEnds[column] = visible.endMinute;
 
-    groupEnd = Math.max(groupEnd, segment.endMinute);
+    groupEnd = Math.max(groupEnd, visible.endMinute);
 
     group.push({
-      ...segment,
+      segment,
       column,
-      columnCount: 0,
     });
   }
 
