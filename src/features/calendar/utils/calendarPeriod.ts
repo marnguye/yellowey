@@ -1,6 +1,12 @@
 import type { CalendarView, TimeGridView } from "../calendar.types";
 
-import { addDays, addMonths, startOfWeek } from "../../../shared/calendarDate";
+import {
+  addDays,
+  addMonths,
+  getDateKey,
+  startOfMonth,
+  startOfWeek,
+} from "../../../shared/calendarDate";
 
 const monthFormatter = new Intl.DateTimeFormat("en", {
   month: "long",
@@ -52,3 +58,16 @@ export function getCalendarPeriodLabel(date: Date, view: CalendarView): string {
 
   return rangeFormatter.formatRange(days[0], days[days.length - 1]);
 }
+
+export function getPeriodPages(selectedDate: Date, anchorDate: Date, view: CalendarView) {
+  return ([-1, 0, 1] as const).map((offset) => {
+    const selected = offset ? movePeriod(selectedDate, view, offset) : selectedDate;
+    const anchor = offset ? movePeriod(anchorDate, view, offset) : anchorDate;
+    const start =
+      view === "month" ? startOfMonth(anchor) : view === "week" ? startOfWeek(anchor) : anchor;
+
+    return { offset, key: getDateKey(start), anchor, selected };
+  });
+}
+
+export type CalendarPeriodPage = ReturnType<typeof getPeriodPages>[number];

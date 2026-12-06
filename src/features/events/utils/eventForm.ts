@@ -1,9 +1,9 @@
 import type { CalendarEvent, CreateEventInput } from "../event.types";
 
-import type { EventDraft } from "../eventInspector.types";
+import type { EventDraft } from "../eventOverlay.types";
 
 import { calendarDateToLocalDate, getDateKey, isCalendarDate } from "../../../shared/calendarDate";
-import { addCalendarDays, localDateTimeToIso } from "./eventDate";
+import { addCalendarDays, calendarDaysBetween, localDateTimeToIso } from "./eventDate";
 
 import { formatMinute } from "../../../shared/formatters";
 import { validateEvent } from "./eventValidation";
@@ -19,14 +19,14 @@ export interface EventFormValues {
   description: string;
 }
 
-export function createEventDraft(date: Date, startMinute = 540): EventDraft {
+export function createEventDraft(date: Date, startMinute = 540, untilMinute?: number): EventDraft {
   const day = new Date(date);
   day.setHours(0, 0, 0, 0);
 
   const normalizedStart = Number.isFinite(startMinute)
     ? Math.max(0, Math.min(1439, Math.floor(startMinute)))
     : 540;
-  const endMinute = normalizedStart + 60;
+  const endMinute = untilMinute ?? normalizedStart + 60;
   const dateKey = getDateKey(day);
 
   return {
@@ -49,7 +49,7 @@ export function draftToForm(draft: EventDraft): EventFormValues {
 
   return {
     title: "",
-    allDay: false,
+    allDay: draft.allDay ?? false,
     date,
     startTime: draft.startTime,
     endDate: getDateKey(draft.endDate),
@@ -90,19 +90,6 @@ export function eventToForm(event: CalendarEvent): EventFormValues {
   };
 }
 
-export function isEventFormDirty(current: EventFormValues, initial: EventFormValues): boolean {
-  return (
-    current.title !== initial.title ||
-    current.allDay !== initial.allDay ||
-    current.date !== initial.date ||
-    current.startTime !== initial.startTime ||
-    current.endDate !== initial.endDate ||
-    current.endTime !== initial.endTime ||
-    current.location !== initial.location ||
-    current.description !== initial.description
-  );
-}
-
 export function moveFormStart(
   values: EventFormValues,
   date: string,
@@ -113,9 +100,7 @@ export function moveFormStart(
   }
 
   if (values.allDay && isCalendarDate(values.date) && isCalendarDate(values.endDate)) {
-    const span =
-      (Date.parse(`${values.endDate}T00:00:00Z`) - Date.parse(`${values.date}T00:00:00Z`)) /
-      (24 * 60 * 60 * 1000);
+    const span = calendarDaysBetween(values.date, values.endDate);
 
     return {
       ...values,

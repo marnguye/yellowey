@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -16,8 +16,9 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await new Promise((resolve) => setTimeout(resolve));
   vi.unstubAllGlobals();
 });
 
@@ -40,6 +41,20 @@ async function selectCalendarView(view: "Day" | "Week" | "Month") {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(trigger.textContent).toContain(view);
   });
+}
+
+const overlay = () =>
+  screen.queryByRole("dialog", { name: /^(New event|Edit event|Event details)$/ });
+
+const findDetails = () => screen.findByRole("dialog", { name: "Event details" });
+
+async function saveAndReopen(button: string, title: string) {
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  await waitFor(() => expect(overlay()).toBeNull());
+  const timeline = screen.getByRole("region", { name: "Timeline" });
+  fireEvent.click(within(timeline).getByText(title).closest("button")!);
+
+  return findDetails();
 }
 
 it("creates an all-day event, opens it across views, edits it, and confirms deletion", async () => {
@@ -68,28 +83,11 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
     target: { value: "First line\nSecond line" },
   });
 
-  fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+  const created = await saveAndReopen("Create event", "Planning days");
 
-  expect(
-    await screen.findByRole("heading", {
-      name: "Event details",
-    }),
-  ).toBeTruthy();
-
-  expect(
-    screen.getByRole("heading", {
-      level: 3,
-      name: "Planning days",
-    }),
-  ).toBeTruthy();
-
-  expect(screen.getByText("Room 4")).toBeTruthy();
-
-  expect(
-    screen.getByRole("complementary", {
-      name: "Event inspector",
-    }).textContent,
-  ).toContain("First line\nSecond line");
+  expect(within(created).getByRole("heading", { name: "Planning days" })).toBeTruthy();
+  expect(within(created).getByText("Room 4")).toBeTruthy();
+  expect(created.textContent).toContain("First line\nSecond line");
 
   fireEvent.keyDown(window, { key: "Escape" });
 
@@ -99,11 +97,7 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
 
   fireEvent.click(timeline.querySelector("button")!);
 
-  expect(
-    await screen.findByRole("heading", {
-      name: "Event details",
-    }),
-  ).toBeTruthy();
+  expect(await findDetails()).toBeTruthy();
 
   fireEvent.keyDown(window, { key: "Escape" });
 
@@ -127,11 +121,7 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
     })[0],
   );
 
-  expect(
-    await screen.findByRole("heading", {
-      name: "Event details",
-    }),
-  ).toBeTruthy();
+  expect(await findDetails()).toBeTruthy();
 
   fireEvent.keyDown(window, { key: "e" });
 
@@ -151,22 +141,10 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
     target: { value: "" },
   });
 
-  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  const updated = await saveAndReopen("Save changes", "Updated planning");
 
-  expect(
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Updated planning",
-    }),
-  ).toBeTruthy();
-
-  expect(screen.queryByText("Room 4")).toBeNull();
-
-  expect(
-    screen.getByRole("complementary", {
-      name: "Event inspector",
-    }).textContent,
-  ).not.toContain("First line\nSecond line");
+  expect(within(updated).queryByText("Room 4")).toBeNull();
+  expect(updated.textContent).not.toContain("First line\nSecond line");
 
   fireEvent.keyDown(window, { key: "x" });
 
@@ -182,13 +160,7 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-  await waitFor(() => {
-    expect(
-      screen.queryByRole("complementary", {
-        name: "Event inspector",
-      }),
-    ).toBeNull();
-  });
+  await waitFor(() => expect(overlay()).toBeNull());
 
   expect(
     screen.queryByRole("button", {
@@ -197,48 +169,22 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
   ).toBeNull();
 });
 
-it("guards dirty drafts and submits timed events with Ctrl+Enter", async () => {
+it("discards a dirty draft on Escape and submits timed events with Ctrl+Enter", async () => {
   render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "a" });
+  fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Thrown away" } });
+  fireEvent.keyDown(screen.getByLabelText("Event title"), { key: "Escape" });
 
-  const title = screen.getByLabelText("Event title");
+  expect(overlay()).toBeNull();
+  expect(screen.queryByText("Thrown away")).toBeNull();
 
-  fireEvent.change(title, {
-    target: { value: "Timed meeting" },
-  });
-
-  fireEvent.keyDown(title, { key: "Escape" });
-
-  expect(screen.getByRole("alert").textContent).toBe("Discard unsaved changes?");
-
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: "Keep editing",
-    }),
-  );
-
-  expect(screen.getByLabelText<HTMLInputElement>("Event title").value).toBe("Timed meeting");
-
-  fireEvent.keyDown(screen.getByLabelText("Event title"), {
-    key: "Enter",
-    ctrlKey: true,
-  });
-
-  expect(
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Timed meeting",
-    }),
-  ).toBeTruthy();
-
-  expect(
-    screen.getByRole("complementary", {
-      name: "Event inspector",
-    }).textContent,
-  ).toContain("09:00");
-
-  fireEvent.keyDown(window, { key: "Escape" });
+  fireEvent.keyDown(window, { key: "a" });
+  const title = screen.getByLabelText<HTMLInputElement>("Event title");
+  expect(title.value).toBe("");
+  fireEvent.change(title, { target: { value: "Timed meeting" } });
+  fireEvent.keyDown(title, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(overlay()).toBeNull());
 
   await selectCalendarView("Week");
 
@@ -248,12 +194,7 @@ it("guards dirty drafts and submits timed events with Ctrl+Enter", async () => {
 
   fireEvent.click(timedEvent);
 
-  expect(
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Timed meeting",
-    }),
-  ).toBeTruthy();
+  expect((await findDetails()).textContent).toContain("09:00");
 
   fireEvent.doubleClick(timedEvent);
 
@@ -270,13 +211,7 @@ it("opens MonthView events in details and edit modes without creating day events
   });
 
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
-
-  await screen.findByRole("heading", {
-    level: 3,
-    name: "Month event",
-  });
-
-  fireEvent.keyDown(window, { key: "Escape" });
+  await waitFor(() => expect(overlay()).toBeNull());
 
   const monthView = screen.getByRole("region", {
     name: "Month calendar",
@@ -290,12 +225,7 @@ it("opens MonthView events in details and edit modes without creating day events
 
   fireEvent.click(eventButton);
 
-  expect(
-    await screen.findByRole("heading", {
-      level: 3,
-      name: "Month event",
-    }),
-  ).toBeTruthy();
+  expect(await findDetails()).toBeTruthy();
 
   expect(screen.queryByLabelText("Event title")).toBeNull();
 
@@ -316,23 +246,9 @@ it("keeps a clean Escape path and exposes event controls without nested buttons"
   });
 
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+  await waitFor(() => expect(overlay()).toBeNull());
 
-  await screen.findByRole("heading", {
-    level: 3,
-    name: "One event",
-  });
-
-  fireEvent.keyDown(window, { key: "Escape" });
-
-  await waitFor(() => {
-    expect(
-      screen.queryByRole("complementary", {
-        name: "Event inspector",
-      }),
-    ).toBeNull();
-  });
-
-  expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-gesture")).toBe("event"));
 
   const monthView = screen.getByRole("region", {
     name: "Month calendar",
@@ -424,8 +340,10 @@ it("keeps DatePicker Escape and Vim keys inside the picker", async () => {
 
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
 
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(screen.getByRole("heading", { name: "New event" })).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Starts date date picker" })).toBeNull(),
+  );
+  expect(screen.getByRole("dialog", { name: "New event" })).toBeTruthy();
   expect(screen.getByLabelText("Event title")).toBeTruthy();
 });
 
@@ -490,7 +408,7 @@ it("creates an event from a tapped time slot", () => {
   render(<CalendarScreen repository={createMemoryEventRepository()} />);
 
   fireEvent.keyDown(window, { key: "d" });
-  const column = document.querySelector('[data-gesture="slot"]')!;
+  const column = document.querySelector('[data-pager-current] [data-gesture="slot"]')!;
   fireEvent.pointerDown(column, { pointerType: "touch", pointerId: 1, clientX: 100 });
   fireEvent.pointerUp(column, { pointerType: "touch", pointerId: 1, clientX: 100 });
   fireEvent.click(screen.getByRole("button", { name: /^New event on / }));
@@ -509,7 +427,7 @@ it("submits a draft only once", async () => {
     form.requestSubmit();
   });
 
-  await screen.findByRole("heading", { name: "Event details" });
+  await waitFor(() => expect(overlay()).toBeNull());
   expect(screen.getByRole("region", { name: "Timeline" }).querySelectorAll("li")).toHaveLength(1);
 });
 
@@ -538,11 +456,10 @@ it("opens event actions after a long press on an event", async () => {
   fireEvent.keyDown(window, { key: "a" });
   fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Held" } });
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
-  await screen.findByRole("heading", { name: "Event details" });
-  fireEvent.keyDown(window, { key: "Escape" });
+  await waitFor(() => expect(overlay()).toBeNull());
 
   vi.useFakeTimers();
-  const event = document.querySelector('[data-gesture="event"]')!;
+  const event = document.querySelector('[data-pager-current] [data-gesture="event"]')!;
   fireEvent.pointerDown(event, { pointerType: "touch", pointerId: 1, clientX: 100 });
   act(() => {
     vi.advanceTimersByTime(600);
@@ -555,4 +472,119 @@ it("opens event actions after a long press on an event", async () => {
 
   fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Delete “Held”?");
+});
+
+async function renderWithEvent() {
+  const repository = createMemoryEventRepository();
+  await repository.create({
+    title: "Stored",
+    startsAt: new Date(2026, 11, 7, 9).toISOString(),
+    endsAt: new Date(2026, 11, 7, 10).toISOString(),
+  });
+  const update = vi.spyOn(repository, "update");
+  const create = vi.spyOn(repository, "create");
+  render(<CalendarScreen repository={repository} />);
+  const timeline = screen.getByRole("region", { name: "Timeline" });
+  await waitFor(() => expect(timeline.querySelector("button")).toBeTruthy());
+
+  return { repository, update, create, row: timeline.querySelector("button")! };
+}
+
+async function clickOutside() {
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+  fireEvent.pointerDown(document.body, { button: 0, pointerType: "mouse" });
+  fireEvent.click(document.body);
+}
+
+it("discards a new draft on an outside click without writing", async () => {
+  const { create } = await renderWithEvent();
+
+  fireEvent.keyDown(window, { key: "a" });
+  fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Draft" } });
+  await clickOutside();
+
+  expect(overlay()).toBeNull();
+  expect(create).not.toHaveBeenCalled();
+});
+
+it("keeps the stored event when edits are dismissed by an outside click", async () => {
+  const { repository, update, row } = await renderWithEvent();
+
+  fireEvent.click(row);
+  fireEvent.click(screen.getByRole("button", { name: "Edit event" }));
+  fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Changed" } });
+  await clickOutside();
+
+  expect(overlay()).toBeNull();
+  expect(update).not.toHaveBeenCalled();
+  expect((await repository.list())[0].title).toBe("Stored");
+});
+
+it("shows a live draft block while creating and removes it on cancel", () => {
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
+
+  fireEvent.keyDown(window, { key: "w" });
+  fireEvent.keyDown(window, { key: "a" });
+  const draft = () => document.querySelector("[data-pager-current] [data-event-draft]");
+
+  expect(draft()?.textContent).toContain("New event");
+  fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Standup" } });
+  expect(draft()?.textContent).toContain("Standup");
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(draft()).toBeNull();
+});
+
+it("opens details from the Timeline, edits in the same overlay and restores focus", async () => {
+  const { row } = await renderWithEvent();
+
+  fireEvent.click(row);
+  const surface = await findDetails();
+  expect(document.activeElement && surface.contains(document.activeElement)).toBe(true);
+
+  fireEvent.keyDown(document.activeElement!, { key: "e" });
+  expect(screen.getByRole("dialog", { name: "Edit event" })).toBe(surface);
+  expect(document.activeElement).toBe(screen.getByLabelText("Event title"));
+  expect(screen.getByText("Insert", { exact: false })).toBeTruthy();
+
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await waitFor(() => expect(document.activeElement).toBe(row));
+  expect(screen.getByText("Normal", { exact: false })).toBeTruthy();
+});
+
+it("keeps the editor and its values when saving fails", async () => {
+  const { create } = await renderWithEvent();
+  create.mockRejectedValueOnce(new Error("disk"));
+
+  fireEvent.keyDown(window, { key: "a" });
+  fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Retry me" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Event title").value).toBe("Retry me");
+});
+
+it("blocks dismissal while a save is in flight", async () => {
+  const { create } = await renderWithEvent();
+  create.mockReturnValueOnce(new Promise(() => {}));
+
+  fireEvent.keyDown(window, { key: "a" });
+  fireEvent.change(screen.getByLabelText("Event title"), { target: { value: "Slow" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+  await clickOutside();
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+  expect(overlay()).not.toBeNull();
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it("uses a sheet dialog with the same editor on compact layouts", () => {
+  stubCompactLayout();
+  render(<CalendarScreen repository={createMemoryEventRepository()} />);
+
+  fireEvent.click(document.querySelector('button[aria-label="New event"]')!);
+
+  const sheet = screen.getByRole("dialog", { name: "New event" });
+  expect(sheet.className).toContain("ds-sheet-enter");
+  expect(sheet.contains(screen.getByLabelText("Event title"))).toBe(true);
 });

@@ -4,6 +4,8 @@ export const timeFormatter = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+export const shortDateFormatter = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
+
 export const fullDateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "full" });
 
 export function formatMinute(minute: number): string {

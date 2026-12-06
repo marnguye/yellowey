@@ -19,10 +19,11 @@ export function MonthViewEvent({ event, date, selected, onSelect }: MonthViewEve
   return (
     <button
       type="button"
-      className="month-view__event flex min-w-0 cursor-pointer items-center gap-[5px] overflow-hidden rounded-sm border-0 bg-event-yellow px-[5px] py-[3px] text-left text-xs leading-tight text-event-yellow-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[selected=true]:ring-2 data-[selected=true]:ring-focus"
+      className="month-view__event ds-event flex min-w-0 cursor-pointer items-center gap-[5px] overflow-hidden border-0 px-[5px] py-[3px] text-left text-xs leading-tight"
       data-event-id={event.id}
       data-gesture="event"
       data-date={key}
+      data-draggable="true"
       data-selected={selected}
       aria-pressed={selected}
       title={event.title}

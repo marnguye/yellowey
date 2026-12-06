@@ -70,3 +70,11 @@ export function addCalendarDays(value: string, days: number): string {
 
   return date.toISOString().slice(0, 10);
 }
+
+export function calendarDaysBetween(from: string, to: string): number {
+  if (!isCalendarDate(from) || !isCalendarDate(to)) {
+    throw new Error("Invalid calendar date.");
+  }
+
+  return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+}

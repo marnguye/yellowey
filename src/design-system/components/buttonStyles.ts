@@ -19,7 +19,7 @@ const sizes: Record<ControlSize, string> = {
 
 export function buttonClasses(variant: ButtonVariant, size: ControlSize, className?: string) {
   return [
-    "inline-flex items-center justify-center gap-2 rounded-control border font-medium whitespace-nowrap select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-55 disabled:text-disabled",
+    "inline-flex items-center justify-center gap-2 rounded-control border font-medium whitespace-nowrap select-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50",
     sizes[size],
     variants[variant],
     className,

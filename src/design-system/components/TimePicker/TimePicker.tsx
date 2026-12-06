@@ -1,5 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
-import { Clock } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { IconButton } from "../IconButton";
@@ -32,18 +32,22 @@ export function TimePicker({
     blur,
     keyDown,
   } = useTimeInput(value, onChange);
+
   const [open, setOpen] = useState(false);
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <span className={`flex min-w-0 items-center ${className ?? ""}`}>
+      <span
+        className={`flex min-w-0 items-center rounded-control bg-surface-muted focus-within:bg-surface-hover ${className ?? ""}`}
+      >
         <input
           ref={ref}
           type="text"
           inputMode="numeric"
           autoComplete="off"
           maxLength={5}
-          className="ds-field min-h-control-regular w-[4.5rem] min-w-0 px-2 text-sm tabular-nums pointer-coarse:min-h-control-touch pointer-coarse:text-base"
+          className="ds-field min-h-control-regular w-[3.75rem] min-w-0 px-2 text-sm tabular-nums pointer-coarse:min-h-control-touch pointer-coarse:text-base"
+          data-field-variant="inline"
           aria-label={label}
           aria-invalid={invalid || draftInvalid || undefined}
           value={text}
@@ -56,7 +60,7 @@ export function TimePicker({
 
         <Popover.Trigger asChild>
           <IconButton
-            icon={Clock}
+            icon={ChevronDown}
             size="compact"
             aria-label={`Choose ${label.toLowerCase()}`}
             disabled={disabled}

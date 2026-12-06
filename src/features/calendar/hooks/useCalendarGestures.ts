@@ -1,44 +1,24 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
-const EDGE = 20;
-const SLOP = 10;
-const SWIPE_DISTANCE = 64;
-const FLICK_VELOCITY = 0.4;
-const FLICK_DISTANCE = 32;
-export const LONG_PRESS_MS = 500;
+import { createClickSuppressor } from "../utils/calendarClickSuppressor";
+import type { CalendarDragHandler, CalendarDragPhase } from "../utils/calendarGesture.types";
+import { LONG_PRESS_MS } from "../utils/calendarGestureConfig";
+import { decideGesture } from "../utils/calendarGestureMachine";
+import { getGestureTarget, getManipulation, isReservedStart } from "../utils/calendarGestureTarget";
+import { createEdgePager } from "../utils/calendarEdgePaging";
+import { createCalendarPagerController } from "../utils/calendarPagerController";
+import { attachGestureListeners } from "../utils/calendarGestureListeners";
+import { settleGesture } from "../utils/calendarGestureRelease";
+import { createGesture, trackGesture } from "../utils/calendarGestureSession";
+import type { CalendarGesture as Gesture } from "../utils/calendarGestureSession";
 
-const IGNORED = "input, textarea, select, [contenteditable], [data-swipe-ignore]";
-
+export { LONG_PRESS_MS };
 export interface GestureHandlers {
   onSwipe: (direction: -1 | 1) => void;
   onTap: (target: HTMLElement, clientY: number) => void;
   onLongPress: (target: HTMLElement, clientY: number, clientX: number) => void;
-}
-
-interface Gesture {
-  id: number;
-  x: number;
-  y: number;
-  time: number;
-  target: HTMLElement | null;
-  axis: "pending" | "x";
-  armed: boolean;
-  timer: number;
-}
-
-function reducedMotion(): boolean {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-}
-
-function suppressNextClick() {
-  const stop = (event: Event) => {
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
-  window.addEventListener("click", stop, { capture: true, once: true });
-  window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 350);
+  onDrag?: CalendarDragHandler;
 }
 
 export function useCalendarGestures(ref: RefObject<HTMLElement | null>, handlers: GestureHandlers) {
@@ -49,102 +29,166 @@ export function useCalendarGestures(ref: RefObject<HTMLElement | null>, handlers
   });
 
   useEffect(() => {
-    const element = ref.current;
+    const root = ref.current;
 
-    if (!element) {
+    if (!root) {
       return;
     }
 
-    let gesture: Gesture | null = null;
+    const clicks = createClickSuppressor(root);
+    const pager = createCalendarPagerController(root);
     const pointers = new Set<number>();
+    let gesture: Gesture | null = null;
 
-    function offset(x: number, animate: boolean) {
-      element!.style.transition = animate && !reducedMotion() ? "translate 160ms ease-out" : "";
-      element!.style.translate = x ? `${x}px` : "";
+    const edge = createEdgePager({
+      getBounds: () => root.getBoundingClientRect(),
+      page: (direction, done) =>
+        pager.slide(direction, handlersRef.current.onSwipe, () => {
+          done();
+
+          if (gesture?.phase === "manipulating") {
+            emit(gesture, "move");
+          }
+        }),
+    });
+
+    function emit(current: Gesture, phase: CalendarDragPhase) {
+      if (current.manipulation) {
+        handlersRef.current.onDrag?.(phase, {
+          ...current.manipulation,
+          position: current.position,
+        });
+      }
+    }
+
+    function release() {
+      const current = gesture;
+      gesture = null;
+      window.clearTimeout(current?.timer);
+      current?.target?.removeAttribute("data-armed");
+
+      return current;
     }
 
     function cancel() {
-      if (!gesture) {
-        return;
+      const current = release();
+
+      if (current?.phase === "swiping") {
+        pager.release(0, 0, handlersRef.current.onSwipe);
+        clicks.suppress();
       }
 
-      window.clearTimeout(gesture.timer);
-      gesture.target?.removeAttribute("data-armed");
-
-      if (gesture.axis === "x") {
-        offset(0, true);
+      if (current?.phase === "manipulating") {
+        edge.stop();
+        pager.finish();
+        emit(current, "cancel");
+        clicks.suppress();
       }
-
-      gesture = null;
     }
 
     function handleDown(event: PointerEvent) {
-      if (event.pointerType === "mouse") {
+      const source = event.target instanceof Element ? event.target : null;
+
+      if (!source || !root!.contains(source)) {
+        if (event.pointerType !== "mouse") {
+          cancel();
+        }
+
         return;
+      }
+
+      clicks.clear();
+      pager.finish();
+
+      if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+      }
+
+      if (event.isPrimary) {
+        pointers.clear();
       }
 
       pointers.add(event.pointerId);
 
-      const source = event.target instanceof Element ? event.target : null;
-
-      if (
-        pointers.size > 1 ||
-        event.clientX < EDGE ||
-        event.clientX > window.innerWidth - EDGE ||
-        source?.closest(IGNORED)
-      ) {
+      const touch = event.pointerType !== "mouse";
+      if (pointers.size > 1 || isReservedStart(source, event)) {
         cancel();
         return;
       }
 
-      const target =
-        source?.closest<HTMLElement>('[data-gesture="event"]') ??
-        (source?.closest("button:not([data-gesture-pass])")
-          ? null
-          : (source?.closest<HTMLElement>("[data-gesture]") ?? null));
+      const target = getGestureTarget(source);
+      const position = { x: event.clientX, y: event.clientY };
+      const manipulation = handlersRef.current.onDrag ? getManipulation(target, position) : null;
 
-      gesture = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        time: event.timeStamp,
-        target,
-        axis: "pending",
-        armed: false,
-        timer: window.setTimeout(() => {
-          if (gesture && gesture.target) {
-            gesture.armed = true;
-            gesture.target.setAttribute("data-armed", "true");
-          }
-        }, LONG_PRESS_MS),
-      };
-    }
-
-    function handleMove(event: PointerEvent) {
-      if (!gesture || event.pointerId !== gesture.id) {
+      if (!touch && !manipulation) {
         return;
       }
 
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
+      const current = createGesture(event, target, manipulation);
+      gesture = current;
 
-      if (gesture.axis === "pending") {
-        if (Math.hypot(dx, dy) < SLOP) {
-          return;
-        }
+      if (touch && manipulation?.kind.startsWith("resize") !== true) {
+        current.timer = window.setTimeout(() => {
+          if (gesture === current && current.target) {
+            current.phase = "armed";
+            current.target.setAttribute("data-armed", "true");
+          }
+        }, LONG_PRESS_MS);
+      }
+    }
 
-        if (Math.abs(dx) <= Math.abs(dy) * 1.2) {
-          cancel();
-          return;
-        }
+    function handleMove(event: PointerEvent) {
+      const current = gesture;
 
-        window.clearTimeout(gesture.timer);
-        gesture.target?.removeAttribute("data-armed");
-        gesture.armed = false;
-        gesture.axis = "x";
+      if (!current || event.pointerId !== current.id) {
+        return;
       }
 
-      offset(dx * 0.5, false);
+      trackGesture(current, event);
+
+      const dx = current.position.x - current.origin.x;
+
+      if (current.phase === "pending" || current.phase === "armed") {
+        const decision = decideGesture({
+          pointerType: current.pointerType,
+          armed: current.phase === "armed",
+          manipulable: current.manipulation !== null,
+          immediate: current.manipulation?.kind.startsWith("resize") ?? false,
+          dx,
+          dy: current.position.y - current.origin.y,
+        });
+
+        if (decision === "wait") {
+          return;
+        }
+
+        window.clearTimeout(current.timer);
+        current.target?.removeAttribute("data-armed");
+
+        if (decision === "abandon") {
+          release();
+          clicks.suppress();
+          return;
+        }
+
+        current.phase = decision === "swipe" ? "swiping" : "manipulating";
+
+        if (decision === "manipulate") {
+          emit(current, "start");
+          edge.update(current.position.x);
+          return;
+        }
+      }
+
+      if (current.phase === "swiping") {
+        pager.drag(dx);
+      } else {
+        edge.update(current.position.x);
+
+        if (!edge.isPaging()) {
+          emit(current, "move");
+        }
+      }
     }
 
     function handleUp(event: PointerEvent) {
@@ -154,69 +198,56 @@ export function useCalendarGestures(ref: RefObject<HTMLElement | null>, handlers
         return;
       }
 
-      const { x, time, axis, armed, target, timer } = gesture;
-      const dx = event.clientX - x;
+      trackGesture(gesture, event);
 
-      window.clearTimeout(timer);
-      target?.removeAttribute("data-armed");
-      gesture = null;
+      const current = release()!;
 
-      if (axis === "x") {
-        suppressNextClick();
+      if (current.phase === "manipulating") {
+        const paging = edge.isPaging();
 
-        const distance = Math.min(SWIPE_DISTANCE, element!.clientWidth * 0.25 || SWIPE_DISTANCE);
-        const velocity = Math.abs(dx) / Math.max(1, event.timeStamp - time);
+        edge.stop();
+        clicks.suppress();
 
-        if (
-          Math.abs(dx) >= distance ||
-          (velocity >= FLICK_VELOCITY && Math.abs(dx) >= FLICK_DISTANCE)
-        ) {
-          const direction = dx < 0 ? 1 : -1;
-
-          offset(0, false);
-          handlersRef.current.onSwipe(direction);
-
-          if (!reducedMotion()) {
-            element!.animate?.(
-              [{ translate: `${direction * 40}px`, opacity: 0.4 }, { translate: "0px" }],
-              { duration: 160, easing: "ease-out" },
-            );
-          }
-        } else {
-          offset(0, true);
+        if (paging) {
+          pager.finish();
         }
 
+        emit(current, paging ? "cancel" : "end");
         return;
       }
 
-      if (!target) {
-        return;
-      }
-
-      if (armed) {
-        suppressNextClick();
-        handlersRef.current.onLongPress(target, event.clientY, event.clientX);
-      } else if (target.dataset.gesture !== "event") {
-        handlersRef.current.onTap(target, event.clientY);
-      }
+      settleGesture(current, event.timeStamp, handlersRef.current, pager, clicks);
     }
 
     function handleCancel(event: PointerEvent) {
       pointers.delete(event.pointerId);
+
+      if (gesture?.id === event.pointerId) {
+        cancel();
+      }
+    }
+
+    function interrupt() {
+      pointers.clear();
       cancel();
     }
 
-    element.addEventListener("pointerdown", handleDown);
-    element.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleUp);
-    window.addEventListener("pointercancel", handleCancel);
+    const detach = attachGestureListeners(root, {
+      down: handleDown,
+      move: handleMove,
+      up: handleUp,
+      cancel: handleCancel,
+      interrupt,
+      escape: cancel,
+      current: () => gesture,
+    });
 
     return () => {
       cancel();
-      element.removeEventListener("pointerdown", handleDown);
-      element.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
-      window.removeEventListener("pointercancel", handleCancel);
+      edge.stop();
+      pager.reset();
+      clicks.clear();
+      detach();
     };
   }, [ref]);
 }

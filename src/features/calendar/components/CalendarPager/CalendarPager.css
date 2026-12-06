@@ -1,0 +1,19 @@
+.calendar-pager {
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+.calendar-pager__track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 300%;
+  margin-left: -100%;
+}
+
+.calendar-pager__page {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}

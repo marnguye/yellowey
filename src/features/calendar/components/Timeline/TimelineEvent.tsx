@@ -15,6 +15,7 @@ export function TimelineEvent({ event, occurrenceDate, selected, onSelect }: Tim
       type="button"
       className="flex min-h-control-regular w-full min-w-0 cursor-pointer items-start gap-2 rounded-control border-0 bg-transparent px-2 py-1.5 text-left text-primary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-secondary data-[selected=true]:bg-accent-subtle compact:min-h-control-touch pointer-coarse:min-h-control-touch"
       data-selected={selected}
+      data-timeline-event={event.id}
       aria-pressed={selected}
       onClick={() => onSelect(event, occurrenceDate)}
       onDoubleClick={() => onSelect(event, occurrenceDate, true)}

@@ -30,6 +30,15 @@ export function useCalendarNavigation() {
     });
   }, []);
 
+  const movePage = useCallback(
+    (direction: -1 | 1) =>
+      setDates((current) => ({
+        selectedDate: movePeriod(current.selectedDate, view, direction),
+        anchorDate: movePeriod(current.anchorDate, view, direction),
+      })),
+    [view],
+  );
+
   const selectVisibleDate = useCallback(
     (date: Date) => {
       setDates((current) => {
@@ -99,12 +108,12 @@ export function useCalendarNavigation() {
 
       "calendar.nextPeriod": {
         label: "Next period",
-        execute: () => setSelectedDate((date) => movePeriod(date, view, 1)),
+        execute: () => movePage(1),
       },
 
       "calendar.previousPeriod": {
         label: "Previous period",
-        execute: () => setSelectedDate((date) => movePeriod(date, view, -1)),
+        execute: () => movePage(-1),
       },
 
       ...Object.fromEntries(
@@ -114,7 +123,7 @@ export function useCalendarNavigation() {
         ]),
       ),
     }),
-    [view, setView, setSelectedDate],
+    [setView, setSelectedDate, movePage],
   );
 
   return {

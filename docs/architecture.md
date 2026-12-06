@@ -20,7 +20,7 @@ src/
 
 - `app` composes features. Features use `design-system` and `shared`.
 - `design-system` imports only itself and `shared`. `shared` imports only itself. ESLint enforces both.
-- `calendar` depends on the `events` contracts: `event.types`, `eventRange`, `useCalendarEvents`, `useEventInspector`, `EventInspector`.
+- `calendar` depends on the `events` contracts: `event.types`, `eventRange`, `useCalendarEvents`, `useEventOverlay`, `EventOverlay`, the editor provider and context, and `eventForm` (draft block).
 - `app/commands/command.types.ts` and `app/keyboard` are the one place features and `app` share types. `keybindings.ts` reads the calendar view definitions.
 - Circular imports are not allowed. There is no automated check; the only mutual references are type-only.
 
@@ -35,10 +35,74 @@ src/
 - `CalendarScreen` composes; it owns Vim mode and schedule visibility.
 - `useCalendarEvents`: the only event collection, its load state and mutations.
 - `useCalendarNavigation`: selected date, anchor date, view.
-- `useEventInspector`: closed, create, details, edit, delete confirmation.
+- `useEventOverlay`: closed, create, details, edit, delete confirmation, the anchor identity and the busy flag.
 - `useCalendarCommands`: command registry and keyboard binding.
-- `useCalendarTouch`: slot draft and event menu on top of `useCalendarGestures`.
-- `useEventInspectorForm`: form values, dirty draft, single submission.
+- `useCalendarTouch`: slot selection, event menu and touch resize mode on top of `useCalendarGestures`.
+- `useCalendarManipulation`: the preview of a move, resize or drag-to-create, timed or all-day.
+- `useEventReschedule`: the pending save of a manipulation, its notice and one level of Undo.
+- `useEventEditor`: form values, error and single submission, provided through `EventEditorProvider`.
+
+## Event overlay
+
+One controller, `useEventOverlay`, drives one surface: `EventPopover` (Radix Popover, non-modal) on wide layouts and `EventSheet` (Radix Dialog, modal) on compact ones. Both render the same `EventEditor` or `EventDetails`.
+
+- Anchor: state holds identity only (source and date). `eventAnchor` looks the element up in the visible pager page or the Timeline each time it measures, so scrolling and re-rendering need no stored DOM reference. Without a match it falls back to the calendar surface.
+- Draft: editor values live in `EventEditorProvider` above the calendar. `CalendarDraftProvider` derives a `CalendarSelection` from them and only publishes when the range changes; the title comes from the leaf `CalendarDraftTitle`. Time grid, all-day row and Month render the same selection, so the draft cannot diverge and typing does not re-render the calendar. Nothing is stored before saving.
+- Anchor of a created range: the overlay keeps the release date. `eventAnchor` tries the draft on that date, then the first draft segment, then the start day cell, all inside the current pager page, so the popover is never attached to an inert neighbour.
+- Dismissal: outside click, Escape, Cancel or opening something else discards without confirmation. Escape first closes a nested picker or the delete confirmation. While saving or deleting, dismissal and replacement are ignored.
+- Success closes the surface; failure keeps it with its values. Focus returns to the anchor button, or the selected date.
+- Moving or resizing never opens the overlay. Deleting a stored event still asks for confirmation.
+- Vim commands work from the details surface (`data-keyboard-commands`); the editor ignores them. `Cmd/Ctrl+Enter` saves.
+
+## Calendar interactions
+
+### Pager
+
+- `getPeriodPages` returns previous, current and next. Neighbours are `movePeriod(selectedDate, view, ±1)`, exactly what committing a swipe selects.
+- `CalendarPager` renders three pages keyed by period start, so the page swiped to keeps its DOM nodes. Neighbours are `inert` and `aria-hidden`; the visible page has `data-pager-current`.
+- `calendarPagerController` writes the track transforms directly, without React state per move, and commits with `flushSync` after the settle timer. A new pointer finishes a running transition; unmount drops it. Reduced motion commits immediately.
+- `TimeGrid` has one vertical scroll. Header and body each hold a stationary gutter and a pager. Header height follows the tallest of the three pages, and `scrollTop` is compensated when it changes.
+- `movePage` moves the selected date and the anchor by one period, so paging a custom N-day range never skips or repeats a day.
+
+### Gesture ownership
+
+`useCalendarGestures` is the only pointer coordinator (`pending → armed | swiping | manipulating`). `decideGesture` is pure.
+
+| Input                                   | Owner                  |
+| --------------------------------------- | ---------------------- |
+| Tap                                     | details or slot draft  |
+| Double click                            | editor                 |
+| Mouse drag                              | move, resize or create |
+| Edge hold during a gesture              | edge paging            |
+| Stationary long press                   | event actions          |
+| Long press, then movement               | move or create         |
+| Vertical movement before a long press   | native scrolling       |
+| Horizontal movement before a long press | paging                 |
+| Second finger, Escape, `pointercancel`  | cancel                 |
+
+Window blur, resize and a hidden document also cancel. The 20px screen edges and editable fields are left to the system. Click suppression is short and does not affect keyboard activation. The surface keeps `touch-action: pan-y pinch-zoom`; a non-passive `touchmove` listener scoped to it prevents scrolling only once a gesture owns the pointer. Pointer capture is not used: listeners are on the window.
+
+### Manipulation lifecycle
+
+1. Start: the source and grab offset are fixed. Drop targets come from `elementFromPoint` inside the current page only.
+2. Move: only preview state changes, snapped to 15 minutes. Missing targets and DST gap or overlap times are invalid. A `requestAnimationFrame` loop scrolls near the grid edges and recomputes under a resting pointer.
+3. Release: the result is recomputed from the release position. Cancelled, invalid, unchanged or stale gestures write nothing.
+4. Save: one `useCalendarEvents.updateEvent`. The preview stays until it succeeds and further manipulation is blocked. Failure restores the stored event and shows an alert.
+5. Undo: writes the original snapshot through the same path, only if the stored event still equals the saved one.
+
+Drag-to-create opens the editor and stores nothing.
+
+### Ranges
+
+`calendarSelection.ts` is the one range model: `TimedCalendarSelection` (start and end as date plus minute, end exclusive, minute in [0, 1440), so midnight is next-day 00:00) and `AllDayCalendarSelection` (`startDate`, exclusive `endDateExclusive`). A drag is normalized chronologically, so a reversed drag yields the same range. `getSelectionSegment` and `getAllDaySegment` cut it per visible day, with first and last flags. Day counts use UTC date-string arithmetic, never 24h of milliseconds.
+
+- Create: timed in the time grid (15-minute snap, the final slot included), all-day in the all-day row, date-only in Month across rows and months. Escape, outside click or Cancel remove the whole draft. One scroll request reveals the first segment.
+- Move: any segment of a timed event can be grabbed. The grab offset is kept in wall-clock minutes across days, the elapsed duration is kept, and a target in a DST gap or overlap is rejected, never shifted.
+- Resize: the start handle exists only on the first segment, the end handle only on the last.
+- Edge paging: `createEdgePager` lives inside `useCalendarGestures`. Holding within `EDGE_PAGING.zone` of a horizontal edge starts after `dwellMs`, repeats every `repeatMs`, and reuses the pager's slide animation and reduced-motion path. Releasing mid-transition cancels safely. It is exercised by unit and hook tests; it was not driven by hand on a device.
+- Feedback text names both dates for multi-day ranges and is `aria-hidden` while a pointer is moving, so no announcements per move.
+
+Limitations: edge paging needs a resting pointer and has no acceleration.
 
 ## Storage
 
@@ -62,7 +126,7 @@ App → EventRepository (features/events/repositories)
 | `update(id, input)` | `update_event` | stored record |
 | `delete(id)`        | `delete_event` | nothing       |
 
-There is no read-by-ID: nothing needs it. `update` replaces the whole event, so a later move or resize sends the original snapshot with a new range through the same call; restoring or undoing sends the snapshot back. Keep gesture previews outside the event collection and commit once.
+There is no read-by-ID: nothing needs it. `update` replaces the whole event, so move and resize send the original snapshot with a new range through the same call, and Undo sends the snapshot back. Gesture previews stay outside the event collection.
 
 ### Schema
 
@@ -95,7 +159,7 @@ Calendar ownership and external identifiers will arrive as new migrations.
 
 ### Loading
 
-All events load once; mutations apply the returned record without reloading. Measured natively (release, Apple Silicon): 10,000 events list in about 6 ms. Rendering is the limit first, because the Timeline renders every upcoming event. Add range queries (overlap, so ongoing multi-day events stay) or list virtualization when collections reach thousands.
+All events load once; mutations apply the returned record without reloading. Measured natively (release, Apple Silicon): 10,000 events list in about 6 ms. Rendering is the limit first, because the Timeline renders every upcoming event. In jsdom, period navigation takes about 0.1 s at 1,000 events and 0.8–1.1 s at 10,000, close to the single-page code; the first render with three pages roughly doubled. Add range queries (overlap, so ongoing multi-day events stay) or list virtualization when collections reach thousands.
 
 ## Dates
 
@@ -106,9 +170,12 @@ All events load once; mutations apply the returned record without reloading. Mea
 
 ## File size exceptions
 
-ESLint warns above 200 non-blank lines.
+ESLint warns above 200 non-blank lines. Files over 150 lines worth knowing:
 
 - `useCalendarGestures.ts`: one pointer state machine; splitting would share mutable gesture state across files.
+- `useCalendarManipulation.ts`: one preview lifecycle around shared refs and the auto-scroll loop.
+- `CalendarScreen.tsx` (over 200 lines): composition only.
+- `calendarSelection.ts`: one range model and its pure helpers; splitting would scatter the boundary rules.
 - Test files and `tokens.css` are exempt.
 
 ## Native

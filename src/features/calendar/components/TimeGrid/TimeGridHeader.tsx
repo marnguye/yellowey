@@ -12,8 +12,6 @@ interface TimeGridHeaderProps {
 export function TimeGridHeader({ days, now, selectedDate, onSelectDate }: TimeGridHeaderProps) {
   return (
     <div className="time-grid__header-days">
-      <div />
-
       {days.map((date) => (
         <button
           key={getDateKey(date)}

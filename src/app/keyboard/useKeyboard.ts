@@ -13,7 +13,7 @@ const IGNORED_TARGETS = [
   '[contenteditable]:not([contenteditable="false"])',
   '[role="textbox"]',
   '[role="combobox"]',
-  '[role="dialog"]',
+  '[role="dialog"]:not([data-keyboard-commands])',
   '[role="menu"]',
   '[role="listbox"]',
   "[data-keyboard-ignore]",

@@ -12,9 +12,16 @@ interface CalendarEventMenuProps {
   onEdit: (eventId: string) => void;
   onDelete: (eventId: string) => void;
   onClose: () => void;
+  onResize?: (eventId: string) => void;
 }
 
-export function CalendarEventMenu({ target, onEdit, onDelete, onClose }: CalendarEventMenuProps) {
+export function CalendarEventMenu({
+  target,
+  onEdit,
+  onDelete,
+  onClose,
+  onResize,
+}: CalendarEventMenuProps) {
   return (
     <DropdownMenu.Root open onOpenChange={(open) => !open && onClose()}>
       <DropdownMenu.Trigger
@@ -32,6 +39,11 @@ export function CalendarEventMenu({ target, onEdit, onDelete, onClose }: Calenda
           <DropdownMenu.Item className="ds-menu-item" onSelect={() => onEdit(target.eventId)}>
             Edit
           </DropdownMenu.Item>
+          {onResize && (
+            <DropdownMenu.Item className="ds-menu-item" onSelect={() => onResize(target.eventId)}>
+              Resize
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item
             className="ds-menu-item text-danger"
             onSelect={() => onDelete(target.eventId)}

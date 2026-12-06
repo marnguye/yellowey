@@ -28,7 +28,8 @@ it("keeps the draft after a failed save, blocks duplicates and allows retry", as
   const pending = screen.getByRole<HTMLButtonElement>("button", { name: "Saving…" });
   expect(pending.disabled).toBe(true);
   fireEvent.submit(pending.closest("form")!);
-  fireEvent.click(screen.getByRole("button", { name: "Close event editor" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.keyDown(pending.closest("form")!, { key: "Escape" });
   await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
   expect(title().value).toBe("Dentist");
 
@@ -39,7 +40,7 @@ it("keeps the draft after a failed save, blocks duplicates and allows retry", as
 
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
 
-  expect(await screen.findByRole("heading", { name: "Event details" })).toBeTruthy();
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(create).toHaveBeenCalledTimes(2);
 });
 
@@ -51,11 +52,14 @@ it("keeps the event visible when deleting fails", async () => {
   fireEvent.keyDown(window, { key: "a" });
   fireEvent.change(title(), { target: { value: "Dentist" } });
   fireEvent.click(screen.getByRole("button", { name: "Create event" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Delete event" }));
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const timeline = screen.getByRole("region", { name: "Timeline" });
+  fireEvent.click(timeline.querySelector("button")!);
+  fireEvent.click(screen.getByRole("button", { name: "Delete event" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
   expect(await screen.findByText("Disk full")).toBeTruthy();
-  expect(screen.getByRole("heading", { level: 3, name: "Dentist" })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 2, name: "Dentist" })).toBeTruthy();
 });
 
 it("offers a retry when storage cannot be opened", async () => {

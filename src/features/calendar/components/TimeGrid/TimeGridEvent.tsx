@@ -8,10 +8,11 @@ interface TimeGridEventProps {
   item: ReturnType<typeof layoutDayEvents>[number];
   date: Date;
   selected: boolean;
+  dragging: boolean;
   onSelect: (event: CalendarEvent, date: Date, edit?: boolean) => void;
 }
 
-export function TimeGridEvent({ item, date, selected, onSelect }: TimeGridEventProps) {
+export function TimeGridEvent({ item, date, selected, dragging, onSelect }: TimeGridEventProps) {
   const { event, startMinute, endMinute, column, columnCount } = item;
   const start = new Date(event.startsAt);
   const end = new Date(event.endsAt);
@@ -22,11 +23,13 @@ export function TimeGridEvent({ item, date, selected, onSelect }: TimeGridEventP
   return (
     <button
       type="button"
-      className="time-grid__event pointer-events-auto absolute flex min-w-0 cursor-pointer flex-col gap-0.5 overflow-hidden rounded-sm border border-transparent bg-accent-subtle bg-clip-padding px-1.5 py-1 text-left text-xs leading-tight text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-[selected=true]:ring-2 data-[selected=true]:ring-focus"
+      className="time-grid__event ds-event pointer-events-auto absolute flex min-w-0 cursor-pointer flex-col gap-0.5 overflow-hidden border border-transparent bg-clip-padding px-1.5 py-1 text-left text-xs leading-tight"
       data-event-id={event.id}
       data-gesture="event"
       data-date={getDateKey(date)}
       data-selected={selected}
+      data-draggable="true"
+      data-dragging={dragging || undefined}
       aria-pressed={selected}
       aria-label={`${event.title}, ${startLabel} to ${endLabel}`}
       title={event.title}

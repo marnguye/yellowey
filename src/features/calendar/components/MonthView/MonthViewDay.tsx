@@ -9,6 +9,9 @@ import {
 } from "../../../../shared/calendarDate";
 import { fullDateFormatter } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
+import type { CalendarSelection } from "../../utils/calendarSelection";
+import { CalendarDraftChip } from "../CalendarDraft/CalendarDraftChip";
+import { useCalendarDraft } from "../CalendarDraft/calendarDraftContext";
 import { MonthViewEvent } from "./MonthViewEvent";
 
 interface MonthViewDayProps {
@@ -16,6 +19,7 @@ interface MonthViewDayProps {
   selectedDate: Date;
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
+  selection: CalendarSelection | null;
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
@@ -30,6 +34,7 @@ export function MonthViewDay({
   selectedDate,
   events,
   selectedEventId,
+  selection,
   onSelectDate,
   onCreateEvent,
   onSelectEvent,
@@ -40,6 +45,8 @@ export function MonthViewDay({
   const today = isSameDay(date, getToday());
   const outside = !isSameMonth(date, selectedDate);
   const remaining = events.length - MAX_VISIBLE_EVENTS;
+  const active = useCalendarDraft(selection);
+  const key = getDateKey(date);
 
   return (
     <div
@@ -49,7 +56,7 @@ export function MonthViewDay({
       data-outside={outside}
       data-weekend={isWeekend(date)}
       data-gesture="day"
-      data-date={getDateKey(date)}
+      data-date={key}
       onDoubleClick={() => onCreateEvent(date)}
     >
       <button
@@ -74,6 +81,15 @@ export function MonthViewDay({
           {date.getDate()}
         </span>
       </button>
+
+      {active?.kind === "all-day" && (
+        <CalendarDraftChip
+          selection={active}
+          date={key}
+          editing={!selection}
+          rowStart={date.getDay() === 1}
+        />
+      )}
 
       <div className="flex min-w-0 flex-col gap-[3px] overflow-hidden">
         {events.slice(0, MAX_VISIBLE_EVENTS).map((event) => (

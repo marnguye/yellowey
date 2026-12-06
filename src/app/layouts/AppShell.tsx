@@ -8,7 +8,6 @@ interface AppShellProps {
   toolbar?: ReactNode;
   statusbar?: ReactNode;
   mobileNavigation?: ReactNode;
-  inspector?: ReactNode;
   children: ReactNode;
 }
 
@@ -17,15 +16,12 @@ export function AppShell({
   toolbar,
   statusbar,
   mobileNavigation,
-  inspector,
   children,
 }: AppShellProps) {
-  const hasInspector = inspector != null;
-
   useKeyboardInset();
 
   return (
-    <div className="app-shell bg-background text-primary" data-inspector-open={hasInspector}>
+    <div className="app-shell bg-background text-primary">
       {sidebar && (
         <aside
           className="app-shell__sidebar min-h-0 min-w-0 flex-col overflow-y-auto bg-surface-muted"
@@ -61,15 +57,6 @@ export function AppShell({
           </nav>
         )}
       </div>
-
-      {hasInspector && (
-        <aside
-          className="app-shell__inspector flex flex-col overflow-hidden bg-surface"
-          aria-label="Event inspector"
-        >
-          {inspector}
-        </aside>
-      )}
     </div>
   );
 }

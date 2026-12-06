@@ -1,0 +1,32 @@
+.calendar-draft-chip {
+  position: absolute;
+  inset-inline: 2px;
+  bottom: 2px;
+  z-index: 3;
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  overflow: hidden;
+  border: 1px dashed var(--focus-ring);
+  background: color-mix(in srgb, var(--accent) 25%, var(--background));
+  color: var(--text-primary);
+  padding-inline: 5px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.time-grid__all-day-day > .calendar-draft-chip {
+  top: 2px;
+}
+
+.calendar-draft-chip[data-first="false"] {
+  border-left-style: none;
+  margin-left: 0;
+  inset-inline-start: 0;
+}
+
+.calendar-draft-chip[data-last="false"] {
+  border-right-style: none;
+  inset-inline-end: 0;
+}

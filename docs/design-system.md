@@ -45,13 +45,33 @@ Compact is `width <= 768px` or `height <= 500px`. It appears in the `compact` va
 
 ## Calendar views and gestures
 
-Views are `day`, `2`-`6`, `week` and `month`. Keys `d`, `2`-`6`, `w`, `m` select them. Custom ranges start at the anchor date, weeks start on Monday. Touch and pen gestures live in `useCalendarGestures`: horizontal swipe changes period, tap on empty time proposes a slot, holding then releasing creates an event, and holding an event opens Edit and Delete. Drag-to-move and resize are not implemented.
+Views are `day`, `2`-`6`, `week` and `month`. Keys `d`, `2`-`6`, `w`, `m` select them. Custom ranges start at the anchor date, weeks start on Monday. Day, custom ranges, Week and Month page horizontally with the neighbouring period following the finger. A flick (0.4 px/ms over at least 32px) or a drag past 35% of the width (at most 240px) changes period; a reversal or shorter drag returns. Settling takes 160–260ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`; reduced motion switches immediately. Mouse and trackpad do not page; use the toolbar or keyboard.
+
+- Desktop: drag an event by any segment to move it, drag the top edge of its first segment or the bottom edge of its last to resize, drag empty time across days to create. Drag in the all-day row or in Month to create a date range.
+- Touch: hold an event for Edit, Resize and Delete; hold and move to drag it; hold empty time, the all-day row or a Month day, then move, to create a range. Resize shows touch-sized handles until the next tap or swipe.
+- The source is dimmed and the preview shows the proposed times without a strong shadow. An invalid destination says it cannot be dropped.
+- After a save a notice offers Undo; failures are announced as alerts.
+- Keyboard users reschedule through the editor.
+- A completed move or resize does not open the event.
+
+See [architecture.md](architecture.md#calendar-interactions) for ownership and persistence.
+
+## Events and event overlay
+
+- `ds-event` is the one event surface (time grid, all-day row, month): soft accent background, 2px accent bar, primary text. Selected and focused events take a focus-colour outline. The Timeline keeps its dot and subtle selected background. All events use the accent; there are no per-calendar colours.
+- Draft block: dashed outline over a light accent mix, with live title and time range, one segment per visible day ("10:00 –", "– 14:15" on the continuing edges); a Month or all-day draft is a dashed chip per week row. The drag preview stays solid accent; the dragged source is dimmed.
+- Day separators: 1px `--border` pseudo-elements in header, all-day and timed columns of Week and 2–6 days. They take no layout space and no pointer events. Day view has none.
+- Popover: 22rem (viewport bound), 8px beside the anchor, flips and shifts, no arrow or backdrop. If neither side has room it overlaps a wide anchor.
+- Sheet: bottom aligned above the keyboard inset, safe-area padding, dimmed backdrop, tap outside to dismiss. No swipe-to-dismiss.
+- Editor is one compact column with icon rows. Details show only filled fields.
+- Motion: 120ms fade with 4px rise (popover), 160ms slide (sheet); reduced motion disables both. No exit animation.
 
 ## Intentional CSS
 
-- `AppShell.css` keeps viewport-height fallback, safe-area environment values, and responsive inspector-state selectors.
+- `AppShell.css` keeps viewport-height fallback and safe-area environment values.
 - `MonthView.css` keeps four-, five-, and six-week row sizing, selected-day color mixing, and the final-column border rule.
-- `TimeGrid.css` keeps runtime column and gutter sizing, hour slot geometry, scroll behavior, and pseudo-element grid/current-time indicators.
-- `global.css` owns field hover and focus states so custom inspector fields and shared controls stay consistent.
+- `TimeGrid.css` keeps day separators, the draft block, runtime column and gutter sizing, hour slot geometry, scroll behavior, and pseudo-element grid/current-time indicators.
+- `CalendarPager.css` keeps the three-page track.
+- `global.css` owns field hover and focus states so custom editor fields and shared controls stay consistent. It also owns `ds-event` and the overlay entry animations.
 
 Ordinary component layout, spacing, type, borders, colors, and states use Tailwind utilities.

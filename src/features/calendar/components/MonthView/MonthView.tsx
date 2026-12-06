@@ -1,18 +1,20 @@
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 
-import { getDateKey, getMonthGridDays } from "../../../../shared/calendarDate";
 import { getDateForKey } from "../../../../shared/dateKeys";
 import { WEEKDAYS } from "../../../../shared/weekdays";
 import type { CalendarEvent } from "../../../events/event.types";
-import { getEventsForDay } from "../../../events/utils/eventRange";
-import { MonthViewDay } from "./MonthViewDay";
+import type { CalendarSelection } from "../../utils/calendarSelection";
+import { getPeriodPages } from "../../utils/calendarPeriod";
+import { CalendarPager } from "../CalendarPager/CalendarPager";
+import { MonthViewPage } from "./MonthViewPage";
 import "./MonthView.css";
 
 interface MonthViewProps {
   selectedDate: Date;
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
+  selection: CalendarSelection | null;
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
@@ -21,14 +23,7 @@ interface MonthViewProps {
 
 export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: MonthViewProps) {
   const gridRef = useRef<HTMLDivElement>(null);
-  const days = useMemo(
-    () =>
-      getMonthGridDays(selectedDate).map((date) => ({
-        date,
-        events: getEventsForDay(events, date),
-      })),
-    [events, selectedDate],
-  );
+  const pages = getPeriodPages(selectedDate, selectedDate, "month");
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, date: Date) {
     if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -46,7 +41,9 @@ export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: M
 
     requestAnimationFrame(() => {
       gridRef.current
-        ?.querySelector<HTMLButtonElement>('[data-focus-fallback][aria-pressed="true"]')
+        ?.querySelector<HTMLButtonElement>(
+          '[data-pager-current] [data-focus-fallback][aria-pressed="true"]',
+        )
         ?.focus({ preventScroll: true });
     });
   }
@@ -65,24 +62,18 @@ export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: M
         ))}
       </div>
 
-      <div
-        ref={gridRef}
-        className="month-view__grid grid min-h-0 min-w-0 flex-1 grid-cols-7 overflow-y-auto"
-        data-weeks={days.length / 7}
-        role="group"
-        aria-label="Calendar days"
-      >
-        {days.map((day) => (
-          <MonthViewDay
-            {...dayProps}
-            key={getDateKey(day.date)}
-            date={day.date}
-            events={day.events}
-            selectedDate={selectedDate}
-            onSelectDate={onSelectDate}
-            onKeyDown={handleKeyDown}
-          />
-        ))}
+      <div ref={gridRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <CalendarPager pages={pages} className="month-view__pager flex flex-1 flex-col">
+          {(page) => (
+            <MonthViewPage
+              {...dayProps}
+              events={events}
+              selectedDate={page.selected}
+              onSelectDate={onSelectDate}
+              onKeyDown={handleKeyDown}
+            />
+          )}
+        </CalendarPager>
       </div>
     </section>
   );

@@ -70,4 +70,32 @@ describe("useCalendarNavigation", () => {
 
     expect(result.current.selectedDate).toEqual(new Date(2026, 11, 3));
   });
+
+  it("advances a custom view by exactly the displayed period", () => {
+    const { result } = setup();
+
+    act(() => {
+      result.current.setView(3);
+      result.current.setSelectedDate(new Date(2026, 11, 7));
+    });
+
+    act(() => {
+      result.current.selectVisibleDate(new Date(2026, 11, 9));
+    });
+
+    expect(result.current.anchorDate).toEqual(new Date(2026, 11, 7));
+
+    act(() => {
+      result.current.commands["calendar.nextPeriod"]?.execute();
+    });
+
+    expect(result.current.anchorDate).toEqual(new Date(2026, 11, 10));
+    expect(result.current.selectedDate).toEqual(new Date(2026, 11, 12));
+
+    act(() => {
+      result.current.commands["calendar.previousPeriod"]?.execute();
+    });
+
+    expect(result.current.anchorDate).toEqual(new Date(2026, 11, 7));
+  });
 });

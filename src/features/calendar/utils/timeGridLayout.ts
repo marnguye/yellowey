@@ -2,8 +2,8 @@ import type { CalendarEvent } from "../../events/event.types";
 
 import { addDays } from "../../../shared/calendarDate";
 
-export const MINUTES_PER_DAY = 1440;
-export const HOUR_HEIGHT = 64;
+import { MINUTES_PER_DAY } from "./timeGridConfig";
+export { MINUTES_PER_DAY, HOUR_HEIGHT } from "./timeGridConfig";
 
 interface EventSegment {
   event: CalendarEvent;
