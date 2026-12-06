@@ -32,7 +32,7 @@ export function SelectTrigger({
       aria-invalid={invalid || undefined}
       data-keyboard-ignore
     >
-      <SelectPrimitive.Value placeholder={placeholder} />
+      <SelectPrimitive.Value className="min-w-0 truncate" placeholder={placeholder} />
 
       {shortcut && (
         <kbd aria-hidden="true" className={SHORTCUT_CLASS}>
@@ -40,7 +40,7 @@ export function SelectTrigger({
         </kbd>
       )}
 
-      <SelectPrimitive.Icon>
+      <SelectPrimitive.Icon className="shrink-0">
         <ChevronDown className="size-icon-sm text-secondary" aria-hidden="true" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>

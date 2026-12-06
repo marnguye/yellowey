@@ -1,5 +1,5 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Button } from "./Button";
 
 export function Dialog({
@@ -7,20 +7,31 @@ export function Dialog({
   description,
   title,
   trigger,
+  open,
+  onOpenChange,
+  wide = false,
 }: {
   children: ReactNode;
   description: string;
   title: string;
-  trigger: string;
+  trigger?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  wide?: boolean;
 }) {
   return (
-    <DialogPrimitive.Root>
-      <DialogPrimitive.Trigger asChild>
-        <Button>{trigger}</Button>
-      </DialogPrimitive.Trigger>
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      {trigger && (
+        <DialogPrimitive.Trigger asChild>
+          <Button>{trigger}</Button>
+        </DialogPrimitive.Trigger>
+      )}
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-overlay" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[41] max-h-[calc(100dvh_-_var(--space-8))] w-[min(calc(100vw_-_var(--space-8)),_28rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-panel border border-border bg-surface p-5 text-primary">
+        <DialogPrimitive.Content
+          style={{ "--dialog-width": wide ? "40rem" : "28rem" } as CSSProperties}
+          className="fixed left-1/2 top-1/2 z-[41] max-h-[calc(100dvh_-_var(--space-8))] w-[min(calc(100vw_-_var(--space-8)),_var(--dialog-width))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-panel border border-border bg-surface p-5 text-primary"
+        >
           <DialogPrimitive.Title className="m-0 text-lg font-semibold leading-tight">
             {title}
           </DialogPrimitive.Title>

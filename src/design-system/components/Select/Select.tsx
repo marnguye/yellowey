@@ -1,9 +1,11 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
 import { SelectContent } from "./SelectContent";
 import { SelectTrigger } from "./SelectTrigger";
+
+const SHORTCUT_TIMEOUT_MS = 1000;
 
 export interface SelectItem<T extends string> {
   value: T;
@@ -38,6 +40,7 @@ export function Select<T extends string>({
   className,
 }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
+  const typed = useRef({ text: "", at: 0 });
   const selected = options.find((option) => option.value === value);
 
   function select(next: string) {
@@ -57,16 +60,28 @@ export function Select<T extends string>({
       return;
     }
 
-    const option = options.find((item) => item.shortcut === event.key && !item.disabled);
+    const now = performance.now();
+    const text =
+      (now - typed.current.at < SHORTCUT_TIMEOUT_MS ? typed.current.text : "") + event.key;
+    const candidates = options.filter((item) => !item.disabled && item.shortcut?.startsWith(text));
 
-    if (!option) {
+    if (candidates.length === 0) {
+      typed.current = { text: "", at: 0 };
       return;
     }
 
     event.preventDefault();
     event.stopPropagation();
-    onChange(option.value);
-    setOpen(false);
+
+    const option = candidates.find((item) => item.shortcut === text);
+
+    if (option) {
+      typed.current = { text: "", at: 0 };
+      onChange(option.value);
+      setOpen(false);
+    } else {
+      typed.current = { text, at: now };
+    }
   }
 
   return (

@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 
 import { getToday } from "../../../shared/calendarDate";
 import { Button } from "../Button";
+import type { WeekStart } from "../../../shared/calendarDate";
 import { DatePickerCalendar } from "./DatePickerCalendar";
 import { DatePickerHeader } from "./DatePickerHeader";
 import { DatePickerMonthSelect } from "./DatePickerMonthSelect";
@@ -19,6 +20,7 @@ interface DatePickerContentProps {
   value: string;
   label: string;
   locale: string;
+  weekStart?: WeekStart;
 }
 
 export function DatePickerContent({
@@ -28,6 +30,7 @@ export function DatePickerContent({
   value,
   label,
   locale,
+  weekStart,
 }: DatePickerContentProps) {
   const headingId = useId();
   const { focusedDate, panel } = picker;
@@ -66,6 +69,7 @@ export function DatePickerContent({
             value={value}
             labelledBy={headingId}
             locale={locale}
+            weekStart={weekStart}
           />
         )}
         {panel === "months" && (

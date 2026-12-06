@@ -1,6 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { useId } from "react";
 
+import type { WeekStart } from "../../../shared/calendarDate";
 import { DatePickerContent } from "./DatePickerContent";
 import { DatePickerTrigger } from "./DatePickerTrigger";
 import type { DatePickerVariant } from "./DatePickerTrigger";
@@ -18,6 +19,7 @@ export interface DatePickerProps {
   invalid?: boolean;
   errorMessage?: string;
   locale?: string;
+  weekStart?: WeekStart;
   className?: string;
   displayValue?: string;
 }
@@ -33,6 +35,7 @@ export function DatePicker({
   invalid,
   errorMessage,
   locale = "en-GB",
+  weekStart,
   className,
   displayValue,
 }: DatePickerProps) {
@@ -67,6 +70,7 @@ export function DatePicker({
         value={value}
         label={label}
         locale={locale}
+        weekStart={weekStart}
       />
 
       {errorMessage && (

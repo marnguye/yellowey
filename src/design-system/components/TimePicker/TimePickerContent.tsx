@@ -1,25 +1,59 @@
 import * as Popover from "@radix-ui/react-popover";
 
+import { from12Hour, to12Hour } from "./timeValue";
+import type { TimePickerFormat } from "./timeValue";
+
 interface TimePickerContentProps {
   value: string;
   label: string;
+  format: TimePickerFormat;
   onSelect: (value: string) => void;
 }
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
+const HOURS_24 = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
+const HOURS_12 = Array.from({ length: 12 }, (_, index) => String(index + 1));
 const MINUTES = ["00", "15", "30", "45"];
+const PERIODS = ["AM", "PM"] as const;
 
-export function TimePickerContent({ value, label, onSelect }: TimePickerContentProps) {
+export function TimePickerContent({ value, label, format, onSelect }: TimePickerContentProps) {
   const [hour = "00", minute = "00"] = value.split(":");
-  const columns = [
-    { name: "Hour", options: HOURS, current: hour, build: (next: string) => `${next}:${minute}` },
-    {
-      name: "Minute",
-      options: MINUTES,
-      current: minute,
-      build: (next: string) => `${hour}:${next}`,
-    },
-  ];
+  const twelve = to12Hour(value);
+  const columns =
+    format === "12h"
+      ? [
+          {
+            name: "Hour",
+            options: HOURS_12,
+            current: String(twelve.hour),
+            build: (next: string) => from12Hour(Number(next), minute, twelve.period),
+          },
+          {
+            name: "Minute",
+            options: MINUTES,
+            current: minute,
+            build: (next: string) => from12Hour(twelve.hour, next, twelve.period),
+          },
+          {
+            name: "Period",
+            options: PERIODS as readonly string[],
+            current: twelve.period,
+            build: (next: string) => from12Hour(twelve.hour, minute, next as "AM" | "PM"),
+          },
+        ]
+      : [
+          {
+            name: "Hour",
+            options: HOURS_24,
+            current: hour,
+            build: (next: string) => `${next}:${minute}`,
+          },
+          {
+            name: "Minute",
+            options: MINUTES,
+            current: minute,
+            build: (next: string) => `${hour}:${next}`,
+          },
+        ];
 
   return (
     <Popover.Portal>

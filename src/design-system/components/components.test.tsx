@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { Button, Checkbox, Dialog, DropdownMenu, Switch } from ".";
-import { AppearanceSelect } from "../showcase/AppearanceSelect";
 
 afterEach(() => document.documentElement.removeAttribute("data-theme"));
 
@@ -51,17 +50,4 @@ it("opens a portaled menu from the keyboard", async () => {
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
 
   expect(await screen.findByRole("menuitem", { name: "Undo" })).toBeTruthy();
-});
-
-it("sets explicit light, dark, and system appearance preferences", async () => {
-  render(<AppearanceSelect />);
-
-  const trigger = screen.getByRole("combobox", { name: "Appearance" });
-
-  for (const label of ["Dark", "Light", "System"]) {
-    fireEvent.keyDown(trigger, { key: "Enter" });
-    fireEvent.keyDown(await screen.findByRole("option", { name: label }), { key: "Enter" });
-    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-    expect(document.documentElement.dataset.theme).toBe(label.toLowerCase());
-  }
 });

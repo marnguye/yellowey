@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
 
+import type { WeekStart } from "../../../shared/calendarDate";
 import {
   getDateKey,
   getMonthDays,
@@ -8,7 +9,7 @@ import {
   isSameMonth,
 } from "../../../shared/calendarDate";
 import { getDateForKey } from "../../../shared/dateKeys";
-import { WEEKDAYS } from "../../../shared/weekdays";
+import { getWeekdays } from "../../../shared/weekdays";
 import { isWithinRange, parseDate } from "./datePickerDates";
 import type { DateRange } from "./datePickerDates";
 import type { DatePickerState } from "./useDatePicker";
@@ -19,6 +20,7 @@ interface DatePickerCalendarProps {
   value: string;
   labelledBy: string;
   locale: string;
+  weekStart?: WeekStart;
 }
 
 const DAY_CLASS =
@@ -30,10 +32,11 @@ export function DatePickerCalendar({
   value,
   labelledBy,
   locale,
+  weekStart = 1,
 }: DatePickerCalendarProps) {
   const selected = parseDate(value);
   const today = getToday();
-  const days = getMonthDays(picker.focusedDate);
+  const days = getMonthDays(picker.focusedDate, weekStart);
   const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
 
   function handleKeyDown(event: KeyboardEvent, date: Date) {
@@ -47,7 +50,7 @@ export function DatePickerCalendar({
       return;
     }
 
-    const target = getDateForKey(date, event.key, event.shiftKey);
+    const target = getDateForKey(date, event.key, event.shiftKey, weekStart);
 
     if (target) {
       event.preventDefault();
@@ -58,7 +61,7 @@ export function DatePickerCalendar({
   return (
     <div className="grid text-center" role="grid" aria-labelledby={labelledBy}>
       <div className="grid grid-cols-7" role="row">
-        {WEEKDAYS.map((weekday) => (
+        {getWeekdays(weekStart).map((weekday) => (
           <div
             key={weekday.long}
             className="grid h-7 place-items-center text-xs text-tertiary"

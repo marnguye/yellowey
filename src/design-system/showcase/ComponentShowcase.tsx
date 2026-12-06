@@ -1,132 +1,29 @@
-import { CalendarDays, Check, CircleHelp, MoreHorizontal } from "lucide-react";
-import { Button, Dialog, DropdownMenu, IconButton, Separator, Tooltip } from "../components";
-import { AppearanceSelect } from "./AppearanceSelect";
-import { ComponentShowcaseFields } from "./ComponentShowcaseFields";
+import type { ReactNode } from "react";
 
-export function ComponentShowcase() {
+import { ComponentShowcaseButtons } from "./ComponentShowcaseButtons";
+import { ComponentShowcaseColors } from "./ComponentShowcaseColors";
+import { ComponentShowcaseFields } from "./ComponentShowcaseFields";
+import { ComponentShowcaseOverlays } from "./ComponentShowcaseOverlays";
+
+export function ComponentShowcase({ appearance }: { appearance: ReactNode }) {
   return (
-    <div className="grid w-full max-w-5xl content-start gap-6 py-3">
-      <header className="flex items-center justify-between gap-4 border-b border-border pb-4 max-[42rem]:items-start">
-        <div>
-          <p className="mb-1 mt-0 text-xs text-secondary">Yellowey · Development preview</p>
-          <h1 className="m-0 text-xl font-semibold leading-tight max-[42rem]:text-lg">
-            Design system
-          </h1>
-        </div>
-        <AppearanceSelect />
+    <div className="mx-auto grid w-full max-w-5xl content-start gap-8 px-4 py-6 sm:px-6">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <h1 className="m-0 text-xl font-semibold tracking-tight text-primary">Design system</h1>
+
+        {appearance}
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
-        <section className="grid min-w-0 content-start gap-3" aria-labelledby="buttons-heading">
-          <h2
-            id="buttons-heading"
-            className="m-0 text-xs font-medium uppercase tracking-label text-secondary"
-          >
-            Buttons
-          </h2>
-          <div className="flex min-h-control-touch flex-wrap items-center gap-2">
-            <Button variant="accent">
-              <Check />
-              Accent
-            </Button>
-            <Button>Neutral</Button>
-            <Button variant="quiet">Quiet</Button>
-            <Button variant="danger">Remove</Button>
-            <Button disabled>Disabled</Button>
-          </div>
-          <Separator />
-          <div className="flex min-h-control-touch flex-wrap items-center gap-2">
-            <Button size="compact">Compact</Button>
-            <Button size="regular">Regular</Button>
-            <Button size="touch">Touch</Button>
-            <IconButton aria-label="Open calendar" icon={CalendarDays} />
-            <IconButton aria-label="More actions" icon={MoreHorizontal} size="compact" />
-          </div>
-        </section>
+      <ComponentShowcaseButtons />
 
+      <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
         <ComponentShowcaseFields />
-
-        <section className="grid min-w-0 content-start gap-3" aria-labelledby="menus-heading">
-          <h2
-            id="menus-heading"
-            className="m-0 text-xs font-medium uppercase tracking-label text-secondary"
-          >
-            Menus and help
-          </h2>
-          <div className="flex min-h-control-touch flex-wrap items-center gap-2">
-            <DropdownMenu
-              label="Actions"
-              items={[
-                { label: "Open" },
-                { label: "Duplicate", separatorBefore: true },
-                { label: "Delete", disabled: true },
-              ]}
-            />
-            <Tooltip content="Keyboard shortcuts are available">
-              <CircleHelp aria-hidden="true" />
-            </Tooltip>
-          </div>
-        </section>
-
-        <section className="grid min-w-0 content-start gap-3" aria-labelledby="dialog-heading">
-          <h2
-            id="dialog-heading"
-            className="m-0 text-xs font-medium uppercase tracking-label text-secondary"
-          >
-            Dialog
-          </h2>
-          <Dialog
-            trigger="Open dialog"
-            title="A small dialog"
-            description="Focused content with keyboard dismissal and focus return."
-          >
-            <p className="mb-4 mt-0 text-sm text-secondary">
-              Dialogs stay compact and use the same surface tokens.
-            </p>
-          </Dialog>
-        </section>
+        <ComponentShowcaseOverlays />
       </div>
 
-      <section className="grid min-w-0 content-start gap-3" aria-labelledby="tokens-heading">
-        <h2
-          id="tokens-heading"
-          className="m-0 text-xs font-medium uppercase tracking-label text-secondary"
-        >
-          Status and calendar colors
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-success-subtle px-2 text-xs font-medium text-success">
-            Success
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-warning-subtle px-2 text-xs font-medium text-warning">
-            Warning
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-danger-subtle px-2 text-xs font-medium text-danger">
-            Error
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-info-subtle px-2 text-xs font-medium text-info">
-            Info
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-event-yellow px-2 text-xs font-medium text-event-yellow-text">
-            Focus
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-event-green px-2 text-xs font-medium text-event-green-text">
-            Personal
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-event-blue px-2 text-xs font-medium text-event-blue-text">
-            Work
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-event-purple px-2 text-xs font-medium text-event-purple-text">
-            Shared
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-event-red px-2 text-xs font-medium text-event-red-text">
-            Important
-          </span>
-          <span className="inline-flex min-h-control-compact items-center rounded-control bg-event-gray px-2 text-xs font-medium text-event-gray-text">
-            Other
-          </span>
-        </div>
-      </section>
+      <div className="border-t border-border pt-6">
+        <ComponentShowcaseColors />
+      </div>
     </div>
   );
 }
