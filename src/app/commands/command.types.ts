@@ -10,8 +10,10 @@ export type CommandId =
   | "calendar.today"
   | "calendar.nextDay"
   | "calendar.previousDay"
-  | "calendar.nextWeek"
-  | "calendar.previousWeek"
+  | "calendar.nextSlot"
+  | "calendar.previousSlot"
+  | "calendar.firstSlot"
+  | "calendar.lastSlot"
   | "calendar.nextMonth"
   | "calendar.previousMonth"
   | "calendar.startOfMonth"
@@ -20,13 +22,27 @@ export type CommandId =
   | "calendar.previousPeriod"
   | ViewCommandId
   | "event.create"
+  | "event.open"
   | "event.edit"
   | "event.delete"
-  | "event.escape";
+  | "event.copy"
+  | "event.paste"
+  | "event.undo"
+  | "event.focus"
+  | "event.next"
+  | "event.previous"
+  | "event.escape"
+  | "selection.visual"
+  | "selection.visualLine"
+  | "selection.create"
+  | "sidebar.toggle"
+  | "commandLine.open"
+  | "help.open"
+  | "settings.open";
 
 export interface Command {
   label: string;
-  execute: () => void;
+  execute: (count?: number) => void;
   enabled?: boolean;
 }
 

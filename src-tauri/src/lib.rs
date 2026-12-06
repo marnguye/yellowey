@@ -1,6 +1,8 @@
 pub mod commands;
 mod database;
 mod events;
+#[cfg(target_os = "macos")]
+mod menu;
 
 use std::sync::Arc;
 
@@ -8,7 +10,12 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu::build).on_menu_event(menu::handle_event);
+
+    builder
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("yellowey.sqlite3");
             app.manage(Arc::new(database::Database::new(path)));
@@ -18,6 +25,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info::get_app_info,
+            commands::repository::open_repository,
             events::commands::list_events,
             events::commands::create_event,
             events::commands::update_event,

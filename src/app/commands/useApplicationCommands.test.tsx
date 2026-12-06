@@ -1,0 +1,64 @@
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import type { CommandId } from "./command.types";
+import { useApplicationCommands } from "./useApplicationCommands";
+
+const menu = vi.hoisted(() => ({ emit: null as null | ((id: CommandId) => void), stop: vi.fn() }));
+
+vi.mock("../../platform/tauri/nativeMenu", () => ({
+  listenToNativeMenu: (handler: (id: CommandId) => void) => {
+    menu.emit = handler;
+
+    return menu.stop;
+  },
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  menu.stop.mockClear();
+});
+
+function Probe({ run }: { run: (id: CommandId) => void }) {
+  useApplicationCommands(run);
+
+  return null;
+}
+
+it("runs a menu accelerator and its WebView key event once", () => {
+  const run = vi.fn();
+  render(<Probe run={run} />);
+
+  fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+  menu.emit?.("settings.open");
+
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run).toHaveBeenCalledWith("settings.open");
+});
+
+it("runs different commands independently and skips handled or composing events", () => {
+  const run = vi.fn();
+  render(<Probe run={run} />);
+
+  menu.emit?.("settings.open");
+  menu.emit?.("help.open");
+  expect(run).toHaveBeenCalledTimes(2);
+
+  const handled = new KeyboardEvent("keydown", { key: ",", ctrlKey: true, cancelable: true });
+  handled.preventDefault();
+  window.dispatchEvent(handled);
+  fireEvent.keyDown(window, { key: ",", ctrlKey: true, isComposing: true });
+  fireEvent.keyDown(window, { key: ",", ctrlKey: true, repeat: true });
+
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
+it("registers one menu subscription and removes it on unmount", () => {
+  const listen = vi.spyOn(window, "addEventListener");
+  const { unmount } = render(<Probe run={vi.fn()} />);
+
+  expect(listen.mock.calls.filter(([type]) => type === "keydown")).toHaveLength(1);
+  unmount();
+  expect(menu.stop).toHaveBeenCalledTimes(1);
+});

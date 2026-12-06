@@ -1,0 +1,15 @@
+import { expect, it } from "vitest";
+
+import { DUPLICATE_WINDOW_MS, createCommandDeduper } from "./commandDeduper";
+
+it("drops the same command repeated inside the duplicate window", () => {
+  let time = 1000;
+  const accept = createCommandDeduper(() => time);
+
+  expect(accept("settings.open")).toBe(true);
+  time += DUPLICATE_WINDOW_MS - 1;
+  expect(accept("settings.open")).toBe(false);
+  expect(accept("help.open")).toBe(true);
+  time += DUPLICATE_WINDOW_MS;
+  expect(accept("settings.open")).toBe(true);
+});

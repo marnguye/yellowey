@@ -1,6 +1,8 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { lazy, Suspense } from "react";
 
+import { PreferencesProvider } from "./preferences/PreferencesProvider";
+import { AppearanceSelect } from "../features/settings/AppearanceSelect";
 import { CalendarScreen } from "../features/calendar/CalendarScreen";
 import { ApplicationInfoScreen } from "../features/application-info/ApplicationInfoScreen";
 import { createMemoryEventRepository } from "../features/events/repositories/memoryEventRepository";
@@ -20,13 +22,21 @@ const eventRepository =
   import.meta.env.DEV && !isTauri() ? createMemoryEventRepository() : tauriEventRepository;
 
 export default function App() {
+  return (
+    <PreferencesProvider>
+      <AppView />
+    </PreferencesProvider>
+  );
+}
+
+function AppView() {
   if (import.meta.env.DEV) {
     const preview = new URLSearchParams(window.location.search).get("preview");
 
     if (preview === "components" && ComponentShowcase) {
       return (
         <Suspense fallback={<p role="status">Loading components...</p>}>
-          <ComponentShowcase />
+          <ComponentShowcase appearance={<AppearanceSelect />} />
         </Suspense>
       );
     }
