@@ -1,0 +1,86 @@
+.calendar-sidebar {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.calendar-sidebar__body {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.calendar-sidebar__section {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 0;
+  flex-direction: column;
+  padding-inline: var(--space-2);
+}
+
+.calendar-sidebar__section-header {
+  display: flex;
+  min-width: 0;
+  min-height: var(--control-compact);
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.calendar-sidebar__section-toggle {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-compact);
+  cursor: pointer;
+  align-items: center;
+  gap: var(--space-1);
+  border: 0;
+  border-radius: var(--ds-radius-control);
+  background: transparent;
+  padding-inline: var(--space-1);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  text-align: left;
+}
+
+.calendar-sidebar__section-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.calendar-sidebar__section-content {
+  min-width: 0;
+}
+
+.calendar-sidebar__section-content[hidden] {
+  display: none;
+}
+
+.calendar-sidebar__section[data-flexible="true"][data-expanded="true"] {
+  min-height: 112px;
+  flex: 1;
+}
+
+.calendar-sidebar__section[data-flexible="true"] .calendar-sidebar__section-content:not([hidden]) {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.calendar-sidebar__section + .calendar-sidebar__section {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}

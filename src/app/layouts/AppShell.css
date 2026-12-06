@@ -1,7 +1,8 @@
 .app-shell {
-  --sidebar-width: 240px;
+  --sidebar-width: 248px;
   --toolbar-height: 48px;
   --statusbar-height: 32px;
+  --sidebar-resize-hit-area: 8px;
 
   position: fixed;
   inset: 0 0 var(--keyboard-inset, 0px) 0;
@@ -22,9 +23,76 @@
   display: none;
 }
 
+.app-shell__statusbar[data-active="true"] {
+  display: flex;
+}
+
+.app-shell__page {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.app-shell__sidebar {
+  position: relative;
+  border-inline-end: 1px solid var(--border);
+}
+
+.app-shell__sidebar-content {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.app-shell__sidebar-resize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(var(--sidebar-resize-hit-area) / -2);
+
+  z-index: 20;
+  width: var(--sidebar-resize-hit-area);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.app-shell__sidebar-resize::after {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--border-strong);
+  opacity: 0;
+  content: "";
+}
+
+.app-shell__sidebar-resize:hover::after,
+.app-shell[data-sidebar-resizing] .app-shell__sidebar-resize::after {
+  opacity: 1;
+}
+
+.app-shell__sidebar-resize[aria-disabled="true"] {
+  cursor: default;
+  pointer-events: none;
+}
+
+.app-shell[data-sidebar-resizing] {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .app-shell__workspace {
+  position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -42,9 +110,7 @@
 }
 
 @media (width > 768px) and (height > 500px) {
-  .app-shell {
-    --toolbar-height: 48px;
-
+  .app-shell[data-sidebar-visible="true"] {
     grid-template-columns:
       var(--sidebar-width)
       minmax(0, 1fr);
@@ -52,10 +118,6 @@
 
   .app-shell__sidebar {
     display: flex;
-  }
-
-  .app-shell__workspace {
-    grid-area: auto;
   }
 
   .app-shell__statusbar {

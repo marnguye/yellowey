@@ -13,6 +13,7 @@ interface TimelineProps {
   selectedEventId: string | null;
   emptyText?: string;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
+  showHeading?: boolean;
 }
 
 export function Timeline({
@@ -21,17 +22,21 @@ export function Timeline({
   selectedEventId,
   emptyText = "No upcoming events",
   onSelectEvent,
+  showHeading = true,
 }: TimelineProps) {
   const groups = useMemo(() => groupTimelineEvents(events, selectedDate), [events, selectedDate]);
 
   return (
-    <section className="flex min-w-0 flex-col gap-3 px-3 py-2" aria-label="Timeline">
-      <h2 className="m-0 px-1 text-sm font-medium text-primary">Timeline</h2>
+    <section
+      className="flex min-w-0 flex-col gap-3 px-1 py-2"
+      aria-label={showHeading ? "Timeline" : undefined}
+    >
+      {showHeading && <h2 className="m-0 px-1 text-sm font-medium text-primary">Timeline</h2>}
 
       {groups.length === 0 ? (
         <p className="m-0 px-1 text-xs text-secondary">{emptyText}</p>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {groups.map((group) => (
             <section key={group.key}>
               <h3 className="m-0 mb-1 px-1 text-xs font-medium text-secondary">

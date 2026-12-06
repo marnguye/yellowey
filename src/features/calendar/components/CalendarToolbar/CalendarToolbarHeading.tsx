@@ -1,3 +1,4 @@
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { DatePicker } from "../../../../design-system/components";
 import { calendarDateToLocalDate, getDateKey } from "../../../../shared/calendarDate";
 import type { CalendarView } from "../../calendar.types";
@@ -16,12 +17,14 @@ export function CalendarToolbarHeading({
   view,
   onSelectDate,
 }: CalendarToolbarHeadingProps) {
-  const label = getCalendarPeriodLabel(periodDate, view);
+  const weekStart = useWeekStart();
+  const label = getCalendarPeriodLabel(periodDate, view, weekStart);
 
   return (
     <h1 className="m-0 flex min-w-0 text-primary short:flex-1" aria-live="polite">
       <DatePicker
         variant="heading"
+        weekStart={weekStart}
         label={`${label}, go to date`}
         displayValue={label}
         value={getDateKey(selectedDate)}

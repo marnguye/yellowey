@@ -1,16 +1,25 @@
-import { Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
-import { Button } from "../../../../design-system/components";
+import type { SidebarLayoutState, SidebarSection } from "../../../../app/layouts/sidebarLayout";
+
+import { Button, IconButton } from "../../../../design-system/components";
+
 import type { CalendarEvent } from "../../../events/event.types";
+
 import { MiniCalendar } from "../MiniCalendar/MiniCalendar";
 import { Timeline } from "../Timeline/Timeline";
+import { CalendarSidebarSection } from "./CalendarSidebarSection";
 
-interface CalendarSidebarProps {
+import "./CalendarSidebar.css";
+
+export interface CalendarSidebarProps {
   selectedDate: Date;
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
   createDisabled: boolean;
   vimEnabled: boolean;
+  sections: SidebarLayoutState["sections"];
+  onToggleSection: (section: SidebarSection) => void;
   onSelectDate: (date: Date) => void;
   onPreviousMonth: () => void;
   onNextMonth: () => void;
@@ -18,12 +27,19 @@ interface CalendarSidebarProps {
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
 }
 
+const monthFormatter = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+});
+
 export function CalendarSidebar({
   selectedDate,
   events,
   selectedEventId,
   createDisabled,
   vimEnabled,
+  sections,
+  onToggleSection,
   onSelectDate,
   onPreviousMonth,
   onNextMonth,
@@ -31,7 +47,7 @@ export function CalendarSidebar({
   onSelectEvent,
 }: CalendarSidebarProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="calendar-sidebar">
       <div className="flex min-h-[var(--toolbar-height)] shrink-0 items-center px-3">
         <Button
           variant="accent"
@@ -40,6 +56,7 @@ export function CalendarSidebar({
           onClick={onCreateEvent}
         >
           <Plus className="size-icon-md" aria-hidden="true" />
+
           <span>New event</span>
 
           {vimEnabled && (
@@ -50,25 +67,55 @@ export function CalendarSidebar({
         </Button>
       </div>
 
-      <MiniCalendar
-        selectedDate={selectedDate}
-        onSelectDate={onSelectDate}
-        onPreviousMonth={onPreviousMonth}
-        onNextMonth={onNextMonth}
-      />
+      <div className="calendar-sidebar__body">
+        <CalendarSidebarSection
+          title={monthFormatter.format(selectedDate)}
+          expanded={sections.miniCalendar}
+          onToggle={() => onToggleSection("miniCalendar")}
+          actions={
+            <>
+              <IconButton
+                icon={ChevronLeft}
+                size="compact"
+                aria-label="Previous month"
+                onClick={onPreviousMonth}
+              />
 
-      <Timeline
-        selectedDate={selectedDate}
-        events={events}
-        selectedEventId={selectedEventId}
-        onSelectEvent={onSelectEvent}
-      />
+              <IconButton
+                icon={ChevronRight}
+                size="compact"
+                aria-label="Next month"
+                onClick={onNextMonth}
+              />
+            </>
+          }
+        >
+          <MiniCalendar selectedDate={selectedDate} onSelectDate={onSelectDate} />
+        </CalendarSidebarSection>
 
-      <section className="px-4 py-2" aria-label="Calendars">
-        <h2 className="m-0 mb-1 text-sm font-medium text-primary">Calendars</h2>
+        <CalendarSidebarSection
+          title="Timeline"
+          expanded={sections.timeline}
+          onToggle={() => onToggleSection("timeline")}
+          flexible
+        >
+          <Timeline
+            selectedDate={selectedDate}
+            events={events}
+            selectedEventId={selectedEventId}
+            onSelectEvent={onSelectEvent}
+            showHeading={false}
+          />
+        </CalendarSidebarSection>
 
-        <p className="m-0 text-xs text-tertiary">No calendars added</p>
-      </section>
+        <CalendarSidebarSection
+          title="Calendars"
+          expanded={sections.calendars}
+          onToggle={() => onToggleSection("calendars")}
+        >
+          <p className="m-0 px-2 pb-3 pt-1 text-xs text-tertiary">No calendars added</p>
+        </CalendarSidebarSection>
+      </div>
     </div>
   );
 }

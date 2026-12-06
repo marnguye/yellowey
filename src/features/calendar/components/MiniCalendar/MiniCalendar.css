@@ -1,0 +1,42 @@
+.mini-calendar__day {
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-width: 32px;
+  min-width: 0;
+  aspect-ratio: 1;
+  cursor: pointer;
+  place-items: center;
+  justify-self: center;
+  border: 0;
+  border-radius: var(--ds-radius-control);
+  background: transparent;
+  padding: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-calendar__day[data-outside="true"] {
+  color: var(--text-tertiary);
+}
+
+.mini-calendar__day:hover {
+  background: var(--surface-hover);
+}
+
+.mini-calendar__day[data-today="true"] {
+  background: var(--accent-subtle);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.mini-calendar__day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.mini-calendar__day:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}

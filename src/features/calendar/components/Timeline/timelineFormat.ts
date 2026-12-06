@@ -4,7 +4,8 @@ import {
   getToday,
   isSameDay,
 } from "../../../../shared/calendarDate";
-import { timeFormatter } from "../../../../shared/formatters";
+import { formatClockTime } from "../../../../shared/formatters";
+import type { TimeFormat } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import { addCalendarDays } from "../../../events/utils/eventDate";
 
@@ -31,7 +32,7 @@ export function formatTimelineDay(date: Date, today = getToday()): string {
   return dayFormatter.format(date);
 }
 
-export function formatEventRange(event: CalendarEvent): string {
+export function formatEventRange(event: CalendarEvent, format: TimeFormat): string {
   if (event.allDay) {
     const lastDate = addCalendarDays(event.endsAt, -1);
 
@@ -49,8 +50,8 @@ export function formatEventRange(event: CalendarEvent): string {
   const end = new Date(event.endsAt);
 
   if (isSameDay(start, end)) {
-    return `${timeFormatter.format(start)} – ${timeFormatter.format(end)}`;
+    return `${formatClockTime(start, format)} – ${formatClockTime(end, format)}`;
   }
 
-  return `${dateFormatter.format(start)} ${timeFormatter.format(start)} – ${dateFormatter.format(end)} ${timeFormatter.format(end)}`;
+  return `${dateFormatter.format(start)} ${formatClockTime(start, format)} – ${dateFormatter.format(end)} ${formatClockTime(end, format)}`;
 }

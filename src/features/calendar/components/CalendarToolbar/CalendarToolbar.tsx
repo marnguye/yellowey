@@ -1,4 +1,4 @@
-import { ListTodo } from "lucide-react";
+import { ListTodo, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 
 import { IconButton } from "../../../../design-system/components";
 import type { CalendarView } from "../../calendar.types";
@@ -18,6 +18,10 @@ interface CalendarToolbarProps {
   onNext: () => void;
   onToday: () => void;
   onToggleSchedule: () => void;
+  onOpenSettings: () => void;
+  sidebarCollapsed: boolean;
+  sidebarToggleDisabled: boolean;
+  onToggleSidebar: () => void;
 }
 
 export function CalendarToolbar({
@@ -32,10 +36,26 @@ export function CalendarToolbar({
   onNext,
   onToday,
   onToggleSchedule,
+  onOpenSettings,
+  sidebarCollapsed,
+  sidebarToggleDisabled,
+  onToggleSidebar,
 }: CalendarToolbarProps) {
   return (
     <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 compact:gap-y-1 short:flex min-[769px]:flex">
-      <div className="flex min-w-0 min-[769px]:flex-1">
+      <div className="flex min-w-0 items-center gap-2 min-[769px]:flex-1">
+        <IconButton
+          icon={sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
+          size="compact"
+          aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+          aria-expanded={!sidebarCollapsed}
+          aria-controls={sidebarCollapsed ? undefined : "app-sidebar"}
+          title={`${sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}${vimEnabled ? " (b)" : ""}`}
+          disabled={sidebarToggleDisabled}
+          className="shrink-0 compact:hidden"
+          onClick={onToggleSidebar}
+        />
+
         <CalendarToolbarHeading
           selectedDate={selectedDate}
           periodDate={periodDate}
@@ -44,7 +64,9 @@ export function CalendarToolbar({
         />
       </div>
 
-      <div className="hidden justify-self-end compact:flex short:order-last">
+      <div className="hidden items-center justify-self-end compact:flex short:order-last">
+        <IconButton icon={Settings} size="touch" aria-label="Settings" onClick={onOpenSettings} />
+
         <IconButton
           icon={ListTodo}
           size="touch"

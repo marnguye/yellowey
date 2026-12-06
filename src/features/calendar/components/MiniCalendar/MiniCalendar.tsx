@@ -1,13 +1,11 @@
 import { useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
-
-import { IconButton } from "../../../../design-system/components";
-
+import "./MiniCalendar.css";
 import { getDateForKey } from "../../../../shared/dateKeys";
 import { fullDateFormatter } from "../../../../shared/formatters";
-import { WEEKDAYS } from "../../../../shared/weekdays";
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
+import { getWeekdays } from "../../../../shared/weekdays";
 import {
   getDateKey,
   getMonthDays,
@@ -19,26 +17,15 @@ import {
 interface MiniCalendarProps {
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
-  onPreviousMonth: () => void;
-  onNextMonth: () => void;
 }
 
-const monthFormatter = new Intl.DateTimeFormat("en", {
-  month: "long",
-  year: "numeric",
-});
-
-export function MiniCalendar({
-  selectedDate,
-  onSelectDate,
-  onPreviousMonth,
-  onNextMonth,
-}: MiniCalendarProps) {
+export function MiniCalendar({ selectedDate, onSelectDate }: MiniCalendarProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const keyboardMoveRef = useRef(false);
 
+  const weekStart = useWeekStart();
   const today = getToday();
-  const days = getMonthDays(selectedDate);
+  const days = getMonthDays(selectedDate, weekStart);
 
   useLayoutEffect(() => {
     if (!keyboardMoveRef.current) {
@@ -56,7 +43,7 @@ export function MiniCalendar({
       return;
     }
 
-    const target = getDateForKey(date, event.key, event.shiftKey);
+    const target = getDateForKey(date, event.key, event.shiftKey, weekStart);
 
     if (!target) {
       return;
@@ -69,33 +56,11 @@ export function MiniCalendar({
 
   return (
     <section className="select-none px-3 py-1" aria-label="Mini calendar">
-      <div className="mb-2 flex items-center justify-between gap-1">
-        <h2 className="m-0 pl-1 text-sm font-medium tracking-tight text-primary">
-          {monthFormatter.format(selectedDate)}
-        </h2>
-
-        <div className="flex items-center gap-0.5">
-          <IconButton
-            icon={ChevronLeft}
-            size="compact"
-            aria-label="Previous month"
-            onClick={onPreviousMonth}
-          />
-
-          <IconButton
-            icon={ChevronRight}
-            size="compact"
-            aria-label="Next month"
-            onClick={onNextMonth}
-          />
-        </div>
-      </div>
-
       <div
         className="mb-1 grid grid-cols-7 gap-0.5 text-center text-xs text-secondary"
         aria-hidden="true"
       >
-        {WEEKDAYS.map((day) => (
+        {getWeekdays(weekStart).map((day) => (
           <span key={day.long} className="grid h-6 place-items-center" title={day.long}>
             {day.short.slice(0, 1)}
           </span>

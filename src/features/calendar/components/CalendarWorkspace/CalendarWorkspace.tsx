@@ -1,0 +1,115 @@
+import type { RefObject } from "react";
+
+import type { EventOverlayController } from "../../../events/hooks/useEventOverlay";
+import type { useCalendarEvents } from "../../../events/hooks/useCalendarEvents";
+import type { CalendarEventActions } from "../../hooks/useCalendarEventActions";
+import type { useCalendarCommands } from "../../hooks/useCalendarCommands";
+import type { useCalendarManipulation } from "../../hooks/useCalendarManipulation";
+import type { useCalendarNavigation } from "../../hooks/useCalendarNavigation";
+import type { useCalendarTouch } from "../../hooks/useCalendarTouch";
+import type { useEventReschedule } from "../../hooks/useEventReschedule";
+import { CalendarCreateButton } from "../CalendarCreateButton/CalendarCreateButton";
+import { CalendarSchedulePanel } from "../CalendarSchedulePanel/CalendarSchedulePanel";
+import { MonthView } from "../MonthView/MonthView";
+import { TimeGrid } from "../TimeGrid/TimeGrid";
+import { CalendarWorkspaceFeedback } from "./CalendarWorkspaceFeedback";
+
+interface CalendarWorkspaceProps {
+  navigation: ReturnType<typeof useCalendarNavigation>;
+  keyboard: ReturnType<typeof useCalendarCommands>;
+  store: ReturnType<typeof useCalendarEvents>;
+  overlay: EventOverlayController;
+  reschedule: ReturnType<typeof useEventReschedule>;
+  manipulation: ReturnType<typeof useCalendarManipulation>;
+  touch: ReturnType<typeof useCalendarTouch>;
+  actions: CalendarEventActions;
+  gestureRef: RefObject<HTMLDivElement | null>;
+  compact: boolean;
+  vimEnabled: boolean;
+  scheduleOpen: boolean;
+  onScheduleOpenChange: (open: boolean) => void;
+}
+
+export function CalendarWorkspace({
+  navigation,
+  keyboard,
+  store,
+  overlay,
+  reschedule,
+  manipulation,
+  touch,
+  actions,
+  gestureRef,
+  compact,
+  vimEnabled,
+  scheduleOpen,
+  onScheduleOpenChange,
+}: CalendarWorkspaceProps) {
+  const { selectedDate, anchorDate, view, selectVisibleDate } = navigation;
+  const { events } = store;
+  const { editing, state } = overlay;
+  const manipulating = Boolean(manipulation.state);
+  const selection = manipulation.state?.selection ?? keyboard.selection;
+  const cursorMinute = vimEnabled && !editing ? keyboard.cursorMinute : null;
+  const gridProps = {
+    selectedDate,
+    events,
+    selectedEventId: keyboard.selectedEventId,
+    onSelectDate: selectVisibleDate,
+    onSelectEvent: actions.showEvent,
+  };
+
+  return (
+    <div className="calendar-surface relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-background short:flex-row">
+      <div ref={gestureRef} className="calendar-gestures flex min-h-0 min-w-0 flex-1 flex-col">
+        {view === "month" ? (
+          <MonthView
+            {...gridProps}
+            selection={selection}
+            cursorEnabled={cursorMinute !== null}
+            onCreateEvent={actions.createAt}
+            onShowMore={() =>
+              compact ? onScheduleOpenChange(true) : keyboard.run("calendar.view.day")
+            }
+          />
+        ) : (
+          <TimeGrid
+            {...gridProps}
+            view={view}
+            anchorDate={anchorDate}
+            slot={editing || selection ? null : touch.slot}
+            selection={selection}
+            cursorMinute={cursorMinute}
+            onCreateEvent={actions.createAt}
+            dragPreview={manipulation.state?.preview ?? reschedule.pending}
+            draggingEventId={manipulation.state?.eventId ?? reschedule.pending?.id ?? null}
+            resizeEventId={touch.resizeEventId}
+          />
+        )}
+      </div>
+
+      {compact && scheduleOpen && (
+        <CalendarSchedulePanel
+          selectedDate={selectedDate}
+          events={events}
+          selectedEventId={keyboard.selectedEventId}
+          onSelectEvent={actions.showTimelineEvent}
+          onClose={() => onScheduleOpenChange(false)}
+        />
+      )}
+
+      {compact && state.mode === "closed" && !manipulating && (
+        <CalendarCreateButton onClick={() => keyboard.run("event.create")} />
+      )}
+
+      <CalendarWorkspaceFeedback
+        store={store}
+        overlay={overlay}
+        reschedule={reschedule}
+        manipulation={manipulation}
+        touch={touch}
+        view={view}
+      />
+    </div>
+  );
+}
