@@ -1,12 +1,12 @@
 import { Download, RefreshCw } from "lucide-react";
 
-import { usePreferences } from "../../app/preferences/PreferencesProvider";
-import { useUpdates } from "../../app/updates/useUpdates";
-import { Switch } from "../../design-system/components";
+import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
+import { useUpdates } from "../../../../app/updates/useUpdates";
+import { Switch } from "../../../../design-system/components";
 
-import { SettingsField } from "./SettingsField";
-import { SettingsSection } from "./SettingsSection";
-import { getUpdateStatusLabel } from "../../app/updates/updatePresentation";
+import { SettingsField } from "../SettingsField";
+import { SettingsSection } from "../SettingsSection";
+import { getUpdateStatusLabel } from "../../../../app/updates/updatePresentation";
 
 export function SettingsUpdates() {
   const { preferences, update } = usePreferences();

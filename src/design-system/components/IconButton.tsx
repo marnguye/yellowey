@@ -1,9 +1,11 @@
 import type { ButtonHTMLAttributes } from "react";
+import type { Ref } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { ControlSize } from "./Button";
 import { buttonClasses } from "./buttonStyles";
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+  ref?: Ref<HTMLButtonElement>;
   "aria-label": string;
   icon: LucideIcon;
   size?: ControlSize;
@@ -19,6 +21,7 @@ const iconSizes: Record<ControlSize, string> = {
 export function IconButton({
   className,
   icon: Icon,
+  ref,
   size = "regular",
   type = "button",
   ...props
@@ -26,6 +29,7 @@ export function IconButton({
   return (
     <button
       {...props}
+      ref={ref}
       className={buttonClasses(
         "quiet",
         size,

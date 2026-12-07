@@ -5,7 +5,8 @@ import { AlignLeft, CalendarDays, Clock, MapPin } from "lucide-react";
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
 import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { useWeekStart } from "../../../../app/preferences/useWeekStart";
-import { DatePicker, Switch, TimePicker } from "../../../../design-system/components";
+import { DatePicker, Select, Switch, TimePicker } from "../../../../design-system/components";
+import type { Calendar } from "../../../calendars/calendar.types";
 
 import type { EventFormValues } from "../../utils/eventForm";
 
@@ -18,6 +19,8 @@ interface EventEditorFieldsProps {
   titleRef: Ref<HTMLInputElement>;
   error: string;
   disabled: boolean;
+  calendars: readonly Calendar[];
+  calendarDisabled: boolean;
 
   onChange: <K extends keyof EventFormValues>(field: K, value: EventFormValues[K]) => void;
 
@@ -32,6 +35,8 @@ export function EventEditorFields({
   titleRef,
   error,
   disabled,
+  calendars,
+  calendarDisabled,
   onChange,
   onStartChange,
 }: EventEditorFieldsProps) {
@@ -54,6 +59,24 @@ export function EventEditorFields({
         required
         onChange={(event) => onChange("title", event.target.value)}
       />
+
+      <EventPropertyRow icon={CalendarDays}>
+        <Select
+          label="Calendar"
+          value={values.calendarId}
+          options={calendars.map((calendar) => ({
+            value: calendar.id,
+            label:
+              calendar.source === "google" && calendar.accountEmail
+                ? `${calendar.accountEmail} · ${calendar.name}`
+                : calendar.name,
+            disabled: !["owner", "writer"].includes(calendar.accessLevel),
+          }))}
+          onChange={(calendarId) => onChange("calendarId", calendarId)}
+          disabled={disabled || calendarDisabled}
+          className="w-full"
+        />
+      </EventPropertyRow>
 
       {!values.allDay && (
         <EventPropertyRow icon={Clock}>

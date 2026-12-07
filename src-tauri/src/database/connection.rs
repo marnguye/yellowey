@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
-use super::{Result, migrations};
+use super::{Error, Result, diagnostics, migrations};
 
 pub struct Database {
     path: PathBuf,
@@ -34,16 +34,45 @@ impl Database {
 
     fn open(&self) -> Result<Connection> {
         if let Some(directory) = self.path.parent() {
-            std::fs::create_dir_all(directory)?;
+            std::fs::create_dir_all(directory).map_err(|error| {
+                diagnostics::log_io_failure("create database directory", &error);
+                Error::Storage
+            })?;
         }
 
-        let mut connection = Connection::open(&self.path)?;
-        connection.busy_timeout(Duration::from_secs(5))?;
-        connection.pragma_update(None, "foreign_keys", true)?;
+        let mut connection = sqlite("open database", Connection::open(&self.path))?;
+        sqlite(
+            "configure busy timeout",
+            connection.busy_timeout(Duration::from_secs(5)),
+        )?;
+        sqlite(
+            "enable foreign keys",
+            connection.pragma_update(None, "foreign_keys", true),
+        )?;
         migrations::migrate(&mut connection, migrations::MIGRATIONS)?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
-        connection.pragma_update(None, "synchronous", "FULL")?;
+        sqlite(
+            "recover interrupted outbox operations",
+            connection.execute(
+                "UPDATE sync_outbox SET status = 'pending' WHERE status = 'processing'",
+                [],
+            ),
+        )?;
+        sqlite(
+            "configure write-ahead logging",
+            connection.pragma_update(None, "journal_mode", "WAL"),
+        )?;
+        sqlite(
+            "configure synchronous writes",
+            connection.pragma_update(None, "synchronous", "FULL"),
+        )?;
 
         Ok(connection)
     }
+}
+
+fn sqlite<T>(stage: &'static str, result: rusqlite::Result<T>) -> Result<T> {
+    result.map_err(|error| {
+        diagnostics::log_sqlite_failure(stage, None, &error);
+        Error::from(error)
+    })
 }

@@ -1,10 +1,11 @@
-import { usePreferences } from "../../app/preferences/PreferencesProvider";
-import { Select, Switch } from "../../design-system/components";
-import type { SelectItem } from "../../design-system/components/Select/Select";
-import { formatClockMinute } from "../../shared/formatters";
-import type { TimeFormat } from "../../app/preferences/preferences";
+import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
+import { Select, Switch } from "../../../../design-system/components";
+import type { SelectItem } from "../../../../design-system/components/Select/Select";
+import { formatClockMinute } from "../../../../shared/formatters";
+import type { TimeFormat } from "../../../../app/preferences/preferences";
 
-import { SettingsField } from "./SettingsField";
+import { SettingsField } from "../SettingsField";
+import { SettingsSection } from "../SettingsSection";
 
 function getHourOptions(min: number, max: number, timeFormat: TimeFormat): SelectItem<string>[] {
   return Array.from({ length: max - min + 1 }, (_, index) => {
@@ -22,7 +23,7 @@ function getHourOptions(min: number, max: number, timeFormat: TimeFormat): Selec
   });
 }
 
-export function SettingsVisibleHours() {
+export function SettingsCalendarVisibleHours() {
   const { preferences, update } = usePreferences();
   const { visibleHours, timeFormat } = preferences;
 
@@ -31,7 +32,7 @@ export function SettingsVisibleHours() {
   const endOptions = getHourOptions(visibleHours.startHour + 1, 24, timeFormat);
 
   return (
-    <>
+    <SettingsSection title="Visible hours">
       <SettingsField label="Show full day">
         <Switch
           aria-label="Show full day"
@@ -84,6 +85,6 @@ export function SettingsVisibleHours() {
           </SettingsField>
         </>
       )}
-    </>
+    </SettingsSection>
   );
 }

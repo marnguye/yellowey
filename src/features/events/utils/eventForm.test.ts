@@ -4,6 +4,7 @@ import type { EventFormValues } from "./eventForm";
 import { createEventDraft, draftToForm, formToEvent, moveFormStart } from "./eventForm";
 
 const values: EventFormValues = {
+  calendarId: "local-personal",
   title: " Planning ",
   allDay: false,
   date: "2026-12-04",
@@ -58,6 +59,7 @@ describe("event form conversion", () => {
     expect(event.title).toBe("Planning");
     expect(event.location).toBe("Room 2");
     expect(event.description).toBe("Line one\nLine two");
+    expect(formToEvent({ ...values, calendarId: "work" }).calendarId).toBe("work");
   });
 
   it("uses date-only inclusive form values and an exclusive stored end date", () => {

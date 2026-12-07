@@ -37,7 +37,11 @@ export function CalendarWorkspaceFeedback({
         onDismiss={reschedule.dismiss}
       />
 
-      <CalendarStorageNotice loadState={store.loadState} onRetry={store.retry} />
+      <CalendarStorageNotice
+        loadState={store.loadState}
+        subscriptionError={store.subscriptionError}
+        onRetry={store.retry}
+      />
 
       {menu && (
         <CalendarEventMenu

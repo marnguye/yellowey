@@ -18,14 +18,18 @@ export function createMemoryEventRepository(): EventRepository {
     list: () => run(() => [...events.values()]),
     create: (input) =>
       run(() => {
-        const event = { ...input, id: crypto.randomUUID() };
+        const event = {
+          ...input,
+          calendarId: input.calendarId ?? "local-personal",
+          id: crypto.randomUUID(),
+        };
         events.set(event.id, event);
         return event;
       }),
     update: (id, input) =>
       run(() => {
         requireEvent(id);
-        const event = { ...input, id };
+        const event = { ...input, calendarId: input.calendarId ?? events.get(id)?.calendarId, id };
         events.set(id, event);
         return event;
       }),

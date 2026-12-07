@@ -13,6 +13,7 @@ type LoadState =
 export function useCalendarEvents(repository: EventRepository) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
+  const [subscriptionError, setSubscriptionError] = useState<string | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pendingOperations = useRef(0);
 
@@ -48,8 +49,49 @@ export function useCalendarEvents(repository: EventRepository) {
   );
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    let loading = false;
+    let reloadRequested = false;
+    const refresh = () => {
+      if (!active) return;
+      if (loading) {
+        reloadRequested = true;
+        return;
+      }
+      loading = true;
+      void load().finally(() => {
+        loading = false;
+        if (reloadRequested && active) {
+          reloadRequested = false;
+          refresh();
+        }
+      });
+    };
+    if (repository.subscribe) {
+      void repository
+        .subscribe(refresh)
+        .then((cleanup) => {
+          if (active) {
+            unlisten = cleanup;
+            setSubscriptionError(null);
+            refresh();
+          } else cleanup();
+        })
+        .catch(() => {
+          if (active) {
+            setSubscriptionError("Live calendar refresh is unavailable.");
+            refresh();
+          }
+        });
+    } else {
+      refresh();
+    }
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [load, repository]);
 
   const retry = useCallback(() => {
     setLoadState({ status: "loading" });
@@ -88,6 +130,7 @@ export function useCalendarEvents(repository: EventRepository) {
   return {
     events,
     loadState,
+    subscriptionError,
     retry,
     createEvent,
     updateEvent,

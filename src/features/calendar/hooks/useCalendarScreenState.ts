@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState } from "react";
+
+import {
+  formatApplicationShortcut,
+  isApplePlatform,
+} from "../../../app/keyboard/applicationShortcuts";
+import { useSidebarLayout } from "../../../app/layouts/useSidebarLayout";
+import { usePanelFocusRestore } from "../../../app/layouts/usePanelFocusRestore";
+import { usePreferences } from "../../../app/preferences/PreferencesProvider";
+import { getStartupView } from "../../../app/preferences/preferences";
+import { calendarDateToLocalDate } from "../../../shared/calendarDate";
+import { useCompactLayout } from "../../../shared/useCompactLayout";
+import { useCalendarEvents } from "../../events/hooks/useCalendarEvents";
+import { useEventOverlay } from "../../events/hooks/useEventOverlay";
+import type { EventRepository } from "../../events/repositories/eventRepository";
+import type { CalendarRepository } from "../../calendars/calendarRepository";
+import { useCalendars } from "../../calendars/useCalendars";
+import { useVisibleCalendarEvents } from "./useVisibleCalendarEvents";
+import { useCalendarCommands } from "./useCalendarCommands";
+import { useCalendarEventActions } from "./useCalendarEventActions";
+import { useCalendarManipulation } from "./useCalendarManipulation";
+import { useCalendarNavigation } from "./useCalendarNavigation";
+import { useCalendarTouch } from "./useCalendarTouch";
+import { useEventReschedule } from "./useEventReschedule";
+import { useCalendarUpdateSafety } from "./useCalendarUpdateSafety";
+import { useCalendarApplicationCommands } from "./useCalendarApplicationCommands";
+import { selectionToDraft } from "../utils/calendarSelection";
+
+export function useCalendarScreenState(
+  repository: EventRepository,
+  calendarRepository: CalendarRepository,
+) {
+  const compact = useCompactLayout();
+  const { preferences, update } = usePreferences();
+  const { vimEnabled } = preferences;
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const gestureRef = useRef<HTMLDivElement>(null);
+  const navigation = useCalendarNavigation(getStartupView(preferences));
+  const { selectedDate, anchorDate, view, selectVisibleDate } = navigation;
+  const sidebar = useSidebarLayout(compact);
+  const overlay = useEventOverlay();
+  const store = useCalendarEvents(repository);
+  const calendars = useCalendars(calendarRepository);
+  const { events: visibleEvents, store: visibleStore } = useVisibleCalendarEvents(
+    store,
+    calendars.visibleCalendarIds,
+  );
+  const reschedule = useEventReschedule(visibleEvents, store.updateEvent);
+  const dragEnabled = !reschedule.pending && store.loadState.status === "ready";
+  const manipulation = useCalendarManipulation({
+    rootRef: gestureRef,
+    events: visibleEvents,
+    enabled: dragEnabled,
+    onCommit: (before, input) => void reschedule.reschedule(before, input),
+    onSelectRange: (selection, releaseDate, releasePoint) => {
+      selectVisibleDate(calendarDateToLocalDate(releaseDate));
+      overlay.create(selectionToDraft(selection), releaseDate, releasePoint);
+    },
+  });
+  const manipulating = Boolean(manipulation.state);
+  useCalendarUpdateSafety({ overlay, store, reschedule, manipulating });
+  const sidebarBusy = manipulating || sidebar.resizing || Boolean(reschedule.pending);
+  const panelOpen = sidebar.panel !== "calendar" && (compact || !sidebar.layout.collapsed);
+  const keyboard = useCalendarCommands({
+    navigation,
+    overlay,
+    events: visibleEvents,
+    reschedule,
+    toggleSidebar: sidebar.toggle,
+    sidebarAvailable: !compact,
+    manipulating,
+    panelOpen,
+    sidebarResizing: sidebar.resizing,
+    onOpenPanel: sidebar.openPanel,
+    onClosePanel: sidebar.closePanel,
+  });
+  const { run } = keyboard;
+  const actions = useCalendarEventActions({ navigation, keyboard, overlay, manipulating });
+  const touch = useCalendarTouch({
+    gestureRef,
+    onSwipe: (direction) =>
+      run(direction === 1 ? "calendar.nextPeriod" : "calendar.previousPeriod"),
+    onSelectDay: (date) => {
+      selectVisibleDate(date);
+      setScheduleOpen(true);
+    },
+    onCreate: actions.createAt,
+    onDrag: dragEnabled ? manipulation.onDrag : undefined,
+  });
+  useCalendarApplicationCommands(run);
+  usePanelFocusRestore(sidebar.panel);
+  useEffect(() => update({ lastView: view }), [update, view]);
+
+  return {
+    compact,
+    preferences,
+    update,
+    vimEnabled,
+    scheduleOpen,
+    setScheduleOpen,
+    gestureRef,
+    navigation,
+    selectedDate,
+    anchorDate,
+    view,
+    selectVisibleDate,
+    sidebar,
+    overlay,
+    store,
+    calendars,
+    visibleEvents,
+    visibleStore,
+    reschedule,
+    manipulation,
+    manipulating,
+    sidebarBusy,
+    panelOpen,
+    keyboard,
+    run,
+    actions,
+    touch,
+    settingsShortcut: formatApplicationShortcut(
+      { command: "settings.open", key: ",", description: "" },
+      isApplePlatform(),
+    ),
+    statusbarActive:
+      vimEnabled &&
+      (keyboard.mode !== "normal" || keyboard.pending !== "" || keyboard.eventFocusScope),
+  };
+}

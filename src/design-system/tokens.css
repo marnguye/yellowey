@@ -154,6 +154,10 @@
   --ds-font-weight-regular: 400;
   --ds-font-weight-medium: 500;
   --ds-font-weight-semibold: 600;
+
+  --calendar-event-background-strength: 14%;
+  --calendar-event-hover-strength: 17%;
+  --calendar-event-selected-strength: 20%;
 }
 
 :root[data-theme="light"] {

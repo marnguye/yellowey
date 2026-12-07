@@ -55,6 +55,7 @@ pub fn validate_event(input: EventInput) -> Result<EventInput> {
     };
 
     Ok(EventInput {
+        calendar_id: input.calendar_id,
         title,
         all_day: input.all_day,
         starts_at,

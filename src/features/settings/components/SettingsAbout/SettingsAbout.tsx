@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
 
-import { getAppInfo } from "../../platform/tauri/appInfo";
-import type { AppInfo } from "../../platform/tauri/appInfo";
-import { REPOSITORY_URL, openRepository } from "../../platform/tauri/repository";
+import { getAppInfo } from "../../../../platform/tauri/appInfo";
+import type { AppInfo } from "../../../../platform/tauri/appInfo";
+import { REPOSITORY_URL, openRepository } from "../../../../platform/tauri/repository";
+import { SettingsSection } from "../SettingsSection";
 
 export function SettingsAbout({ onOpenChangelog }: { onOpenChangelog: () => void }) {
   const [info, setInfo] = useState<AppInfo | null>(null);
@@ -35,7 +36,7 @@ export function SettingsAbout({ onOpenChangelog }: { onOpenChangelog: () => void
   }
 
   return (
-    <div className="grid gap-3">
+    <SettingsSection title="About">
       <div className="grid gap-1">
         <p className="m-0 text-sm font-medium text-primary">Yellowey</p>
 
@@ -67,6 +68,6 @@ export function SettingsAbout({ onOpenChangelog }: { onOpenChangelog: () => void
           ›
         </span>
       </button>
-    </div>
+    </SettingsSection>
   );
 }

@@ -1,13 +1,13 @@
-import type { SelectItem } from "../../design-system/components/Select/Select";
-import { EVENT_DURATIONS, STARTUP_VIEWS } from "../../app/preferences/preferences";
-import { DATE_FORMATS } from "../../shared/dateFormat";
+import type { SelectItem } from "../../../design-system/components/Select/Select";
+import { EVENT_DURATIONS, STARTUP_VIEWS } from "../../../app/preferences/preferences";
+import { DATE_FORMATS } from "../../../shared/dateFormat";
 import type {
   Appearance,
   EventDuration,
   FirstDayOfWeek,
   StartupView,
   TimeFormat,
-} from "../../app/preferences/preferences";
+} from "../../../app/preferences/preferences";
 
 export const APPEARANCE_OPTIONS: readonly SelectItem<Appearance>[] = [
   { value: "system", label: "System" },

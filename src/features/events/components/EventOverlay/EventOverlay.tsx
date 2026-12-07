@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import type { CalendarEvent } from "../../event.types";
+import type { Calendar } from "../../../calendars/calendar.types";
 import type { EventOverlayController } from "../../hooks/useEventOverlay";
 import { EventDetails } from "./EventDetails";
 import { EventEditor } from "./EventEditor";
@@ -10,6 +11,7 @@ import { EventSheet } from "./EventSheet";
 interface EventOverlayProps {
   overlay: EventOverlayController;
   events: readonly CalendarEvent[];
+  calendars: readonly Calendar[];
   compact: boolean;
   onRequestDelete: () => void;
   onDelete: (eventId: string) => Promise<void>;
@@ -18,6 +20,7 @@ interface EventOverlayProps {
 export function EventOverlay({
   overlay,
   events,
+  calendars,
   compact,
   onRequestDelete,
   onDelete,
@@ -39,6 +42,7 @@ export function EventOverlay({
         <EventDetails
           key={event.id}
           event={event}
+          calendars={calendars}
           busyRef={busyRef}
           confirmDelete={open.deleteConfirmation ?? false}
           onEdit={overlay.edit}

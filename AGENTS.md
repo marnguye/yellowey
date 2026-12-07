@@ -26,6 +26,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/design-system.md](d
 - Don't document unfinished work as released. Preserve historical entries unless correcting a factual error.
 - Use `pnpm release:prepare patch|minor|major` for version changes.
 - Don't create release versions, commits, tags, or publications without explicit approval.
+- `CHANGELOG.md` describes user-visible differences between the most recent published release and the upcoming release. It does not record every development task, internal refactor, intermediate bug, or implementation correction. Classify changes against the last published release, not against an earlier uncommitted implementation.
 
 ## Implementation conventions
 

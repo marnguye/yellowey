@@ -4,7 +4,8 @@ import { clampSidebarWidth, loadSidebarLayout, saveSidebarLayout } from "./sideb
 
 import type { SidebarSection } from "./sidebarLayout";
 
-export type SidebarPanel = "calendar" | "shortcuts" | "settings" | "changelog";
+export type SidebarPanel =
+  "calendar" | "shortcuts" | "settings" | "changelog" | "accounts" | "conflicts";
 
 export function useSidebarLayout(compact = false) {
   const [layout, setLayout] = useState(loadSidebarLayout);
@@ -72,6 +73,19 @@ export function useSidebarLayout(compact = false) {
     }));
   }, []);
 
+  const toggleCalendarGroup = useCallback((id: string) => {
+    setLayout((current) => {
+      const collapsed = current.collapsedCalendarGroups.includes(id);
+
+      return {
+        ...current,
+        collapsedCalendarGroups: collapsed
+          ? current.collapsedCalendarGroups.filter((groupId) => groupId !== id)
+          : [...current.collapsedCalendarGroups, id],
+      };
+    });
+  }, []);
+
   return {
     layout,
     panel,
@@ -80,6 +94,7 @@ export function useSidebarLayout(compact = false) {
     toggle,
     setWidth,
     toggleSection,
+    toggleCalendarGroup,
     openPanel,
     closePanel,
   };

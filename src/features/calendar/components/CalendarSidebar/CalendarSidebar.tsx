@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import type { SidebarLayoutState, SidebarSection } from "../../../../app/layouts/sidebarLayout";
@@ -9,12 +10,20 @@ import type { CalendarEvent } from "../../../events/event.types";
 import { MiniCalendar } from "../MiniCalendar/MiniCalendar";
 import { Timeline } from "../Timeline/Timeline";
 import { CalendarSidebarSection } from "./CalendarSidebarSection";
+import type { Calendar } from "../../../calendars/calendar.types";
+import type { CalendarUpdate } from "../../../calendars/calendar.types";
+import { CalendarSidebarCalendars } from "./CalendarSidebarCalendars";
+import { CalendarSidebarCalendarDialog } from "./CalendarSidebarCalendarDialog";
 
 import "./CalendarSidebar.css";
 
 export interface CalendarSidebarProps {
   selectedDate: Date;
   events: readonly CalendarEvent[];
+  allEvents: readonly CalendarEvent[];
+  calendars: readonly Calendar[];
+  calendarError: string | null;
+  calendarLoading: boolean;
   selectedEventId: string | null;
   createDisabled: boolean;
   vimEnabled: boolean;
@@ -25,6 +34,12 @@ export interface CalendarSidebarProps {
   onNextMonth: () => void;
   onCreateEvent: () => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
+  onToggleCalendar: (id: string, visible: boolean) => void;
+  onCreateCalendar: (name: string, color: string) => Promise<boolean>;
+  onUpdateCalendar: (calendar: Calendar, change: CalendarUpdate) => Promise<boolean>;
+  onDeleteCalendar: (id: string) => Promise<boolean>;
+  collapsedCalendarGroups: readonly string[];
+  onToggleCalendarGroup: (id: string) => void;
 }
 
 const monthFormatter = new Intl.DateTimeFormat("en", {
@@ -35,6 +50,10 @@ const monthFormatter = new Intl.DateTimeFormat("en", {
 export function CalendarSidebar({
   selectedDate,
   events,
+  allEvents,
+  calendars,
+  calendarError,
+  calendarLoading,
   selectedEventId,
   createDisabled,
   vimEnabled,
@@ -45,7 +64,19 @@ export function CalendarSidebar({
   onNextMonth,
   onCreateEvent,
   onSelectEvent,
+  onToggleCalendar,
+  onCreateCalendar,
+  onUpdateCalendar,
+  onDeleteCalendar,
+  collapsedCalendarGroups,
+  onToggleCalendarGroup,
 }: CalendarSidebarProps) {
+  const addCalendarButton = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<
+    { mode: "edit" | "delete"; calendar: Calendar } | { mode: "create" } | null
+  >(null);
+  const selectedCalendar = dialog?.mode === "create" ? null : (dialog?.calendar ?? null);
+
   return (
     <div className="calendar-sidebar">
       <div className="flex min-h-[var(--toolbar-height)] shrink-0 items-center px-3">
@@ -112,10 +143,62 @@ export function CalendarSidebar({
           title="Calendars"
           expanded={sections.calendars}
           onToggle={() => onToggleSection("calendars")}
+          actions={
+            <IconButton
+              icon={Plus}
+              ref={addCalendarButton}
+              size="compact"
+              aria-label="Add local calendar"
+              onClick={() => setDialog({ mode: "create" })}
+            />
+          }
         >
-          <p className="m-0 px-2 pb-3 pt-1 text-xs text-tertiary">No calendars added</p>
+          <CalendarSidebarCalendars
+            calendars={calendars}
+            error={calendarError}
+            loading={calendarLoading}
+            collapsedGroups={collapsedCalendarGroups}
+            onToggleGroup={onToggleCalendarGroup}
+            onToggleCalendar={onToggleCalendar}
+            onEditCalendar={(calendar) => setDialog({ mode: "edit", calendar })}
+            onDeleteCalendar={(calendar) => setDialog({ mode: "delete", calendar })}
+            onSetDefault={(calendar) =>
+              void onUpdateCalendar(calendar, { id: calendar.id, isDefault: true })
+            }
+          />
         </CalendarSidebarSection>
       </div>
+      <CalendarSidebarCalendarDialog
+        key={`${dialog?.mode ?? "closed"}-${selectedCalendar?.id ?? "new"}`}
+        calendar={selectedCalendar}
+        deleting={dialog?.mode === "delete"}
+        open={dialog !== null}
+        eventCount={
+          selectedCalendar
+            ? allEvents.filter((event) => event.calendarId === selectedCalendar.id).length
+            : 0
+        }
+        onOpenChange={(open) => {
+          if (!open) setDialog(null);
+        }}
+        onSave={(name, color) => {
+          if (dialog?.mode === "create") return onCreateCalendar(name, color);
+          if (!selectedCalendar) return Promise.resolve(false);
+          return onUpdateCalendar(
+            selectedCalendar,
+            selectedCalendar.source === "local"
+              ? { id: selectedCalendar.id, name, color }
+              : { id: selectedCalendar.id, color },
+          );
+        }}
+        onDelete={() =>
+          selectedCalendar ? onDeleteCalendar(selectedCalendar.id) : Promise.resolve(false)
+        }
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          addCalendarButton.current?.focus();
+        }}
+      />
     </div>
   );
 }

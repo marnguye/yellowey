@@ -1,6 +1,6 @@
 # Architecture
 
-React, TypeScript, Tailwind CSS 4, Radix and Tauri 2. Events persist in a local SQLite database. External providers are not implemented.
+React, TypeScript, Tailwind CSS 4, Radix and Tauri 2. Events persist in a local SQLite database. Google authorization, API calls, and synchronization run in Rust; the frontend reads the synchronized local calendar cache.
 
 ## Layout
 
@@ -9,6 +9,8 @@ src/
 ├── app/                  commands, keyboard, layouts, preferences
 ├── design-system/        components, showcase, tokens.css, global.css
 ├── features/
+│   ├── accounts/
+│   ├── calendars/
 │   ├── application-info/
 │   ├── calendar/         CalendarScreen, components, hooks, utils, calendar.types.ts
 │   ├── events/           components, hooks, utils, event.types.ts
@@ -167,7 +169,7 @@ Consumers: `useWeekStart` feeds `startOfWeek`, `getMonthDays`, `getMonthGridDays
 
 ## Sidebar panels
 
-`useSidebarLayout` exposes `panel`: `calendar`, `shortcuts`, `settings` or `changelog`. `AppShell` stays generic: it renders the `sidebar` slot, a `page` slot and a `statusbarActive` flag. On desktop `CalendarSidebarPanels` swaps the contents of the sidebar and renders the footer navigation; opening a panel expands a collapsed sidebar. Below the compact breakpoint the sidebar is not rendered; the same `CalendarPanelContent` fills the `page` slot (a non-modal layer over the workspace, which stays mounted and `inert`) and `openPanel` leaves the persisted layout alone. Settings opens from the compact toolbar, Shortcuts from Settings, and Changelog from Settings → About. Changelog Back returns to Settings. Escape returns to the calendar and focus `#main-content` if focus was lost.
+`useSidebarLayout` exposes `panel`: `calendar`, `shortcuts`, `settings`, `changelog`, `accounts` or `conflicts`. `AppShell` stays generic: it renders the `sidebar` slot, a `page` slot and a `statusbarActive` flag. On desktop `CalendarSidebarPanels` swaps the contents of the sidebar and renders the footer navigation; opening a panel expands a collapsed sidebar. Below the compact breakpoint the sidebar is not rendered; the same `CalendarPanelContent` fills the `page` slot (a non-modal layer over the workspace, which stays mounted and `inert`) and `openPanel` leaves the persisted layout alone. Conflict review is entered from an account's unresolved-conflict action and returns to Accounts. Changelog Back returns to Settings. Escape returns to the calendar and focus `#main-content` if focus was lost.
 
 Compact layouts hide the status bar until something needs it: a Visual mode, a pending count or sequence, event focus scope or the command line (`data-active`). The command input sits above the keyboard because the shell already shrinks by `--keyboard-inset`.
 
@@ -214,15 +216,15 @@ There is no read-by-ID: nothing needs it. `update` replaces the whole event, so 
 - `created_at`, `updated_at`: UTC, kept by the backend and not sent to the UI.
 - Only the primary key index: every query is a full list or by ID.
 
-Calendar ownership and external identifiers will arrive as new migrations.
-
 ### Migrations
 
 `PRAGMA user_version` holds the applied count. Each migration runs with its version bump in one immediate transaction. A newer version than the app knows is refused without writing. To change the schema, append a file to `MIGRATIONS`; never edit a released one or drop user data.
 
+Migration `0002_calendars_and_sync.sql` creates the local `Personal` calendar, assigns every existing event to it, and adds accounts, calendars, external event links, cursors, outbox, and conflicts. Development builds had already advanced databases through version 4 before `is_default` was added retroactively to migration 0002. Migration 0005 therefore inspects `calendars` inside its transaction and adds the checked column only when absent; it then repairs the default while preserving an existing writable selection, including Google. `0003_sync_generation.sql` adds full-snapshot generations; `0004_outbox_processing.sql` makes interrupted outbound operations recoverable. `0007_conflict_resolution.sql` stores queued/failed resolution state, and `0008_conflict_revision.sql` adds a monotonically replaced opaque conflict revision so stale inspectors cannot apply a previous choice. Existing event IDs and synchronization data are retained. OAuth credentials stay in Keychain, never SQLite.
+
 ### Errors and validation
 
-- Commands return `{ code, message }`: `INVALID_EVENT`, `EVENT_NOT_FOUND`, `UNSUPPORTED_SCHEMA`, `STORAGE_FAILED`. Messages carry no SQL, paths or event content, and nothing is logged.
+- Commands return `{ code, message }`: `INVALID_EVENT`, `EVENT_NOT_FOUND`, `UNSUPPORTED_SCHEMA`, `STORAGE_FAILED`. Messages carry no SQL, paths or event content. Database initialization logs only its stage, migration number, SQLite category and extended code.
 - A database that cannot be opened is left untouched. The UI shows the message with Try again.
 - Rust validates all input again. `eventValidation.fixtures.json` is run by both TypeScript and Rust tests; add cases there when rules change.
 - Mutations are queued in request order. The editor stays open with its draft until the write commits.
@@ -246,9 +248,29 @@ All events load once; mutations apply the returned record without reloading. Mea
 - `events/utils/eventDate.ts`: timestamp validation, wall-clock to ISO (rejects DST gaps and overlaps), UTC date-only arithmetic.
 - `events/utils/eventRange.ts`: occurrence and ordering rules.
 
+## Calendars and accounts
+
+- `calendars` are provider-neutral. `accounts` identify an external provider account; Google subject, not email, is its permanent identity. Calendar IDs are local Yellowey IDs. Remote calendar IDs are unique only inside their account.
+- Calendar visibility and color are local presentation state. Hiding a calendar never removes its events. A first local `Personal` calendar remains the default after migration.
+- Calendar sidebar actions are capability-aware: local calendars can be created, renamed, recolored and deleted; Google calendars expose only local visibility/color and writable-default actions. Local deletion confirms event removal, preserves at least one local calendar, and repairs the default in the same SQLite transaction. It never issues provider deletion requests.
+- Native calendar initialization returns explicit loading and failure states. The frontend does not manufacture `Personal` when SQLite cannot be read. The migration repairs a missing or non-writable default without resetting preferences or event identities.
+- Sidebar visibility controls use a 16px calendar-colored indicator inside a 32px keyboard-accessible target.
+- Calendar event drafts, all-day previews, and drag/reschedule previews use the same normalized calendar color as saved events; focus and selection outlines remain independent.
+- macOS Google authorization uses OAuth Authorization Code with PKCE, a random state value, system browser, and a temporary loopback-only listener. The client ID is public configuration compiled into the native layer; the optional desktop client secret is not treated as confidential. Refresh credentials use macOS Keychain service `app.yellowey.calendar:google`, keyed by provider subject. Access tokens stay in native memory.
+- Google setup: see [google-calendar.md](google-calendar.md). Public distribution requires an owned Desktop OAuth client and applicable Google verification; no credentials or verification status are committed here.
+- Google event listing, pagination, incremental cursors, tombstones, and create/update/delete outbox processing use SQLite as the read model. One native scheduler starts immediately, polls every 60 seconds in the foreground and every 300 seconds in the background, and requests a pass on focus after 15 seconds without a successful sync. Manual sync, account connection and remote-calendar mutations use that scheduler too. Overlapping requests coalesce into a follow-up pass; calendar failures are isolated, with account-wide authentication and rate-limit failures stopping further requests for that account.
+- Settings composition stays in `features/settings`; account operations stay in `features/accounts`. The account controller is provided above the calendar panel switch, so authorization and in-flight work survive Settings navigation. The repository owns typed account operations and subscriptions; `platform/tauri` owns IPC names and native event listeners.
+- Accounts uses a flat provider row with a local Google mark, separate identity and connection/sync status, direct Sync now action, and a destructive Disconnect action in the shared icon dropdown. Reconnect is bound to the stored provider subject and rejects a different Google identity before replacing credentials.
+- Disconnect takes the native lifecycle gate across pending-change validation, revocation, credential removal and local cache deletion. Calendar data notifications follow account removal; remote Google event deletion is never part of disconnection.
+- Every pass records attempt state separately from per-calendar success state. A committed event change emits `yellowey://calendar-data-changed`; completion and failure emit `yellowey://sync-status-changed`. The frontend subscribes before its first list and queues/coalesces reloads, so missed initial events or changes committed during a load are recovered without remounting the calendar. Listener setup errors remain visible.
+- API 401 responses invalidate the in-memory token and attempt one refresh before retrying. Only confirmed credential invalidity marks an account revoked. Backoff and provider retry instructions defer future work; malformed event data preserves cached events and prevents cursor advancement. Full resynchronization stages generations and only removes stale cached events when every page succeeds.
+- Update installation and shutdown close the native lifecycle gate: new writes and sync passes are rejected while installation is pending, and active bounded work drains before the gate is acquired. Durable outbox work remains on disk and does not need to finish before shutdown. A failed or cancelled installation releases the gate and schedules coalesced work.
+- Conflict review is exposed in Accounts → Review conflicts. Native commands return typed event values rather than provider payloads. Each resolution re-fetches Google state under the per-account sync gate and compares ETags before a transaction changes local events, outbox rows and conflict state. “Keep my version” and “Keep both” remain queued until the existing outbox confirms delivery; failed resolutions can requeue the same persisted operation and identity. “Use Google version” applies the fetched version or deletion and clears superseded local work atomically. Conflicts that change during inspection stay unresolved and require a fresh read.
+- Current limits: recurrence editing/exception scopes and per-view range queries remain incomplete. Conflict resolution is limited to update/update, local update/remote deletion, local deletion/remote update, and already deleted on both sides; keep-both is only offered for two active event versions. Native UI startup and real Google conflict resolution have not been verified in this environment.
+
 ## Changelog and release notes
 
-- Root `CHANGELOG.md` is source of truth. `scripts/release/changelog.mjs` strictly parses its supported headings and entry grammar for build generation, release preparation and release validation.
+- Root `CHANGELOG.md` is source of truth. `scripts/release/changelog.mjs` strictly parses its supported headings and entry grammar for build generation, release preparation and release validation. Release headings accept an optional ISO date so undated historical releases remain valid; release preparation assigns a date to each newly prepared release.
 - Vite embeds released sections as typed virtual application data. Unreleased entries never enter the runtime bundle; no runtime filesystem or network access is used.
 - `pnpm release:prepare patch|minor|major` validates current version sources, moves completed Unreleased entries, updates only application-owned manifests and Cargo lock metadata, then runs `pnpm check`. Dry-run reports proposed version, date and files. Failed checks restore touched files only.
 - The SHA-pinned Tauri Action accepts `releaseBody` and `uploadUpdaterJson`; release automation supplies only selected version entries, then checks draft release text and `latest.json` version and notes. The draft stays unpublished until reviewed and manually published.

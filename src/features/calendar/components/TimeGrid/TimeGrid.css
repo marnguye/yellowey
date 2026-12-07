@@ -87,8 +87,12 @@
   gap: 2px;
   overflow: hidden;
   border-radius: 4px;
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: color-mix(
+    in srgb,
+    var(--calendar-color, #64748b) var(--calendar-event-background-strength),
+    var(--background)
+  );
+  color: var(--text-primary);
   padding: 4px 6px;
   font-size: 0.75rem;
   line-height: 1.2;
@@ -104,7 +108,11 @@
   gap: 2px;
   overflow: hidden;
   border: 1px dashed var(--focus-ring);
-  background: color-mix(in srgb, var(--accent) 25%, var(--background));
+  background: color-mix(
+    in srgb,
+    var(--calendar-color, #64748b) var(--calendar-event-background-strength),
+    var(--background)
+  );
   color: var(--text-primary);
   padding: 4px 6px;
   font-size: 0.75rem;

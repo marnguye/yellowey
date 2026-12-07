@@ -1,23 +1,46 @@
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { ChevronDown } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Fragment } from "react";
 import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 
 export interface DropdownMenuItem {
   label: string;
   onSelect?: () => void;
   disabled?: boolean;
   separatorBefore?: boolean;
+  destructive?: boolean;
 }
 
-export function DropdownMenu({ items, label }: { items: DropdownMenuItem[]; label: string }) {
+type DropdownMenuProps = {
+  items: DropdownMenuItem[];
+  disabled?: boolean;
+  triggerClassName?: string;
+} & (
+  | { label: string; icon?: never; triggerAriaLabel?: never }
+  | { label?: never; icon: LucideIcon; triggerAriaLabel: string }
+);
+
+export function DropdownMenu(props: DropdownMenuProps) {
+  const { items } = props;
   return (
     <DropdownMenuPrimitive.Root>
       <DropdownMenuPrimitive.Trigger asChild>
-        <Button className="gap-2">
-          {label}
-          <ChevronDown className="size-icon-md" aria-hidden="true" />
-        </Button>
+        {props.icon ? (
+          <IconButton
+            icon={props.icon}
+            aria-label={props.triggerAriaLabel}
+            size="compact"
+            disabled={props.disabled}
+            className={props.triggerClassName}
+          />
+        ) : (
+          <Button className={`gap-2 ${props.triggerClassName ?? ""}`} disabled={props.disabled}>
+            {props.label}
+            <ChevronDown className="size-icon-md" aria-hidden="true" />
+          </Button>
+        )}
       </DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Content
@@ -30,7 +53,7 @@ export function DropdownMenu({ items, label }: { items: DropdownMenuItem[]; labe
                 <DropdownMenuPrimitive.Separator className="my-1 h-px bg-border" />
               )}
               <DropdownMenuPrimitive.Item
-                className="flex min-h-control-regular items-center gap-2 rounded-sm px-2 text-primary cursor-default outline-none select-none data-[highlighted]:bg-surface-hover data-[disabled]:pointer-events-none data-[disabled]:text-disabled pointer-coarse:min-h-control-touch"
+                className={`ds-menu-item pointer-coarse:min-h-control-touch ${item.destructive ? "text-danger" : "text-primary"}`}
                 disabled={item.disabled}
                 onSelect={item.onSelect}
               >

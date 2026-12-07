@@ -6,6 +6,7 @@ import type { CalendarEvent } from "../../../events/event.types";
 import { layoutDayEvents } from "../../utils/timeGridLayout";
 import { getGridIntervalStyle } from "../../utils/timeGridGeometry";
 import type { TimeGridRange } from "../../utils/timeGridGeometry";
+import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
 
 interface TimeGridDragPreviewProps {
   event: CalendarEvent;
@@ -32,6 +33,7 @@ function getLabel(event: CalendarEvent, date: Date, format: TimeFormat): string 
 
 export function TimeGridDragPreview({ event, date, range }: TimeGridDragPreviewProps) {
   const timeFormat = useTimeFormat();
+  const calendarColorStyle = useCalendarColorStyle(event.calendarId);
   const item = layoutDayEvents(date, [event])[0];
 
   if (!item) {
@@ -45,7 +47,11 @@ export function TimeGridDragPreview({ event, date, range }: TimeGridDragPreviewP
   }
 
   return (
-    <div className="time-grid__drag-preview" aria-hidden="true" style={style}>
+    <div
+      className="time-grid__drag-preview ds-event"
+      aria-hidden="true"
+      style={{ ...style, ...calendarColorStyle }}
+    >
       <span className="time-grid__event-title truncate font-semibold">{event.title}</span>
 
       <span className="truncate tabular-nums">{getLabel(event, date, timeFormat)}</span>

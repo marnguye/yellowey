@@ -15,7 +15,7 @@ beforeEach(() => localStorage.clear());
 it("uses the current application behavior as defaults", () => {
   expect(DEFAULT_PREFERENCES).toEqual({
     appearance: "system",
-    startupView: "month",
+    startupView: "last",
     lastView: "month",
     firstDayOfWeek: "monday",
     timeFormat: "24h",

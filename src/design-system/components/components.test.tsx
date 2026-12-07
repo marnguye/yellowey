@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MoreHorizontal } from "lucide-react";
 import { afterEach, expect, it } from "vitest";
 import { Button, Checkbox, Dialog, DropdownMenu, Switch } from ".";
 
@@ -50,4 +51,44 @@ it("opens a portaled menu from the keyboard", async () => {
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
 
   expect(await screen.findByRole("menuitem", { name: "Undo" })).toBeTruthy();
+});
+
+it("supports an accessible icon trigger and disabled destructive actions", async () => {
+  render(
+    <DropdownMenu
+      icon={MoreHorizontal}
+      triggerAriaLabel="Account actions"
+      items={[
+        { label: "Reconnect", disabled: true },
+        { label: "Disconnect", destructive: true },
+      ]}
+    />,
+  );
+
+  const trigger = screen.getByRole("button", { name: "Account actions" });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const reconnect = await screen.findByRole("menuitem", { name: "Reconnect" });
+  expect(reconnect.getAttribute("data-disabled")).toBe("");
+  expect(screen.getByRole("menuitem", { name: "Disconnect" }).className).toContain("text-danger");
+});
+
+it("allows custom dialog actions without an extra Close button", async () => {
+  render(
+    <Dialog
+      trigger="Disconnect account"
+      title="Confirm disconnect"
+      description="Downloaded data will be removed."
+      showCloseButton={false}
+    >
+      <button type="button">Cancel</button>
+      <button type="button">Disconnect</button>
+    </Dialog>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect account" }));
+  await screen.findByRole("dialog", { name: "Confirm disconnect" });
+  expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
 });

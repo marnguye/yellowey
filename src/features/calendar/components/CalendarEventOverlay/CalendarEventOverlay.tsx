@@ -4,6 +4,7 @@ import { getDateKey } from "../../../../shared/calendarDate";
 import { EventEditorProvider } from "../../../events/components/EventOverlay/EventEditorProvider";
 import { EventOverlay } from "../../../events/components/EventOverlay/EventOverlay";
 import type { CalendarEvent, CreateEventInput } from "../../../events/event.types";
+import type { Calendar } from "../../../calendars/calendar.types";
 import type { useCalendarEvents } from "../../../events/hooks/useCalendarEvents";
 import type { EventOverlayController } from "../../../events/hooks/useEventOverlay";
 import { getEventStart } from "../../../events/utils/eventRange";
@@ -15,6 +16,7 @@ interface CalendarEventOverlayProps {
   compact: boolean;
   onSelectDate: (date: Date) => void;
   onRequestDelete: () => void;
+  calendars: readonly Calendar[];
   children: ReactNode;
 }
 
@@ -24,6 +26,7 @@ export function CalendarEventOverlay({
   compact,
   onSelectDate,
   onRequestDelete,
+  calendars,
   children,
 }: CalendarEventOverlayProps) {
   function reveal(saved: CalendarEvent) {
@@ -49,11 +52,13 @@ export function CalendarEventOverlay({
       events={store.events}
       busyRef={overlay.busyRef}
       onSubmit={save}
+      calendars={calendars}
     >
       <CalendarDraftProvider>{children}</CalendarDraftProvider>
       <EventOverlay
         overlay={overlay}
         events={store.events}
+        calendars={calendars}
         compact={compact}
         onRequestDelete={onRequestDelete}
         onDelete={async (eventId) => {

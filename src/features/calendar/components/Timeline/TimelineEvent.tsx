@@ -3,6 +3,7 @@ import type { CalendarEvent } from "../../../events/event.types";
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
 import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { formatEventRange } from "./timelineFormat";
+import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
 
 interface TimelineEventProps {
   event: CalendarEvent;
@@ -14,6 +15,7 @@ interface TimelineEventProps {
 export function TimelineEvent({ event, occurrenceDate, selected, onSelect }: TimelineEventProps) {
   const timeFormat = useTimeFormat();
   const dateFormat = useDateFormat();
+  const calendarColorStyle = useCalendarColorStyle(event.calendarId);
 
   return (
     <button
@@ -25,7 +27,11 @@ export function TimelineEvent({ event, occurrenceDate, selected, onSelect }: Tim
       onClick={() => onSelect(event, occurrenceDate)}
       onDoubleClick={() => onSelect(event, occurrenceDate, true)}
     >
-      <span className="mt-1.5 size-[6px] shrink-0 rounded-round bg-accent" aria-hidden="true" />
+      <span
+        className="mt-1.5 size-[6px] shrink-0 rounded-round bg-[var(--calendar-color)]"
+        style={calendarColorStyle}
+        aria-hidden="true"
+      />
 
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm font-medium leading-tight" title={event.title}>

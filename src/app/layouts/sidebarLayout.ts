@@ -13,6 +13,7 @@ export interface SidebarLayoutState {
   collapsed: boolean;
   width: number;
   sections: Record<SidebarSection, boolean>;
+  collapsedCalendarGroups: string[];
 }
 
 export const DEFAULT_SIDEBAR_LAYOUT: SidebarLayoutState = {
@@ -23,6 +24,7 @@ export const DEFAULT_SIDEBAR_LAYOUT: SidebarLayoutState = {
     timeline: true,
     calendars: true,
   },
+  collapsedCalendarGroups: [],
 };
 
 export function clampSidebarWidth(width: number): number {
@@ -37,6 +39,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function parseCollapsedCalendarGroups(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return [
+    ...new Set(
+      value.filter(
+        (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 128,
+      ),
+    ),
+  ].slice(0, 256);
+}
+
 export function parseSidebarLayout(value: unknown): SidebarLayoutState {
   const data = isRecord(value) ? value : {};
   const sections = isRecord(data.sections) ? data.sections : {};
@@ -49,6 +65,7 @@ export function parseSidebarLayout(value: unknown): SidebarLayoutState {
       timeline: sections.timeline !== false,
       calendars: sections.calendars !== false,
     },
+    collapsedCalendarGroups: parseCollapsedCalendarGroups(data.collapsedCalendarGroups),
   };
 }
 

@@ -157,6 +157,7 @@ describe("selection validity", () => {
 
 describe("editor handoff", () => {
   const form = {
+    calendarId: "local-personal",
     title: "",
     allDay: false,
     date: "2026-12-07",

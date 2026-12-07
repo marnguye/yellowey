@@ -1,4 +1,5 @@
 interface EventContent {
+  calendarId?: string;
   title: string;
   description?: string;
   location?: string;
@@ -22,4 +23,5 @@ export type UpdateEventInput = CreateEventInput;
 
 export type CalendarEvent = CreateEventInput & {
   id: string;
+  calendarId?: string;
 };

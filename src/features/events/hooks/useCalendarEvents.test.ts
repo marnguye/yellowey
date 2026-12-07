@@ -25,6 +25,33 @@ describe("useCalendarEvents", () => {
     expect(result.current.events).toEqual([]);
   });
 
+  it("reloads committed remote changes through its live subscription", async () => {
+    const repository = createMemoryEventRepository();
+    let notify: (() => void) | undefined;
+    repository.subscribe = (onChange) => {
+      notify = onChange;
+      return Promise.resolve(() => {});
+    };
+    const { result } = setup(repository);
+    await waitFor(() => expect(result.current.loadState.status).toBe("ready"));
+
+    await act(async () => {
+      await repository.create({ ...validEvent, title: "Changed in Google" });
+      notify?.();
+    });
+
+    await waitFor(() => expect(result.current.events[0]?.title).toBe("Changed in Google"));
+  });
+
+  it("exposes live subscription failures instead of suppressing them", async () => {
+    const repository = createMemoryEventRepository();
+    repository.subscribe = () => Promise.reject(new Error("internal bridge details"));
+    const { result } = setup(repository);
+
+    await waitFor(() => expect(result.current.loadState.status).toBe("ready"));
+    expect(result.current.subscriptionError).toBe("Live calendar refresh is unavailable.");
+  });
+
   it("creates an event with a unique identifier", async () => {
     const { result } = setup();
 
@@ -69,6 +96,7 @@ describe("useCalendarEvents", () => {
 
     expect(result.current.events[0]).toEqual({
       ...validEvent,
+      calendarId: "local-personal",
       id,
       title: "Updated meeting",
     });

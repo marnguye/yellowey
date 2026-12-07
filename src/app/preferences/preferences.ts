@@ -35,7 +35,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   appearance: "system",
-  startupView: "month",
+  startupView: "last",
   lastView: "month",
   firstDayOfWeek: "monday",
   timeFormat: "24h",

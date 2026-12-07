@@ -9,6 +9,7 @@ import { formatMinute } from "../../../shared/formatters";
 import { validateEvent } from "./eventValidation";
 
 export interface EventFormValues {
+  calendarId: string;
   title: string;
   allDay: boolean;
   date: string;
@@ -49,6 +50,7 @@ export function draftToForm(draft: EventDraft): EventFormValues {
 
   return {
     title: draft.title ?? "",
+    calendarId: "local-personal",
     allDay: draft.allDay ?? false,
     date,
     startTime: draft.startTime,
@@ -61,6 +63,7 @@ export function draftToForm(draft: EventDraft): EventFormValues {
 
 export function eventToForm(event: CalendarEvent): EventFormValues {
   const content = {
+    calendarId: event.calendarId ?? "local-personal",
     title: event.title,
     location: event.location ?? "",
     description: event.description ?? "",
@@ -135,6 +138,7 @@ export function moveFormStart(
 
 export function formToEvent(form: EventFormValues): CreateEventInput {
   const content = {
+    calendarId: form.calendarId,
     title: form.title,
     location: form.location,
     description: form.description,

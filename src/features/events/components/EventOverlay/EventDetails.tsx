@@ -1,15 +1,18 @@
-import { AlignLeft, MapPin, X } from "lucide-react";
+import { AlignLeft, CalendarDays, MapPin, X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 
 import { IconButton } from "../../../../design-system/components";
 import type { CalendarEvent } from "../../event.types";
+import type { Calendar } from "../../../calendars/calendar.types";
 import { EventDetailsActions } from "./EventDetailsActions";
 import { EventDetailsText } from "./EventDetailsText";
 import { EventDetailsTime } from "./EventDetailsTime";
+import { getCalendarColorStyle } from "../../../calendars/calendarColor";
 
 interface EventDetailsProps {
   event: CalendarEvent;
+  calendars: readonly Calendar[];
   confirmDelete: boolean;
   busyRef: RefObject<boolean>;
   onEdit: () => void;
@@ -19,8 +22,10 @@ interface EventDetailsProps {
   onDelete: () => Promise<void>;
 }
 
-export function EventDetails({ event, onClose, ...actions }: EventDetailsProps) {
+export function EventDetails({ event, calendars, onClose, ...actions }: EventDetailsProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const calendar = calendars.find((item) => item.id === event.calendarId);
+  const readOnly = !calendar || !["owner", "writer"].includes(calendar.accessLevel);
 
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true });
@@ -30,7 +35,11 @@ export function EventDetails({ event, onClose, ...actions }: EventDetailsProps) 
     <div ref={ref} className="flex min-h-0 min-w-0 flex-col outline-none" tabIndex={-1}>
       <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain px-3 pt-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="size-2 shrink-0 rounded-round bg-accent" aria-hidden="true" />
+          <span
+            className="size-2 shrink-0 rounded-round bg-[var(--calendar-color)]"
+            style={getCalendarColorStyle(calendar?.color)}
+            aria-hidden="true"
+          />
 
           <h2 className="m-0 min-w-0 flex-1 break-words text-base font-semibold leading-tight">
             {event.title}
@@ -40,6 +49,7 @@ export function EventDetails({ event, onClose, ...actions }: EventDetailsProps) 
         </div>
 
         <EventDetailsTime event={event} />
+        {calendar && <EventDetailsText icon={CalendarDays} label="Calendar" text={calendar.name} />}
 
         {event.location && (
           <EventDetailsText icon={MapPin} label="Location" text={event.location} />
@@ -50,7 +60,7 @@ export function EventDetails({ event, onClose, ...actions }: EventDetailsProps) 
         )}
       </div>
 
-      <EventDetailsActions {...actions} title={event.title} />
+      <EventDetailsActions {...actions} title={event.title} readOnly={readOnly} />
     </div>
   );
 }

@@ -1,18 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-
-import {
-  formatApplicationShortcut,
-  isApplePlatform,
-} from "../../app/keyboard/applicationShortcuts";
 import { AppShell } from "../../app/layouts/AppShell";
-import { useSidebarLayout } from "../../app/layouts/useSidebarLayout";
-import { usePanelFocusRestore } from "../../app/layouts/usePanelFocusRestore";
-import { usePreferences } from "../../app/preferences/PreferencesProvider";
-import { getStartupView } from "../../app/preferences/preferences";
-import { calendarDateToLocalDate } from "../../shared/calendarDate";
-import { useCompactLayout } from "../../shared/useCompactLayout";
-import { useCalendarEvents } from "../events/hooks/useCalendarEvents";
-import { useEventOverlay } from "../events/hooks/useEventOverlay";
 import type { EventRepository } from "../events/repositories/eventRepository";
 import { CalendarEventOverlay } from "./components/CalendarEventOverlay/CalendarEventOverlay";
 import { CalendarPanelContent } from "./components/CalendarPanels/CalendarPanelContent";
@@ -20,184 +6,180 @@ import { CalendarSidebarPanels } from "./components/CalendarPanels/CalendarSideb
 import { CalendarToolbar } from "./components/CalendarToolbar/CalendarToolbar";
 import { CalendarWorkspace } from "./components/CalendarWorkspace/CalendarWorkspace";
 import { CalendarScreenStatusbar } from "./components/CalendarScreenStatusbar";
-import { useCalendarCommands } from "./hooks/useCalendarCommands";
-import { useCalendarEventActions } from "./hooks/useCalendarEventActions";
-import { useCalendarManipulation } from "./hooks/useCalendarManipulation";
-import { useCalendarNavigation } from "./hooks/useCalendarNavigation";
-import { useCalendarTouch } from "./hooks/useCalendarTouch";
-import { useEventReschedule } from "./hooks/useEventReschedule";
-import { useCalendarUpdateSafety } from "./hooks/useCalendarUpdateSafety";
-import { useCalendarApplicationCommands } from "./hooks/useCalendarApplicationCommands";
-import { selectionToDraft } from "./utils/calendarSelection";
-import { getViewCommand } from "./utils/calendarViews";
 import { CalendarVisibleHoursProvider } from "./context/calendarVisibleHoursContext";
+import type { CalendarRepository } from "../calendars/calendarRepository";
+import { createMemoryCalendarRepository } from "../calendars/memoryCalendarRepository";
+import { useCalendarScreenState } from "./hooks/useCalendarScreenState";
+import { getViewCommand } from "./utils/calendarViews";
+import { CalendarColorProvider } from "../calendars/CalendarColorProvider";
+import type { ConflictRepository } from "../accounts/conflictRepository";
 
-export function CalendarScreen({ repository }: { repository: EventRepository }) {
+const defaultCalendarRepository = createMemoryCalendarRepository();
+
+export function CalendarScreen({
+  repository,
+  calendarRepository = defaultCalendarRepository,
+  conflictRepository,
+}: {
+  repository: EventRepository;
+  calendarRepository?: CalendarRepository;
+  conflictRepository?: ConflictRepository;
+}) {
   return (
     <CalendarVisibleHoursProvider>
-      <CalendarScreenContent repository={repository} />
+      <CalendarScreenContent
+        repository={repository}
+        calendarRepository={calendarRepository}
+        conflictRepository={conflictRepository}
+      />
     </CalendarVisibleHoursProvider>
   );
 }
 
-function CalendarScreenContent({ repository }: { repository: EventRepository }) {
-  const compact = useCompactLayout();
-  const { preferences, update } = usePreferences();
-  const { vimEnabled } = preferences;
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const gestureRef = useRef<HTMLDivElement>(null);
-
-  const navigation = useCalendarNavigation(getStartupView(preferences));
-  const { selectedDate, anchorDate, view, selectVisibleDate } = navigation;
-  const sidebar = useSidebarLayout(compact);
-  const overlay = useEventOverlay();
-  const store = useCalendarEvents(repository);
-  const reschedule = useEventReschedule(store.events, store.updateEvent);
-  const dragEnabled = !reschedule.pending && store.loadState.status === "ready";
-
-  const manipulation = useCalendarManipulation({
-    rootRef: gestureRef,
-    events: store.events,
-    enabled: dragEnabled,
-    onCommit: (before, input) => void reschedule.reschedule(before, input),
-    onSelectRange: (selection, releaseDate, releasePoint) => {
-      selectVisibleDate(calendarDateToLocalDate(releaseDate));
-      overlay.create(selectionToDraft(selection), releaseDate, releasePoint);
-    },
-  });
-  const manipulating = Boolean(manipulation.state);
-  useCalendarUpdateSafety({ overlay, store, reschedule, manipulating });
-  const sidebarBusy = manipulating || sidebar.resizing || Boolean(reschedule.pending);
-  const panelOpen = sidebar.panel !== "calendar" && (compact || !sidebar.layout.collapsed);
-
-  const keyboard = useCalendarCommands({
-    navigation,
-    overlay,
-    events: store.events,
-    reschedule,
-    toggleSidebar: sidebar.toggle,
-    sidebarAvailable: !compact,
-    manipulating,
-    panelOpen,
-    sidebarResizing: sidebar.resizing,
-    onOpenPanel: sidebar.openPanel,
-    onClosePanel: sidebar.closePanel,
-  });
-  const { run } = keyboard;
-  const actions = useCalendarEventActions({ navigation, keyboard, overlay, manipulating });
-
-  const touch = useCalendarTouch({
+function CalendarScreenContent({
+  repository,
+  calendarRepository,
+  conflictRepository,
+}: {
+  repository: EventRepository;
+  calendarRepository: CalendarRepository;
+  conflictRepository?: ConflictRepository;
+}) {
+  const {
+    compact,
+    update,
+    vimEnabled,
+    scheduleOpen,
+    setScheduleOpen,
     gestureRef,
-    onSwipe: (direction) =>
-      run(direction === 1 ? "calendar.nextPeriod" : "calendar.previousPeriod"),
-    onSelectDay: (date) => {
-      selectVisibleDate(date);
-      setScheduleOpen(true);
-    },
-    onCreate: actions.createAt,
-    onDrag: dragEnabled ? manipulation.onDrag : undefined,
-  });
-
-  useCalendarApplicationCommands(run);
-  usePanelFocusRestore(sidebar.panel);
-
-  useEffect(() => update({ lastView: view }), [update, view]);
-
-  const settingsShortcut = formatApplicationShortcut(
-    { command: "settings.open", key: ",", description: "" },
-    isApplePlatform(),
-  );
-  const statusbarActive =
-    vimEnabled &&
-    (keyboard.mode !== "normal" || keyboard.pending !== "" || keyboard.eventFocusScope);
+    navigation,
+    selectedDate,
+    anchorDate,
+    view,
+    selectVisibleDate,
+    sidebar,
+    overlay,
+    store,
+    calendars,
+    visibleEvents,
+    visibleStore,
+    reschedule,
+    manipulation,
+    manipulating,
+    sidebarBusy,
+    keyboard,
+    run,
+    actions,
+    touch,
+    settingsShortcut,
+    statusbarActive,
+  } = useCalendarScreenState(repository, calendarRepository);
 
   return (
-    <CalendarEventOverlay
-      overlay={overlay}
-      store={store}
-      compact={compact}
-      onSelectDate={selectVisibleDate}
-      onRequestDelete={() => run("event.delete")}
-    >
-      <AppShell
-        sidebarLayout={sidebar}
-        sidebarResizeDisabled={manipulating || Boolean(reschedule.pending)}
-        sidebar={
-          compact ? undefined : (
-            <CalendarSidebarPanels
-              sidebar={sidebar}
-              disabled={sidebarBusy}
-              settingsShortcut={settingsShortcut}
-              calendar={{
-                selectedDate,
-                events: store.events,
-                vimEnabled,
-                selectedEventId: keyboard.selectedEventId,
-                createDisabled: manipulating,
-                sections: sidebar.layout.sections,
-                onToggleSection: sidebar.toggleSection,
-                onSelectDate: navigation.setSelectedDate,
-                onPreviousMonth: () => run("calendar.previousMonth"),
-                onNextMonth: () => run("calendar.nextMonth"),
-                onCreateEvent: () => run("event.create"),
-                onSelectEvent: actions.showTimelineEvent,
-              }}
-            />
-          )
-        }
-        page={
-          compact && sidebar.panel !== "calendar" ? (
-            <CalendarPanelContent
-              panel={sidebar.panel}
-              onBack={sidebar.closePanel}
-              onOpenPanel={sidebar.openPanel}
-            />
-          ) : undefined
-        }
-        toolbar={
-          <CalendarToolbar
-            selectedDate={selectedDate}
-            periodDate={view === "month" ? selectedDate : anchorDate}
-            view={view}
-            scheduleOpen={scheduleOpen}
-            vimEnabled={vimEnabled}
-            onSelectDate={navigation.setSelectedDate}
-            onToggleSchedule={() => setScheduleOpen((open) => !open)}
-            onOpenSettings={() => run("settings.open")}
-            onViewChange={(next) => run(getViewCommand(next))}
-            onPrevious={() => run("calendar.previousPeriod")}
-            onNext={() => run("calendar.nextPeriod")}
-            onToday={() => run("calendar.today")}
-            sidebarCollapsed={sidebar.layout.collapsed}
-            sidebarToggleDisabled={sidebarBusy}
-            onToggleSidebar={sidebar.toggle}
-          />
-        }
-        statusbarActive={statusbarActive}
-        statusbar={
-          <CalendarScreenStatusbar
-            vimEnabled={vimEnabled}
-            keyboard={keyboard}
-            onToggleVim={() => update({ vimEnabled: !vimEnabled })}
-          />
-        }
+    <CalendarColorProvider calendars={calendars.calendars}>
+      <CalendarEventOverlay
+        overlay={overlay}
+        store={store}
+        compact={compact}
+        onSelectDate={selectVisibleDate}
+        onRequestDelete={() => run("event.delete")}
+        calendars={calendars.calendars}
       >
-        <CalendarWorkspace
-          navigation={navigation}
-          keyboard={keyboard}
-          store={store}
-          overlay={overlay}
-          reschedule={reschedule}
-          manipulation={manipulation}
-          touch={touch}
-          actions={actions}
-          gestureRef={gestureRef}
-          compact={compact}
-          vimEnabled={vimEnabled}
-          scheduleOpen={scheduleOpen}
-          onScheduleOpenChange={setScheduleOpen}
-        />
-      </AppShell>
-    </CalendarEventOverlay>
+        <AppShell
+          sidebarLayout={sidebar}
+          sidebarResizeDisabled={manipulating || Boolean(reschedule.pending)}
+          sidebar={
+            compact ? undefined : (
+              <CalendarSidebarPanels
+                sidebar={sidebar}
+                conflictRepository={conflictRepository}
+                disabled={sidebarBusy}
+                settingsShortcut={settingsShortcut}
+                calendar={{
+                  selectedDate,
+                  events: visibleEvents,
+                  allEvents: store.events,
+                  calendars: calendars.calendars,
+                  calendarError: calendars.error,
+                  calendarLoading: calendars.loading,
+                  vimEnabled,
+                  selectedEventId: keyboard.selectedEventId,
+                  createDisabled: manipulating,
+                  sections: sidebar.layout.sections,
+                  collapsedCalendarGroups: sidebar.layout.collapsedCalendarGroups,
+                  onToggleSection: sidebar.toggleSection,
+                  onToggleCalendarGroup: sidebar.toggleCalendarGroup,
+                  onSelectDate: navigation.setSelectedDate,
+                  onPreviousMonth: () => run("calendar.previousMonth"),
+                  onNextMonth: () => run("calendar.nextMonth"),
+                  onCreateEvent: () => run("event.create"),
+                  onSelectEvent: actions.showTimelineEvent,
+                  onToggleCalendar: (id, visible) => void calendars.update({ id, visible }),
+                  onCreateCalendar: calendars.create,
+                  onUpdateCalendar: (calendar, change) =>
+                    calendar.source === "local"
+                      ? calendars.updateLocal(change)
+                      : calendars.update(change),
+                  onDeleteCalendar: calendars.deleteLocal,
+                }}
+              />
+            )
+          }
+          page={
+            compact && sidebar.panel !== "calendar" ? (
+              <CalendarPanelContent
+                panel={sidebar.panel}
+                conflictRepository={conflictRepository}
+                onBack={sidebar.closePanel}
+                onOpenPanel={sidebar.openPanel}
+              />
+            ) : undefined
+          }
+          toolbar={
+            <CalendarToolbar
+              selectedDate={selectedDate}
+              periodDate={view === "month" ? selectedDate : anchorDate}
+              view={view}
+              scheduleOpen={scheduleOpen}
+              vimEnabled={vimEnabled}
+              onSelectDate={navigation.setSelectedDate}
+              onToggleSchedule={() => setScheduleOpen((open) => !open)}
+              onOpenSettings={() => run("settings.open")}
+              onViewChange={(next) => run(getViewCommand(next))}
+              onPrevious={() => run("calendar.previousPeriod")}
+              onNext={() => run("calendar.nextPeriod")}
+              onToday={() => run("calendar.today")}
+              sidebarCollapsed={sidebar.layout.collapsed}
+              sidebarToggleDisabled={sidebarBusy}
+              onToggleSidebar={sidebar.toggle}
+            />
+          }
+          statusbarActive={statusbarActive}
+          statusbar={
+            <CalendarScreenStatusbar
+              vimEnabled={vimEnabled}
+              keyboard={keyboard}
+              onToggleVim={() => update({ vimEnabled: !vimEnabled })}
+            />
+          }
+        >
+          <CalendarWorkspace
+            navigation={navigation}
+            keyboard={keyboard}
+            store={visibleStore}
+            overlay={overlay}
+            reschedule={reschedule}
+            manipulation={manipulation}
+            touch={touch}
+            actions={actions}
+            gestureRef={gestureRef}
+            compact={compact}
+            vimEnabled={vimEnabled}
+            scheduleOpen={scheduleOpen}
+            onScheduleOpenChange={setScheduleOpen}
+          />
+        </AppShell>
+      </CalendarEventOverlay>
+    </CalendarColorProvider>
   );
 }

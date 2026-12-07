@@ -2,11 +2,16 @@ import { isTauri } from "@tauri-apps/api/core";
 import { lazy, Suspense } from "react";
 
 import { PreferencesProvider } from "./preferences/PreferencesProvider";
-import { AppearanceSelect } from "../features/settings/AppearanceSelect";
+import { SettingsAppearanceSelect } from "../features/settings/components/SettingsAppearance/SettingsAppearanceSelect";
 import { CalendarScreen } from "../features/calendar/CalendarScreen";
 import { ApplicationInfoScreen } from "../features/application-info/ApplicationInfoScreen";
 import { createMemoryEventRepository } from "../features/events/repositories/memoryEventRepository";
 import { tauriEventRepository } from "../platform/tauri/tauriEventRepository";
+import { createMemoryCalendarRepository } from "../features/calendars/memoryCalendarRepository";
+import { tauriCalendarRepository } from "../platform/tauri/tauriCalendarRepository";
+import { tauriAccountRepository } from "../platform/tauri/tauriAccountRepository";
+import { CalendarAccountsProvider } from "../features/accounts/hooks/CalendarAccountsProvider";
+import { tauriConflictRepository } from "../platform/tauri/tauriConflictRepository";
 
 import { UpdateProvider } from "./updates/updateProvider";
 import { UpdateSnackbar } from "../features/updates/UpdateSnackbar";
@@ -23,6 +28,8 @@ const ComponentShowcase = import.meta.env.DEV
 
 const eventRepository =
   import.meta.env.DEV && !isTauri() ? createMemoryEventRepository() : tauriEventRepository;
+const calendarRepository =
+  import.meta.env.DEV && !isTauri() ? createMemoryCalendarRepository() : tauriCalendarRepository;
 
 export default function App() {
   return (
@@ -42,7 +49,7 @@ function AppView() {
     if (preview === "components" && ComponentShowcase) {
       return (
         <Suspense fallback={<p role="status">Loading components...</p>}>
-          <ComponentShowcase appearance={<AppearanceSelect />} />
+          <ComponentShowcase appearance={<SettingsAppearanceSelect />} />
         </Suspense>
       );
     }
@@ -52,5 +59,13 @@ function AppView() {
     }
   }
 
-  return <CalendarScreen repository={eventRepository} />;
+  return (
+    <CalendarAccountsProvider repository={tauriAccountRepository}>
+      <CalendarScreen
+        repository={eventRepository}
+        calendarRepository={calendarRepository}
+        conflictRepository={tauriConflictRepository}
+      />
+    </CalendarAccountsProvider>
+  );
 }

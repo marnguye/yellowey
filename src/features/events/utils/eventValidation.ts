@@ -66,6 +66,7 @@ export function validateEvent(input: CreateEventInput): CreateEventInput {
   }
 
   return {
+    calendarId: input.calendarId,
     ...content,
     startsAt: new Date(startsAt).toISOString(),
     endsAt: new Date(endsAt).toISOString(),

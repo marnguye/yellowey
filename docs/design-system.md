@@ -25,9 +25,13 @@ Use the typed components in `src/design-system/components`. Editable fields use 
 
 `Select` is a Radix value listbox, not a menu. With `showShortcuts`, typing an option's shortcut while open selects it; multi-key shortcuts such as `g2` are matched within one second.
 
+`DropdownMenu` accepts either a labeled Button trigger or an accessible icon trigger. Its item model supports disabled, separated and destructive actions while retaining Radix focus and keyboard behavior. `Dialog` keeps its default Close action for existing consumers; custom-footer dialogs can set `showCloseButton={false}` and use `onCloseAutoFocus` when the triggering control may no longer exist.
+
 `DatePicker` holds date-only values as ISO strings. `dateFormat` is passed by application features; design-system code does not read preferences. Browsing months or years never calls `onChange`; only picking a day or Today does. The year list is limited to 60 years either side of the shown year, clipped to the constraints.
 
 `TimePicker` accepts typed `9`, `930`, `9:30` or `09:30`, keeps any minute, and offers hour and quarter-hour columns. With `format="12h"` it shows `9:30 AM`, accepts `9:30 pm`, `9p` or `12am` (12 AM is 00:00, 12 PM is 12:00) as well as 24-hour entries, and adds an AM or PM column; the value stays `HH:mm`. Invalid input stays in the field, marks it invalid, blocks form submission and leaves the committed value alone.
+
+Calendar visibility uses a calendar-colored 16px indicator inside a 32px button target. Keep this control local to the calendar sidebar; it does not change the shared `Checkbox` appearance.
 
 Shared classes: `ds-field` (editable fields and triggers), `ds-popover`, `ds-menu-item`, `ds-option`.
 
@@ -58,8 +62,8 @@ See [architecture.md](architecture.md#calendar-interactions) for ownership and p
 
 ## Events and event overlay
 
-- `ds-event` is the one event surface (time grid, all-day row, month): soft accent background, 2px accent bar, primary text. Selected and focused events take a focus-colour outline. The Timeline keeps its dot and subtle selected background. All events use the accent; there are no per-calendar colours.
-- Draft block: dashed outline over a light accent mix, with live title and time range, one segment per visible day ("10:00 –", "– 14:15" on the continuing edges); a Month or all-day draft is a dashed chip per week row. The drag preview stays solid accent; the dragged source is dimmed.
+- `ds-event` is the shared event surface (time grid, all-day row, month): a soft mix of the calendar display color, a 2px calendar-color bar, and primary text. Selected and focused events take a separate focus-colour outline. The Timeline keeps its dot and subtle selected background.
+- Draft block: dashed focus outline over a light mix of the selected/default calendar color, with live title and time range, one segment per visible day ("10:00 –", "– 14:15" on the continuing edges); a Month or all-day draft is a dashed chip per week row. Drag and resize previews retain the event calendar color; the dragged source is dimmed.
 - Day separators: 1px `--border` pseudo-elements in header, all-day and timed columns of Week and 2–6 days. They take no layout space and no pointer events. Day view has none.
 - Popover: 22rem (viewport bound), 8px beside the anchor, flips and shifts, no arrow or backdrop. If neither side has room it overlaps a wide anchor.
 - Sheet: bottom aligned above the keyboard inset, safe-area padding, dimmed backdrop, tap outside to dismiss. No swipe-to-dismiss.
@@ -84,7 +88,7 @@ Ordinary component layout, spacing, type, borders, colors, and states use Tailwi
 - Command line: replaces the hints in the status bar, `:` prefix, monospace, errors in `--danger` in a status region, suggestions in a listbox above the bar.
 - Shortcut reference: the Shortcuts sidebar panel, generated from the binding registry and grouped by purpose. Each row is a description on the left and a `kbd` on the right; rows that apply only to Visual modes say so. Application accelerators and the command line table follow, then the note that counts apply only to motions.
 - Sidebar panels: `SidebarPanelHeader` (Back, title) is shared by Settings and Shortcuts. The footer navigation holds Calendar, Keyboard shortcuts and Settings icon buttons with a native tooltip (`title`) and `aria-current="page"` on the active one.
-- Settings: compact vertical sections (Appearance, Calendar, Keyboard, About) of a label above a `Select`, one `Switch` row and a quiet text link; no cards, dividers or uppercase headings. Every control saves on change.
+- Settings: compact vertical sections (Appearance, Calendar, Visible hours, Accounts, Keyboard, Updates and About). Accounts is a flat list separated by subtle rules, with provider identity, connection and sync status, direct synchronization, and secondary account actions in the shared dropdown. Avoid account cards and status badges.
 
 ## Updates
 

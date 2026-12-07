@@ -8,7 +8,11 @@
   align-items: center;
   overflow: hidden;
   border: 1px dashed var(--focus-ring);
-  background: color-mix(in srgb, var(--accent) 25%, var(--background));
+  background: color-mix(
+    in srgb,
+    var(--calendar-color, #64748b) var(--calendar-event-background-strength),
+    var(--background)
+  );
   color: var(--text-primary);
   padding-inline: 5px;
   font-size: 0.75rem;

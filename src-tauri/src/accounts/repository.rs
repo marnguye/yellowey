@@ -1,0 +1,168 @@
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::database::{Error, Result};
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub id: String,
+    pub provider: String,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub status: String,
+    pub last_synced_at: Option<String>,
+    pub sync_error: Option<String>,
+    pub pending_count: u32,
+    pub conflict_count: u32,
+}
+
+pub fn list(connection: &mut Connection) -> Result<Vec<Account>> {
+    let mut statement = connection.prepare(
+        "SELECT a.id, a.provider, a.email, a.display_name, a.status, MAX(s.last_success_at),
+         MAX(s.last_error_code),
+         (SELECT count(*) FROM sync_outbox o WHERE o.account_id = a.id AND o.status IN ('pending', 'retry', 'processing', 'failed')),
+         (SELECT count(*) FROM sync_conflicts f WHERE f.account_id = a.id)
+         FROM accounts a LEFT JOIN calendars c ON c.account_id = a.id
+         LEFT JOIN calendar_sync_state s ON s.calendar_id = c.id GROUP BY a.id ORDER BY a.email",
+    )?;
+    statement
+        .query_map([], |row| {
+            Ok(Account {
+                id: row.get(0)?,
+                provider: row.get(1)?,
+                email: row.get(2)?,
+                display_name: row.get(3)?,
+                status: row.get(4)?,
+                last_synced_at: row.get(5)?,
+                sync_error: row.get(6)?,
+                pending_count: row.get(7)?,
+                conflict_count: row.get(8)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(Into::into)
+}
+
+pub fn upsert_google(
+    connection: &mut Connection,
+    subject: &str,
+    email: &str,
+    display_name: Option<&str>,
+) -> Result<Account> {
+    if subject.is_empty() || subject.len() > 255 || email.is_empty() || email.len() > 320 {
+        return Err(Error::Invalid("Google account identity is invalid."));
+    }
+    let id = Uuid::new_v4().to_string();
+    let now = format_timestamp(OffsetDateTime::now_utc());
+    connection
+        .query_row(
+            "INSERT INTO accounts (id, provider, provider_subject, email, display_name, status, created_at, updated_at)
+             VALUES (?1, 'google', ?2, ?3, ?4, 'connected', ?5, ?5)
+             ON CONFLICT(provider, provider_subject) DO UPDATE SET
+               email = excluded.email, display_name = excluded.display_name,
+               status = 'connected', updated_at = excluded.updated_at
+             RETURNING id, provider, email, display_name, status, NULL, NULL, 0, 0",
+            params![id, subject, email, display_name, now],
+            |row| {
+                Ok(Account {
+                    id: row.get(0)?, provider: row.get(1)?, email: row.get(2)?,
+                    display_name: row.get(3)?, status: row.get(4)?, last_synced_at: row.get(5)?,
+                    sync_error: row.get(6)?, pending_count: row.get(7)?, conflict_count: row.get(8)?,
+                })
+            },
+        )
+        .map_err(Into::into)
+}
+
+pub fn disconnect(connection: &mut Connection, id: &str) -> Result<()> {
+    let transaction = connection.transaction()?;
+    let exists: bool = transaction.query_row(
+        "SELECT EXISTS(SELECT 1 FROM accounts WHERE id = ?1)",
+        [id],
+        |row| row.get(0),
+    )?;
+    if !exists {
+        return Err(Error::NotFound);
+    }
+    let pending: bool = transaction.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE account_id = ?1 UNION ALL SELECT 1 FROM sync_conflicts WHERE account_id = ?1)",
+        [id],
+        |row| row.get(0),
+    )?;
+    if pending {
+        return Err(Error::Invalid(
+            "Resolve or discard pending Google changes before disconnecting.",
+        ));
+    }
+    transaction.execute(
+        "DELETE FROM events WHERE calendar_id IN (SELECT id FROM calendars WHERE account_id = ?1)",
+        [id],
+    )?;
+    transaction.execute("DELETE FROM accounts WHERE id = ?1", [id])?;
+    crate::calendars::repository::ensure_default_calendar(&transaction)?;
+    transaction.commit()?;
+    Ok(())
+}
+
+pub fn prepare_disconnect(connection: &Connection, id: &str) -> Result<(String, bool)> {
+    let (subject, has_calendars) = connection
+        .query_row(
+            "SELECT provider_subject, EXISTS(SELECT 1 FROM calendars WHERE account_id = accounts.id) FROM accounts WHERE id = ?1",
+            [id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
+        )
+        .optional()?
+        .ok_or(Error::NotFound)?;
+    let pending: bool = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE account_id = ?1 UNION ALL SELECT 1 FROM sync_conflicts WHERE account_id = ?1)",
+        [id],
+        |row| row.get(0),
+    )?;
+    if pending {
+        return Err(Error::Invalid(
+            "Resolve or discard pending Google changes before disconnecting.",
+        ));
+    }
+    Ok((subject, has_calendars))
+}
+
+pub fn reconnect_subject(connection: &Connection, id: &str) -> Result<String> {
+    connection
+        .query_row(
+            "SELECT provider_subject FROM accounts WHERE id = ?1 AND provider = 'google'",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(Error::NotFound)
+}
+
+pub fn update_status(connection: &Connection, id: &str, status: &str) -> Result<()> {
+    if !["connected", "offline", "attention", "revoked"].contains(&status) {
+        return Err(Error::Invalid("Invalid account status."));
+    }
+    let updated = connection.execute(
+        "UPDATE accounts SET status = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, status, format_timestamp(OffsetDateTime::now_utc())],
+    )?;
+    if updated == 0 {
+        return Err(Error::NotFound);
+    }
+    Ok(())
+}
+
+fn format_timestamp(value: OffsetDateTime) -> String {
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+        value.year(),
+        u8::from(value.month()),
+        value.day(),
+        value.hour(),
+        value.minute(),
+        value.second(),
+        value.millisecond()
+    )
+}

@@ -8,6 +8,7 @@ import { errorMessage } from "../../utils/errorMessage";
 
 interface EventDetailsActionsProps {
   title: string;
+  readOnly?: boolean;
   confirmDelete: boolean;
   busyRef: RefObject<boolean>;
   onEdit: () => void;
@@ -18,6 +19,7 @@ interface EventDetailsActionsProps {
 
 export function EventDetailsActions({
   title,
+  readOnly = false,
   confirmDelete,
   busyRef,
   onEdit,
@@ -65,6 +67,10 @@ export function EventDetailsActions({
     }
   }, [confirmDelete]);
 
+  if (readOnly) {
+    return null;
+  }
+
   return (
     <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 pb-3 pt-2">
       {error && (
@@ -100,7 +106,7 @@ export function EventDetailsActions({
               aria-label="Delete event"
               title="Delete event"
               className="hover:text-danger"
-              disabled={deleting}
+              disabled={deleting || readOnly}
               onClick={onRequestDelete}
             />
           </div>
@@ -110,7 +116,7 @@ export function EventDetailsActions({
             size="compact"
             aria-label="Edit event"
             title="Edit event"
-            disabled={deleting}
+            disabled={deleting || readOnly}
             onClick={onEdit}
           >
             <Pencil className="size-icon-sm" aria-hidden="true" />

@@ -7,6 +7,7 @@ use super::model::{Event, EventInput};
 use super::repository;
 use crate::commands::app_info::IpcError;
 use crate::database::{Database, Error, Result};
+use crate::sync::SyncScheduler;
 
 type Store<'a> = State<'a, Arc<Database>>;
 
@@ -18,29 +19,72 @@ pub async fn list_events(database: Store<'_>) -> std::result::Result<Vec<Event>,
 #[tauri::command]
 pub async fn create_event(
     database: Store<'_>,
+    sync: State<'_, Arc<SyncScheduler>>,
     input: EventInput,
 ) -> std::result::Result<Event, IpcError> {
-    run(database, |connection| repository::create(connection, input)).await
+    let scheduler = Arc::clone(&sync);
+    let event = run_mutation(database, scheduler, |connection| {
+        repository::create(connection, input)
+    })
+    .await?;
+    schedule_sync(sync, event.calendar_id.clone());
+    Ok(event)
 }
 
 #[tauri::command]
 pub async fn update_event(
     database: Store<'_>,
+    sync: State<'_, Arc<SyncScheduler>>,
     id: String,
     input: EventInput,
 ) -> std::result::Result<Event, IpcError> {
-    run(database, move |connection| {
+    let scheduler = Arc::clone(&sync);
+    let event = run_mutation(database, scheduler, move |connection| {
         repository::update(connection, &id, input)
     })
-    .await
+    .await?;
+    schedule_sync(sync, event.calendar_id.clone());
+    Ok(event)
 }
 
 #[tauri::command]
-pub async fn delete_event(database: Store<'_>, id: String) -> std::result::Result<(), IpcError> {
-    run(database, move |connection| {
-        repository::delete(connection, &id)
+pub async fn delete_event(
+    database: Store<'_>,
+    sync: State<'_, Arc<SyncScheduler>>,
+    id: String,
+) -> std::result::Result<(), IpcError> {
+    let lookup_id = id.clone();
+    let calendar_id = run(database.clone(), move |connection| {
+        repository::calendar_id_for_event(connection, &lookup_id)
+    })
+    .await?;
+    let delete_id = id.clone();
+    let scheduler = Arc::clone(&sync);
+    run_mutation(database, scheduler, move |connection| {
+        repository::delete(connection, &delete_id)
+    })
+    .await?;
+    schedule_sync(sync, calendar_id);
+    Ok(())
+}
+
+async fn run_mutation<T: Send + 'static>(
+    database: Store<'_>,
+    scheduler: Arc<SyncScheduler>,
+    operation: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static,
+) -> std::result::Result<T, IpcError> {
+    let database = Arc::clone(&database);
+    tauri::async_runtime::spawn_blocking(move || {
+        scheduler.with_mutation(|| database.with(operation))
     })
     .await
+    .map_err(|_| Error::Storage)
+    .and_then(|result| result)
+    .map_err(IpcError::from)
+}
+
+fn schedule_sync(sync: State<'_, Arc<SyncScheduler>>, calendar_id: String) {
+    sync.schedule_calendar(calendar_id);
 }
 
 async fn run<T: Send + 'static>(

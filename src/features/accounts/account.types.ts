@@ -1,0 +1,102 @@
+export interface CalendarAccount {
+  id: string;
+  provider: "google";
+  email: string;
+  displayName: string | null;
+  status: "connected" | "offline" | "attention" | "revoked";
+  lastSyncedAt: string | null;
+  syncError: string | null;
+  pendingCount: number;
+  conflictCount: number;
+}
+
+export interface GoogleSetupStatus {
+  configured: boolean;
+  message: string;
+}
+
+export type AccountOperation =
+  | { kind: "connect" }
+  | { kind: "reconnect"; accountId: string }
+  | { kind: "sync"; accountId: string }
+  | { kind: "disconnect"; accountId: string };
+
+export interface CalendarAccountsController {
+  accounts: CalendarAccount[];
+  setup: GoogleSetupStatus | null;
+  loading: boolean;
+  loadError: string | null;
+  subscriptionError: string | null;
+  operationError: string | null;
+  notice: string | null;
+  operation: AccountOperation | null;
+  canceling: boolean;
+  refresh: () => Promise<void>;
+  connect: () => Promise<boolean>;
+  reconnect: (accountId: string) => Promise<boolean>;
+  cancel: () => Promise<void>;
+  synchronize: (accountId: string) => Promise<boolean>;
+  disconnect: (accountId: string) => Promise<boolean>;
+}
+
+export interface CalendarSyncStatus {
+  accountId: string;
+  calendarId: string;
+  lastSuccessAt: string | null;
+  lastAttemptAt: string | null;
+  error: string | null;
+  pendingCount: number;
+  conflictCount: number;
+}
+
+export interface CalendarSyncReport {
+  outcome: "successful" | "partiallySuccessful" | "failed" | "deferred" | "coalesced";
+  accountsProcessed: number;
+  statuses: CalendarSyncStatus[];
+  changed: boolean;
+  sqliteCommitted: boolean;
+  inserted: number;
+  updated: number;
+  deleted: number;
+  fullSyncs: number;
+  incrementalSyncs: number;
+  successfulCalendars: number;
+  deferredCalendars: number;
+}
+
+export type ConflictResolution = "keepLocal" | "useGoogle" | "keepBoth" | "retry";
+
+export interface ConflictEvent {
+  title: string;
+  allDay: boolean;
+  startsAt: string;
+  endsAt: string;
+  location: string | null;
+  description: string | null;
+}
+
+export interface SyncConflict {
+  summary: {
+    id: string;
+    revision: string;
+    accountId: string;
+    accountEmail: string;
+    calendarId: string;
+    calendarName: string;
+    title: string;
+    kind: "updatedOnBoth" | "localUpdateRemoteDelete" | "localDeleteRemoteUpdate" | "deletedOnBoth";
+    state: "open" | "queued" | "failed" | "completed";
+  };
+  local: ConflictEvent | null;
+  remote: ConflictEvent | null;
+  localDeleted: boolean;
+  remoteDeleted: boolean;
+  canKeepLocal: boolean;
+  canUseGoogle: boolean;
+  canKeepBoth: boolean;
+}
+
+export interface ConflictResolutionResult {
+  queued: boolean;
+  changed: boolean;
+}

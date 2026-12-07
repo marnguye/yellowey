@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Added:** Google Calendar integration with automatic two-way synchronization.
+- **Added:** Multiple Google accounts with account management in Settings.
+- **Added:** Calendar management with custom colors, visibility controls, and default calendar selection.
+- **Added:** Conflict review and resolution for Google Calendar events.
+- **Improved:** Calendar sidebar with collapsible account groups.
+- **Improved:** Event colors, editing previews, and time selection.
+- **Improved:** Calendar view persistence across application restarts.
+
 ## 0.1.5
 
 - **Added:** Automatic patch updates on macOS, with approval for minor and major updates.

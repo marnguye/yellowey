@@ -244,30 +244,31 @@
 
   .ds-event {
     border-radius: var(--ds-radius-sm);
-    background-color: var(--accent-subtle);
+    background-color: color-mix(
+      in srgb,
+      var(--calendar-color, #64748b) var(--calendar-event-background-strength),
+      var(--background)
+    );
     color: var(--text-primary);
-    box-shadow: inset 2px 0 0 var(--accent);
+    box-shadow: inset 2px 0 0 var(--calendar-color, #64748b);
   }
 
   @media (hover: hover) {
     .ds-event:hover {
-      background-color: color-mix(in srgb, var(--accent) 16%, var(--accent-subtle));
+      background-color: color-mix(
+        in srgb,
+        var(--calendar-color, #64748b) var(--calendar-event-hover-strength),
+        var(--background)
+      );
     }
   }
 
   .ds-event[data-selected="true"] {
-    background-color: color-mix(in srgb, var(--accent) 28%, var(--accent-subtle));
-  }
-
-  .ds-event:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-
-  @media (hover: hover) {
-    .ds-event:hover {
-      background-color: color-mix(in srgb, var(--accent) 22%, var(--accent-subtle));
-    }
+    background-color: color-mix(
+      in srgb,
+      var(--calendar-color, #64748b) var(--calendar-event-selected-strength),
+      var(--background)
+    );
   }
 
   .ds-event:focus-visible,

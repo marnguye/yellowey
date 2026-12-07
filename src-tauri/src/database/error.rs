@@ -4,6 +4,8 @@ use crate::commands::app_info::IpcError;
 pub enum Error {
     Invalid(&'static str),
     NotFound,
+    Conflict,
+    Busy,
     UnsupportedSchema,
     Storage,
 }
@@ -27,6 +29,14 @@ impl From<Error> for IpcError {
         let (code, message) = match error {
             Error::Invalid(message) => ("INVALID_EVENT", message),
             Error::NotFound => ("EVENT_NOT_FOUND", "This event no longer exists."),
+            Error::Conflict => (
+                "SYNC_CONFLICT",
+                "This conflict changed. Review the latest versions.",
+            ),
+            Error::Busy => (
+                "SYNC_BUSY",
+                "Synchronization is active. Try resolving this conflict again.",
+            ),
             Error::UnsupportedSchema => (
                 "UNSUPPORTED_SCHEMA",
                 "The event database was created by a newer version of Yellowey.",

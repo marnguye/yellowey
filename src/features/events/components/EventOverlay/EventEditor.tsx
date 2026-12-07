@@ -62,6 +62,8 @@ export function EventEditor({ onCancel }: { onCancel: () => void }) {
           titleRef={titleRef}
           error={editor.error}
           disabled={saving}
+          calendars={editor.calendars}
+          calendarDisabled={editor.mode === "edit"}
           onChange={editor.updateField}
           onStartChange={editor.updateStart}
         />

@@ -1,4 +1,7 @@
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
+
+import { CalendarColorContext } from "../../../calendars/calendarColorContext";
+import { DEFAULT_CALENDAR_ID, getCalendarColorStyle } from "../../../calendars/calendarColor";
 
 import { formatFullCalendarDate } from "../../../../shared/formatters";
 import { useDateFormat } from "../../../../app/preferences/useDateFormat";
@@ -30,6 +33,7 @@ export function TimeGridAllDayRow({
     () => days.map((date) => getEventsForDay(events, date).filter((event) => event.allDay)),
     [days, events],
   );
+  const colors = useContext(CalendarColorContext);
 
   return (
     <div className="time-grid__all-day" aria-label="All-day events">
@@ -65,6 +69,7 @@ export function TimeGridAllDayRow({
                 clickEvent.stopPropagation();
                 onSelectEvent(event, date, true);
               }}
+              style={getCalendarColorStyle(colors.get(event.calendarId ?? DEFAULT_CALENDAR_ID))}
             >
               <span className="block overflow-hidden text-ellipsis whitespace-nowrap font-medium">
                 {event.title}

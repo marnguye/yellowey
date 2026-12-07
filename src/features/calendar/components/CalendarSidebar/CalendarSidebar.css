@@ -84,3 +84,32 @@
   border-top: 1px solid var(--border);
   padding-top: var(--space-2);
 }
+
+.calendar-sidebar__calendar-actions {
+  opacity: 0;
+}
+
+.calendar-sidebar__calendar-row {
+  grid-template-columns: var(--control-compact) minmax(0, 1fr) var(--control-compact);
+}
+
+.calendar-sidebar__calendar-row:hover .calendar-sidebar__calendar-actions,
+.calendar-sidebar__calendar-row:focus-within .calendar-sidebar__calendar-actions {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .calendar-sidebar__calendar-row {
+    grid-template-columns: var(--control-touch) minmax(0, 1fr) var(--control-touch);
+  }
+
+  .calendar-sidebar__calendar-actions {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .calendar-sidebar__calendar-actions {
+    opacity: 1;
+  }
+}

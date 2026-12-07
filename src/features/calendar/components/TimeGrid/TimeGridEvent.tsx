@@ -5,6 +5,7 @@ import type { CalendarEvent } from "../../../events/event.types";
 import { clipGridInterval, getGridIntervalStyle } from "../../utils/timeGridGeometry";
 import type { TimeGridRange } from "../../utils/timeGridGeometry";
 import type { PositionedEvent } from "../../utils/timeGridLayout";
+import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
 
 interface TimeGridEventProps {
   item: PositionedEvent;
@@ -25,6 +26,8 @@ export function TimeGridEvent({
 }: TimeGridEventProps) {
   const timeFormat = useTimeFormat();
   const { event, startMinute, endMinute, column, columnCount } = item;
+
+  const calendarColorStyle = useCalendarColorStyle(event.calendarId);
 
   const interval = clipGridInterval(startMinute, endMinute, range);
   const style = getGridIntervalStyle(startMinute, endMinute, range);
@@ -58,6 +61,7 @@ export function TimeGridEvent({
       title={event.title}
       style={{
         ...style,
+        ...calendarColorStyle,
         left: `${column * width}%`,
         width: `${width}%`,
       }}

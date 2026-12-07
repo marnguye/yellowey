@@ -1,5 +1,6 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import type { CSSProperties, ReactNode } from "react";
+import type { DialogContentProps } from "@radix-ui/react-dialog";
 import { Button } from "./Button";
 
 export function Dialog({
@@ -10,6 +11,8 @@ export function Dialog({
   open,
   onOpenChange,
   wide = false,
+  showCloseButton = true,
+  onCloseAutoFocus,
 }: {
   children: ReactNode;
   description: string;
@@ -18,6 +21,8 @@ export function Dialog({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   wide?: boolean;
+  showCloseButton?: boolean;
+  onCloseAutoFocus?: DialogContentProps["onCloseAutoFocus"];
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -31,6 +36,7 @@ export function Dialog({
         <DialogPrimitive.Content
           style={{ "--dialog-width": wide ? "40rem" : "28rem" } as CSSProperties}
           className="fixed left-1/2 top-1/2 z-[41] max-h-[calc(100dvh_-_var(--space-8))] w-[min(calc(100vw_-_var(--space-8)),_var(--dialog-width))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-panel border border-border bg-surface p-5 text-primary"
+          onCloseAutoFocus={onCloseAutoFocus}
         >
           <DialogPrimitive.Title className="m-0 text-lg font-semibold leading-tight">
             {title}
@@ -39,11 +45,13 @@ export function Dialog({
             {description}
           </DialogPrimitive.Description>
           {children}
-          <div className="flex justify-end">
-            <DialogPrimitive.Close asChild>
-              <Button>Close</Button>
-            </DialogPrimitive.Close>
-          </div>
+          {showCloseButton && (
+            <div className="flex justify-end">
+              <DialogPrimitive.Close asChild>
+                <Button>Close</Button>
+              </DialogPrimitive.Close>
+            </div>
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

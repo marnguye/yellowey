@@ -1,8 +1,12 @@
+mod accounts;
+mod calendars;
 pub mod commands;
 mod database;
 mod events;
 #[cfg(target_os = "macos")]
 mod menu;
+pub mod providers;
+mod sync;
 
 use std::sync::Arc;
 
@@ -22,14 +26,37 @@ pub fn run() {
         .menu(menu::build)
         .on_menu_event(menu::handle_event);
 
-    builder
+    let app = builder
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("yellowey.sqlite3");
-            app.manage(Arc::new(database::Database::new(path)));
+
+            let database = Arc::new(database::Database::new(path));
+            let sync_engine = Arc::new(sync::SyncEngine::new(Arc::clone(&database)));
+
+            let scheduler = sync::SyncScheduler::new(sync_engine, app.handle().clone());
+
+            app.manage(database);
+            app.manage(Arc::clone(&scheduler));
+            app.manage(Arc::new(accounts::AuthState::default()));
             app.manage(Arc::new(std::sync::atomic::AtomicBool::new(false)));
+
             #[cfg(target_os = "ios")]
             fill_safe_areas(app)?;
+
+            scheduler.start();
+
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+
+            if let tauri::WindowEvent::Focused(focused) = event
+                && let Some(scheduler) = window.try_state::<Arc<sync::SyncScheduler>>()
+            {
+                scheduler.set_foreground(*focused);
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info::get_app_info,
@@ -40,10 +67,35 @@ pub fn run() {
             events::commands::list_events,
             events::commands::create_event,
             events::commands::update_event,
-            events::commands::delete_event
+            events::commands::delete_event,
+            calendars::commands::list_calendars,
+            calendars::commands::create_local_calendar,
+            calendars::commands::delete_local_calendar,
+            calendars::commands::update_local_calendar,
+            calendars::commands::update_calendar_presentation,
+            accounts::commands::list_accounts,
+            accounts::commands::google_setup_status,
+            accounts::commands::connect_google,
+            accounts::commands::reconnect_google,
+            accounts::commands::cancel_google_authorization,
+            accounts::commands::disconnect_account,
+            sync::commands::synchronize_account,
+            sync::commands::get_account_sync_status,
+            sync::commands::list_sync_conflicts,
+            sync::commands::get_sync_conflict,
+            sync::commands::resolve_sync_conflict,
+            sync::commands::begin_update_install,
+            sync::commands::finish_update_install
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    app.run(|app_handle, event| {
+        if matches!(event, tauri::RunEvent::Exit)
+            && let Some(scheduler) = app_handle.try_state::<Arc<sync::SyncScheduler>>()
+        {
+            scheduler.shutdown();
+        }
+    });
 }
 
 #[cfg(target_os = "ios")]

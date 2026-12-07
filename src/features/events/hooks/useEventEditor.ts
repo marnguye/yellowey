@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { RefObject } from "react";
 
 import type { CalendarEvent, CreateEventInput } from "../event.types";
+import type { Calendar } from "../../calendars/calendar.types";
 import type { EventOverlayState } from "../eventOverlay.types";
 import { errorMessage } from "../utils/errorMessage";
 import {
@@ -17,11 +18,22 @@ interface UseEventEditorOptions {
   events: readonly CalendarEvent[];
   busyRef: RefObject<boolean>;
   onSubmit: (input: CreateEventInput) => Promise<void>;
+  calendars: readonly Calendar[];
 }
 
-function initialValues(state: EventOverlayState, events: readonly CalendarEvent[]) {
+function initialValues(
+  state: EventOverlayState,
+  events: readonly CalendarEvent[],
+  calendars: readonly Calendar[],
+) {
   if (state.mode === "create") {
-    return draftToForm(state.draft);
+    return {
+      ...draftToForm(state.draft),
+      calendarId:
+        calendars.find(
+          (calendar) => calendar.isDefault && ["owner", "writer"].includes(calendar.accessLevel),
+        )?.id ?? "local-personal",
+    };
   }
 
   const event = state.mode === "edit" && events.find((item) => item.id === state.eventId);
@@ -29,10 +41,16 @@ function initialValues(state: EventOverlayState, events: readonly CalendarEvent[
   return event ? eventToForm(event) : null;
 }
 
-export function useEventEditor({ state, events, busyRef, onSubmit }: UseEventEditorOptions) {
+export function useEventEditor({
+  state,
+  events,
+  busyRef,
+  onSubmit,
+  calendars,
+}: UseEventEditorOptions) {
   const createSession = () => ({
     source: state,
-    values: initialValues(state, events),
+    values: initialValues(state, events, calendars),
     error: "",
     saving: false,
   });
@@ -85,6 +103,7 @@ export function useEventEditor({ state, events, busyRef, onSubmit }: UseEventEdi
   }
 
   return {
+    calendars,
     mode: state.mode === "edit" ? ("edit" as const) : ("create" as const),
     values: session.values,
     error: session.error,

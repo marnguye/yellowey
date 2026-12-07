@@ -3,6 +3,7 @@ import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
 import { formatClockTime } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getEventStart } from "../../../events/utils/eventRange";
+import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
 
 interface MonthViewEventProps {
   event: CalendarEvent;
@@ -15,6 +16,8 @@ export function MonthViewEvent({ event, date, selected, onSelect }: MonthViewEve
   const timeFormat = useTimeFormat();
   const key = getDateKey(date);
   const startKey = getDateKey(getEventStart(event));
+  const calendarColorStyle = useCalendarColorStyle(event.calendarId);
+
   const continues = startKey < key;
   const time = event.allDay ? null : formatClockTime(new Date(event.startsAt), timeFormat);
 
@@ -38,6 +41,7 @@ export function MonthViewEvent({ event, date, selected, onSelect }: MonthViewEve
         click.stopPropagation();
         onSelect(event, date, true);
       }}
+      style={calendarColorStyle}
     >
       {continues && (
         <span className="month-view__meta shrink-0" aria-hidden="true">
