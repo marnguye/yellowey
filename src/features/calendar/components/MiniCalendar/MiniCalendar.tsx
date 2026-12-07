@@ -3,7 +3,8 @@ import type { KeyboardEvent } from "react";
 
 import "./MiniCalendar.css";
 import { getDateForKey } from "../../../../shared/dateKeys";
-import { fullDateFormatter } from "../../../../shared/formatters";
+import { formatFullCalendarDate } from "../../../../shared/formatters";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { getWeekdays } from "../../../../shared/weekdays";
 import {
@@ -24,6 +25,7 @@ export function MiniCalendar({ selectedDate, onSelectDate }: MiniCalendarProps) 
   const keyboardMoveRef = useRef(false);
 
   const weekStart = useWeekStart();
+  const dateFormat = useDateFormat();
   const today = getToday();
   const days = getMonthDays(selectedDate, weekStart);
 
@@ -87,7 +89,7 @@ export function MiniCalendar({ selectedDate, onSelectDate }: MiniCalendarProps) 
               data-today={currentDay}
               aria-pressed={selected}
               aria-current={currentDay ? "date" : undefined}
-              aria-label={fullDateFormatter.format(date)}
+              aria-label={formatFullCalendarDate(date, dateFormat)}
               tabIndex={selected ? 0 : -1}
               onClick={() => onSelectDate(date)}
               onKeyDown={(event) => handleDayKeyDown(event, date)}

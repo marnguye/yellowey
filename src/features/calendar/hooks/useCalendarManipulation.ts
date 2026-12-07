@@ -16,6 +16,7 @@ import {
   getDropCell,
   getDropTarget,
 } from "../utils/timeGridDrag";
+import { applicationOperationLock } from "../../../shared/applicationOperationLock";
 
 export type { CalendarManipulationState } from "../utils/calendarManipulationState";
 
@@ -37,6 +38,7 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
   const position = useRef<EventAnchorPoint>({ x: 0, y: 0 });
   const frame = useRef(0);
   const target = useRef<HTMLElement | null>(null);
+  const releaseActivity = useRef<(() => void) | null>(null);
   const [state, setState] = useState<CalendarManipulationState | null>(null);
 
   useEffect(() => {
@@ -55,6 +57,8 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
   function stop() {
     cancelAnimationFrame(frame.current);
     active.current = null;
+    releaseActivity.current?.();
+    releaseActivity.current = null;
     mark(null);
 
     optionsRef.current.rootRef.current?.removeAttribute("data-manipulating");
@@ -143,6 +147,10 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
       return;
     }
 
+    const release = applicationOperationLock.begin();
+    if (!release) return;
+    releaseActivity.current = release;
+
     const originCell = getDropCell(root, session.origin);
     const origin = getDropTarget(originCell, session.origin.y);
     const originMinute = getColumnMinute(root, session.sourceDate, session.origin.y);
@@ -150,6 +158,8 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
 
     if (session.kind === "create") {
       if (!origin || (origin.type === "slot" && originMinute === null)) {
+        releaseActivity.current?.();
+        releaseActivity.current = null;
         return;
       }
 
@@ -159,6 +169,8 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
       const type = session.kind === "move" ? origin?.type : "slot";
 
       if (!event || !type || !canGrab(event, session.kind, type)) {
+        releaseActivity.current?.();
+        releaseActivity.current = null;
         return;
       }
 
@@ -225,6 +237,9 @@ export function useCalendarManipulation(options: UseCalendarManipulationOptions)
   useEffect(
     () => () => {
       cancelAnimationFrame(frame.current);
+      active.current = null;
+      releaseActivity.current?.();
+      releaseActivity.current = null;
     },
     [],
   );

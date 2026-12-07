@@ -1,12 +1,9 @@
 import { Button } from "../../../../design-system/components";
 import { calendarDateToLocalDate, isSameDay } from "../../../../shared/calendarDate";
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
-import {
-  formatClockMinute,
-  formatClockTime,
-  fullDateFormatter,
-  shortDateFormatter,
-} from "../../../../shared/formatters";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
+import { formatClockMinute, formatClockTime } from "../../../../shared/formatters";
+import { formatLocalDate } from "../../../../shared/dateFormat";
 import type { TimeFormat } from "../../../../shared/formatters";
 import { addCalendarDays } from "../../../events/utils/eventDate";
 import type { CalendarManipulationState } from "../../hooks/useCalendarManipulation";
@@ -20,26 +17,42 @@ interface CalendarManipulationFeedbackProps {
   onDismiss: () => void;
 }
 
-function describeAllDay(first: Date, last: Date): string {
+function describeAllDay(
+  first: Date,
+  last: Date,
+  dateFormat: ReturnType<typeof useDateFormat>,
+): string {
   const range =
-    first < last ? shortDateFormatter.formatRange(first, last) : shortDateFormatter.format(first);
+    first < last
+      ? `${formatLocalDate(first, dateFormat)} – ${formatLocalDate(last, dateFormat)}`
+      : formatLocalDate(first, dateFormat);
 
   return `${range} · All day`;
 }
 
-function describeTimed(start: Date, end: Date, format: TimeFormat): string {
-  const first = `${shortDateFormatter.format(start)}, ${formatClockTime(start, format)}`;
+function describeTimed(
+  start: Date,
+  end: Date,
+  format: TimeFormat,
+  dateFormat: ReturnType<typeof useDateFormat>,
+): string {
+  const first = `${formatLocalDate(start, dateFormat)}, ${formatClockTime(start, format)}`;
 
   return isSameDay(start, end)
-    ? `${fullDateFormatter.format(start)}, ${formatClockTime(start, format)} – ${formatClockTime(end, format)}`
-    : `${first} – ${shortDateFormatter.format(end)}, ${formatClockTime(end, format)}`;
+    ? `${formatLocalDate(start, dateFormat)}, ${formatClockTime(start, format)} – ${formatClockTime(end, format)}`
+    : `${first} – ${formatLocalDate(end, dateFormat)}, ${formatClockTime(end, format)}`;
 }
 
-function describeSelection(selection: CalendarSelection, format: TimeFormat): string {
+function describeSelection(
+  selection: CalendarSelection,
+  format: TimeFormat,
+  dateFormat: ReturnType<typeof useDateFormat>,
+): string {
   if (selection.kind === "all-day") {
     return describeAllDay(
       calendarDateToLocalDate(selection.startDate),
       calendarDateToLocalDate(addCalendarDays(selection.endDateExclusive, -1)),
+      dateFormat,
     );
   }
 
@@ -50,19 +63,20 @@ function describeSelection(selection: CalendarSelection, format: TimeFormat): st
     return times;
   }
 
-  return `${shortDateFormatter.format(calendarDateToLocalDate(start.date))}, ${formatClockMinute(start.minute, format)} – ${shortDateFormatter.format(calendarDateToLocalDate(end.date))}, ${formatClockMinute(end.minute, format)}`;
+  return `${formatLocalDate(calendarDateToLocalDate(start.date), dateFormat)}, ${formatClockMinute(start.minute, format)} – ${formatLocalDate(calendarDateToLocalDate(end.date), dateFormat)}, ${formatClockMinute(end.minute, format)}`;
 }
 
 function describe(
   { preview, selection, invalid }: CalendarManipulationState,
   format: TimeFormat,
+  dateFormat: ReturnType<typeof useDateFormat>,
 ): string {
   if (invalid) {
     return "Can’t drop here";
   }
 
   if (selection) {
-    return describeSelection(selection, format);
+    return describeSelection(selection, format, dateFormat);
   }
 
   if (!preview) {
@@ -73,10 +87,11 @@ function describe(
     return describeAllDay(
       calendarDateToLocalDate(preview.startsAt),
       calendarDateToLocalDate(addCalendarDays(preview.endsAt, -1)),
+      dateFormat,
     );
   }
 
-  return describeTimed(new Date(preview.startsAt), new Date(preview.endsAt), format);
+  return describeTimed(new Date(preview.startsAt), new Date(preview.endsAt), format, dateFormat);
 }
 
 export function CalendarManipulationFeedback({
@@ -86,6 +101,7 @@ export function CalendarManipulationFeedback({
   onDismiss,
 }: CalendarManipulationFeedbackProps) {
   const timeFormat = useTimeFormat();
+  const dateFormat = useDateFormat();
 
   if (!manipulation && !notice) {
     return null;
@@ -98,7 +114,7 @@ export function CalendarManipulationFeedback({
       aria-hidden={manipulation ? true : undefined}
     >
       <span className="min-w-0">
-        {manipulation ? describe(manipulation, timeFormat) : notice?.message}
+        {manipulation ? describe(manipulation, timeFormat, dateFormat) : notice?.message}
       </span>
       {!manipulation && notice?.undo && (
         <Button size="compact" variant="neutral" onClick={onUndo}>

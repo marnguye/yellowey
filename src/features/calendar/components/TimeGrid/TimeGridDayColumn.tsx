@@ -2,7 +2,8 @@ import type { MouseEvent } from "react";
 
 import { getDateKey, isSameDay, isWeekend } from "../../../../shared/calendarDate";
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
-import { formatClockMinute, fullDateFormatter } from "../../../../shared/formatters";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
+import { formatClockMinute, formatFullCalendarDate } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getSelectionSegment } from "../../utils/calendarSelection";
 import type { CalendarSelection, TimedCalendarSelection } from "../../utils/calendarSelection";
@@ -52,6 +53,7 @@ export function TimeGridDayColumn({
   resizeEventId,
 }: TimeGridDayColumnProps) {
   const timeFormat = useTimeFormat();
+  const dateFormat = useDateFormat();
   const dateKey = getDateKey(date);
   const slotSegment = slot ? getSelectionSegment(slot, dateKey) : null;
 
@@ -86,7 +88,7 @@ export function TimeGridDayColumn({
           type="button"
           className="absolute inset-x-0.5 z-[2] cursor-pointer overflow-hidden rounded-sm border border-transparent bg-accent px-1 text-left text-xs font-semibold text-accent-foreground"
           style={slotStyle}
-          aria-label={`New event on ${fullDateFormatter.format(date)} at ${formatClockMinute(slotSegment.minute, timeFormat)}`}
+          aria-label={`New event on ${formatFullCalendarDate(date, dateFormat)} at ${formatClockMinute(slotSegment.minute, timeFormat)}`}
           onClick={() => onCreateEvent(date, slotSegment.minute)}
         >
           + {formatClockMinute(slotSegment.minute, timeFormat)}

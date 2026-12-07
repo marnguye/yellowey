@@ -2,20 +2,17 @@ import { CalendarDays, Clock } from "lucide-react";
 
 import { calendarDateToLocalDate, getDateKey, isSameDay } from "../../../../shared/calendarDate";
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
+import { formatLocalDate } from "../../../../shared/dateFormat";
 import { formatClockTime } from "../../../../shared/formatters";
 import type { CalendarEvent } from "../../event.types";
 import { addCalendarDays } from "../../utils/eventDate";
 import { getEventStart } from "../../utils/eventRange";
 import { EventPropertyRow } from "./EventPropertyRow";
 
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
 export function EventDetailsTime({ event }: { event: CalendarEvent }) {
   const timeFormat = useTimeFormat();
+  const dateFormat = useDateFormat();
   const start = getEventStart(event);
   const end = event.allDay
     ? calendarDateToLocalDate(addCalendarDays(event.endsAt, -1))
@@ -36,11 +33,11 @@ export function EventDetailsTime({ event }: { event: CalendarEvent }) {
       )}
       <span className="text-secondary">
         {event.allDay && "All day, "}
-        <time dateTime={getDateKey(start)}>{dateFormatter.format(start)}</time>
+        <time dateTime={getDateKey(start)}>{formatLocalDate(start, dateFormat)}</time>
         {!sameDay && (
           <>
             {" – "}
-            <time dateTime={getDateKey(end)}>{dateFormatter.format(end)}</time>
+            <time dateTime={getDateKey(end)}>{formatLocalDate(end, dateFormat)}</time>
           </>
         )}
       </span>

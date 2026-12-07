@@ -4,7 +4,7 @@ import { clampSidebarWidth, loadSidebarLayout, saveSidebarLayout } from "./sideb
 
 import type { SidebarSection } from "./sidebarLayout";
 
-export type SidebarPanel = "calendar" | "shortcuts" | "settings";
+export type SidebarPanel = "calendar" | "shortcuts" | "settings" | "changelog";
 
 export function useSidebarLayout(compact = false) {
   const [layout, setLayout] = useState(loadSidebarLayout);

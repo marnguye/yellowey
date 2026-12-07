@@ -5,6 +5,7 @@ import type { EventRepository } from "../repositories/eventRepository";
 
 import { errorMessage } from "../utils/errorMessage";
 import { validateEvent } from "../utils/eventValidation";
+import { applicationOperationLock } from "../../../shared/applicationOperationLock";
 
 type LoadState =
   { status: "loading" } | { status: "ready" } | { status: "failed"; message: string };
@@ -13,10 +14,22 @@ export function useCalendarEvents(repository: EventRepository) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const pendingOperations = useRef(0);
+
+  const isBusy = useCallback(() => pendingOperations.current > 0, []);
 
   const enqueue = useCallback(<T>(operation: () => Promise<T>): Promise<T> => {
-    const result = queue.current.then(operation);
+    pendingOperations.current += 1;
+    const previous = queue.current;
+
+    const result = applicationOperationLock
+      .run(() => previous.then(operation))
+      .finally(() => {
+        pendingOperations.current -= 1;
+      });
+
     queue.current = result.catch(() => undefined);
+
     return result;
   }, []);
 
@@ -72,5 +85,13 @@ export function useCalendarEvents(repository: EventRepository) {
     [enqueue, repository],
   );
 
-  return { events, loadState, retry, createEvent, updateEvent, deleteEvent };
+  return {
+    events,
+    loadState,
+    retry,
+    createEvent,
+    updateEvent,
+    deleteEvent,
+    isBusy,
+  };
 }

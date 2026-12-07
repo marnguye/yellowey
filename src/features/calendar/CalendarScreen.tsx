@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useApplicationCommands } from "../../app/commands/useApplicationCommands";
 import {
   formatApplicationShortcut,
   isApplePlatform,
@@ -15,19 +14,20 @@ import { useCompactLayout } from "../../shared/useCompactLayout";
 import { useCalendarEvents } from "../events/hooks/useCalendarEvents";
 import { useEventOverlay } from "../events/hooks/useEventOverlay";
 import type { EventRepository } from "../events/repositories/eventRepository";
-import { CalendarCommandLine } from "./components/CalendarCommandLine/CalendarCommandLine";
 import { CalendarEventOverlay } from "./components/CalendarEventOverlay/CalendarEventOverlay";
 import { CalendarPanelContent } from "./components/CalendarPanels/CalendarPanelContent";
 import { CalendarSidebarPanels } from "./components/CalendarPanels/CalendarSidebarPanels";
-import { CalendarStatusBar } from "./components/CalendarStatusBar/CalendarStatusBar";
 import { CalendarToolbar } from "./components/CalendarToolbar/CalendarToolbar";
 import { CalendarWorkspace } from "./components/CalendarWorkspace/CalendarWorkspace";
+import { CalendarScreenStatusbar } from "./components/CalendarScreenStatusbar";
 import { useCalendarCommands } from "./hooks/useCalendarCommands";
 import { useCalendarEventActions } from "./hooks/useCalendarEventActions";
 import { useCalendarManipulation } from "./hooks/useCalendarManipulation";
 import { useCalendarNavigation } from "./hooks/useCalendarNavigation";
 import { useCalendarTouch } from "./hooks/useCalendarTouch";
 import { useEventReschedule } from "./hooks/useEventReschedule";
+import { useCalendarUpdateSafety } from "./hooks/useCalendarUpdateSafety";
+import { useCalendarApplicationCommands } from "./hooks/useCalendarApplicationCommands";
 import { selectionToDraft } from "./utils/calendarSelection";
 import { getViewCommand } from "./utils/calendarViews";
 import { CalendarVisibleHoursProvider } from "./context/calendarVisibleHoursContext";
@@ -66,6 +66,7 @@ function CalendarScreenContent({ repository }: { repository: EventRepository }) 
     },
   });
   const manipulating = Boolean(manipulation.state);
+  useCalendarUpdateSafety({ overlay, store, reschedule, manipulating });
   const sidebarBusy = manipulating || sidebar.resizing || Boolean(reschedule.pending);
   const panelOpen = sidebar.panel !== "calendar" && (compact || !sidebar.layout.collapsed);
 
@@ -97,7 +98,7 @@ function CalendarScreenContent({ repository }: { repository: EventRepository }) 
     onDrag: dragEnabled ? manipulation.onDrag : undefined,
   });
 
-  useApplicationCommands(run);
+  useCalendarApplicationCommands(run);
   usePanelFocusRestore(sidebar.panel);
 
   useEffect(() => update({ lastView: view }), [update, view]);
@@ -174,17 +175,9 @@ function CalendarScreenContent({ repository }: { repository: EventRepository }) 
         }
         statusbarActive={statusbarActive}
         statusbar={
-          <CalendarStatusBar
+          <CalendarScreenStatusbar
             vimEnabled={vimEnabled}
-            mode={keyboard.mode}
-            pending={keyboard.pending}
-            eventFocus={keyboard.eventFocusScope}
-            commandLine={
-              <CalendarCommandLine
-                onExecute={keyboard.commandLine.execute}
-                onCancel={keyboard.commandLine.cancel}
-              />
-            }
+            keyboard={keyboard}
             onToggleVim={() => update({ vimEnabled: !vimEnabled })}
           />
         }

@@ -1,6 +1,7 @@
 import type { CalendarEvent } from "../../../events/event.types";
 
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { formatEventRange } from "./timelineFormat";
 
 interface TimelineEventProps {
@@ -12,6 +13,7 @@ interface TimelineEventProps {
 
 export function TimelineEvent({ event, occurrenceDate, selected, onSelect }: TimelineEventProps) {
   const timeFormat = useTimeFormat();
+  const dateFormat = useDateFormat();
 
   return (
     <button
@@ -31,7 +33,7 @@ export function TimelineEvent({ event, occurrenceDate, selected, onSelect }: Tim
         </span>
 
         <span className="truncate text-xs tabular-nums text-secondary">
-          {formatEventRange(event, timeFormat)}
+          {formatEventRange(event, timeFormat, dateFormat)}
         </span>
       </span>
     </button>

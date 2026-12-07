@@ -8,7 +8,11 @@ vi.mock("../../platform/tauri/appInfo", () => ({ getAppInfo: vi.fn() }));
 beforeEach(() => vi.resetAllMocks());
 
 it("shows name and version returned by the native application", async () => {
-  vi.mocked(getAppInfo).mockResolvedValue({ name: "Yellowey", version: "0.1.0" });
+  vi.mocked(getAppInfo).mockResolvedValue({
+    name: "Yellowey",
+    version: "0.1.0",
+    platform: "other",
+  });
 
   render(<ApplicationInfoScreen />);
 

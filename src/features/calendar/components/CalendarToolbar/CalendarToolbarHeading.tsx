@@ -1,4 +1,5 @@
 import { useWeekStart } from "../../../../app/preferences/useWeekStart";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { DatePicker } from "../../../../design-system/components";
 import { calendarDateToLocalDate, getDateKey } from "../../../../shared/calendarDate";
 import type { CalendarView } from "../../calendar.types";
@@ -18,6 +19,7 @@ export function CalendarToolbarHeading({
   onSelectDate,
 }: CalendarToolbarHeadingProps) {
   const weekStart = useWeekStart();
+  const dateFormat = useDateFormat();
   const label = getCalendarPeriodLabel(periodDate, view, weekStart);
 
   return (
@@ -25,6 +27,7 @@ export function CalendarToolbarHeading({
       <DatePicker
         variant="heading"
         weekStart={weekStart}
+        dateFormat={dateFormat}
         label={`${label}, go to date`}
         displayValue={label}
         value={getDateKey(selectedDate)}

@@ -76,9 +76,17 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
   fireEvent.click(screen.getByRole("switch", { name: "All day" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Starts date" }));
-  fireEvent.click(screen.getByRole("button", { name: "Friday, 4 December 2026" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Starts date date picker" })).getByRole("button", {
+      name: "Friday, 04.12.2026",
+    }),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Ends date" }));
-  fireEvent.click(screen.getByRole("button", { name: "Sunday, 6 December 2026" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Ends date date picker" })).getByRole("button", {
+      name: "Sunday, 06.12.2026",
+    }),
+  );
 
   fireEvent.change(screen.getByLabelText("Location"), {
     target: { value: "Room 4" },

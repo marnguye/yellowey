@@ -38,7 +38,9 @@ export type CommandId =
   | "sidebar.toggle"
   | "commandLine.open"
   | "help.open"
-  | "settings.open";
+  | "settings.open"
+  | "updates.check"
+  | "application.quit";
 
 export interface Command {
   label: string;

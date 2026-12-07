@@ -19,6 +19,7 @@ import { useEventFocus } from "./useEventFocus";
 import type { useEventReschedule } from "./useEventReschedule";
 import { getVisualSelection, useVisualSelection } from "./useVisualSelection";
 import { CalendarVisibleHoursContext } from "../context/calendarVisibleHoursContext";
+import { useApplicationOperationLock } from "../../../shared/useApplicationOperationLock";
 
 interface CalendarCommandsOptions {
   navigation: ReturnType<typeof useCalendarNavigation>;
@@ -47,6 +48,7 @@ export function useCalendarCommands({
   onOpenPanel,
   onClosePanel,
 }: CalendarCommandsOptions) {
+  const installationLocked = useApplicationOperationLock();
   const { vimEnabled, eventDuration, visibleHours } = usePreferences().preferences;
   const { expand } = useContext(CalendarVisibleHoursContext);
   const { selectedDate, view, selectVisibleDate } = navigation;
@@ -185,16 +187,13 @@ export function useCalendarCommands({
 
   const { pending } = useKeyboard({
     commands,
-    enabled: vimEnabled && !manipulating,
+    enabled: vimEnabled && !manipulating && !installationLocked,
     mode,
   });
 
   function run(id: CommandId) {
     const command = commands[id];
-
-    if (command && command.enabled !== false) {
-      command.execute();
-    }
+    if (!installationLocked && command && command.enabled !== false) command.execute();
   }
 
   function executeCommandLine(action: CommandLineAction) {

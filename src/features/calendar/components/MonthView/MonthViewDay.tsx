@@ -8,7 +8,8 @@ import {
   isWeekend,
 } from "../../../../shared/calendarDate";
 import { useWeekStart } from "../../../../app/preferences/useWeekStart";
-import { fullDateFormatter } from "../../../../shared/formatters";
+import { formatFullCalendarDate } from "../../../../shared/formatters";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import type { CalendarEvent } from "../../../events/event.types";
 import type { CalendarSelection } from "../../utils/calendarSelection";
 import { CalendarDraftChip } from "../CalendarDraft/CalendarDraftChip";
@@ -45,6 +46,7 @@ export function MonthViewDay({
   onKeyDown,
 }: MonthViewDayProps) {
   const weekStart = useWeekStart();
+  const dateFormat = useDateFormat();
   const selected = isSameDay(date, selectedDate);
   const today = isSameDay(date, getToday());
   const outside = !isSameMonth(date, selectedDate);
@@ -67,7 +69,7 @@ export function MonthViewDay({
       <button
         type="button"
         className="month-view__date-button group flex min-h-6 shrink-0 cursor-pointer items-center border-0 bg-transparent p-0 text-left text-primary focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        aria-label={`${fullDateFormatter.format(date)}, ${events.length} events`}
+        aria-label={`${formatFullCalendarDate(date, dateFormat)}, ${events.length} events`}
         aria-pressed={selected}
         aria-current={today ? "date" : undefined}
         data-focus-fallback
@@ -111,7 +113,7 @@ export function MonthViewDay({
           <button
             type="button"
             className="min-h-5 cursor-pointer self-start border-0 bg-transparent px-1 text-left text-xs text-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            aria-label={`${remaining} more events on ${fullDateFormatter.format(date)}`}
+            aria-label={`${remaining} more events on ${formatFullCalendarDate(date, dateFormat)}`}
             onDoubleClick={(click) => click.stopPropagation()}
             onClick={() => {
               onSelectDate(date);

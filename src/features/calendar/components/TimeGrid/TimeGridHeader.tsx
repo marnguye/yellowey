@@ -1,5 +1,6 @@
 import { getDateKey, isSameDay } from "../../../../shared/calendarDate";
-import { fullDateFormatter } from "../../../../shared/formatters";
+import { formatFullCalendarDate } from "../../../../shared/formatters";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { WEEKDAYS } from "../../../../shared/weekdays";
 
 interface TimeGridHeaderProps {
@@ -10,6 +11,7 @@ interface TimeGridHeaderProps {
 }
 
 export function TimeGridHeader({ days, now, selectedDate, onSelectDate }: TimeGridHeaderProps) {
+  const dateFormat = useDateFormat();
   return (
     <div className="time-grid__header-days">
       {days.map((date) => (
@@ -20,7 +22,7 @@ export function TimeGridHeader({ days, now, selectedDate, onSelectDate }: TimeGr
           data-focus-fallback
           data-today={isSameDay(date, now)}
           aria-pressed={isSameDay(date, selectedDate)}
-          aria-label={fullDateFormatter.format(date)}
+          aria-label={formatFullCalendarDate(date, dateFormat)}
           onClick={() => onSelectDate(date)}
         >
           <span className="text-xs text-secondary group-data-[today=true]:font-semibold group-data-[today=true]:text-primary">

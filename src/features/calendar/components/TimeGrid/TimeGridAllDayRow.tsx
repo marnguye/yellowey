@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
-import { fullDateFormatter } from "../../../../shared/formatters";
+import { formatFullCalendarDate } from "../../../../shared/formatters";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getEventsForDay } from "../../../events/utils/eventRange";
 import { getDateKey } from "../../../../shared/calendarDate";
@@ -23,6 +24,7 @@ export function TimeGridAllDayRow({
   selectedEventId,
   onSelectEvent,
 }: TimeGridAllDayRowProps) {
+  const dateFormat = useDateFormat();
   const active = useCalendarDraft(selection);
   const allDay = useMemo(
     () => days.map((date) => getEventsForDay(events, date).filter((event) => event.allDay)),
@@ -38,7 +40,7 @@ export function TimeGridAllDayRow({
           role="group"
           data-gesture="allday"
           data-date={getDateKey(date)}
-          aria-label={`All-day events for ${fullDateFormatter.format(date)}`}
+          aria-label={`All-day events for ${formatFullCalendarDate(date, dateFormat)}`}
         >
           {active?.kind === "all-day" && (
             <CalendarDraftChip selection={active} date={getDateKey(date)} editing={!selection} />

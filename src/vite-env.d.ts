@@ -1,1 +1,4 @@
 /// <reference types="vite/client" />
+declare module "virtual:yellowey-changelog" {
+  export const changelog: readonly import("./features/changelog/changelog.types").ChangelogRelease[];
+}

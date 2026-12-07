@@ -7,6 +7,7 @@ import type {
   EventOverlayState,
   OpenEventOverlayState,
 } from "../eventOverlay.types";
+import { applicationOperationLock } from "../../../shared/applicationOperationLock";
 
 export function useEventOverlay() {
   const [state, setState] = useState<EventOverlayState>({ mode: "closed" });
@@ -15,7 +16,7 @@ export function useEventOverlay() {
   const editing = state.mode === "create" || state.mode === "edit";
 
   const open = useCallback((next: OpenEventOverlayState) => {
-    if (!busyRef.current) {
+    if (!busyRef.current && !applicationOperationLock.isLocked()) {
       setState(next);
     }
   }, []);

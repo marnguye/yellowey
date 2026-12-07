@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { CalendarEvent } from "../../../events/event.types";
 import { eventOccursOnDate, getEventStart } from "../../../events/utils/eventRange";
 import { TimelineEvent } from "./TimelineEvent";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 
 import { groupTimelineEvents } from "./timelineEvents";
 import { formatTimelineDay } from "./timelineFormat";
@@ -25,6 +26,7 @@ export function Timeline({
   showHeading = true,
 }: TimelineProps) {
   const groups = useMemo(() => groupTimelineEvents(events, selectedDate), [events, selectedDate]);
+  const dateFormat = useDateFormat();
 
   return (
     <section
@@ -40,7 +42,7 @@ export function Timeline({
           {groups.map((group) => (
             <section key={group.key}>
               <h3 className="m-0 mb-1 px-1 text-xs font-medium text-secondary">
-                {formatTimelineDay(group.date)}
+                {formatTimelineDay(group.date, undefined, dateFormat)}
               </h3>
 
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0">

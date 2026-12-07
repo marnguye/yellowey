@@ -9,9 +9,11 @@ import { SettingsAbout } from "./SettingsAbout";
 import { SettingsField } from "./SettingsField";
 import { SettingsSection } from "./SettingsSection";
 import { SettingsVisibleHours } from "./SettingsVisibleHours";
+import { SettingsUpdates } from "./SettingsUpdates";
 
 import {
   DURATION_OPTIONS,
+  DATE_FORMAT_OPTIONS,
   FIRST_DAY_OPTIONS,
   STARTUP_VIEW_OPTIONS,
   TIME_FORMAT_OPTIONS,
@@ -24,9 +26,10 @@ import "./SettingsPanel.css";
 interface SettingsPanelProps {
   onBack: () => void;
   onOpenShortcuts: () => void;
+  onOpenChangelog: () => void;
 }
 
-export function SettingsPanel({ onBack, onOpenShortcuts }: SettingsPanelProps) {
+export function SettingsPanel({ onBack, onOpenShortcuts, onOpenChangelog }: SettingsPanelProps) {
   const { preferences, update } = usePreferences();
 
   return (
@@ -62,6 +65,16 @@ export function SettingsPanel({ onBack, onOpenShortcuts }: SettingsPanelProps) {
               value={preferences.firstDayOfWeek}
               options={FIRST_DAY_OPTIONS}
               onChange={(firstDayOfWeek) => update({ firstDayOfWeek })}
+            />
+          </SettingsField>
+
+          <SettingsField label="Date format">
+            <Select
+              label="Date format"
+              size="compact"
+              value={preferences.dateFormat}
+              options={DATE_FORMAT_OPTIONS}
+              onChange={(dateFormat) => update({ dateFormat })}
             />
           </SettingsField>
 
@@ -110,8 +123,10 @@ export function SettingsPanel({ onBack, onOpenShortcuts }: SettingsPanelProps) {
           </button>
         </SettingsSection>
 
+        <SettingsUpdates />
+
         <SettingsSection title="About">
-          <SettingsAbout />
+          <SettingsAbout onOpenChangelog={onOpenChangelog} />
         </SettingsSection>
       </div>
     </section>

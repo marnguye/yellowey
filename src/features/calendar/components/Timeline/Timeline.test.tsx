@@ -35,8 +35,8 @@ it("shows ongoing all-day and timed events, sorts all-day first, and selects the
   const buttons = screen.getAllByRole("button");
   expect(buttons[0].textContent).toContain("Conference");
   expect(buttons[1].textContent).toContain("Overnight work");
-  expect(buttons[0].textContent).toContain("All day · Dec 4 – Dec 6");
-  expect(buttons[1].textContent).toContain("Dec 4 23:00 – Dec 5 02:00");
+  expect(buttons[0].textContent).toContain("All day · 04.12.2026 – 06.12.2026");
+  expect(buttons[1].textContent).toContain("04.12.2026 23:00 – 05.12.2026 02:00");
   expect(buttons.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
 
   fireEvent.click(buttons[0]);

@@ -3,6 +3,7 @@ import type { Ref } from "react";
 import { AlignLeft, CalendarDays, Clock, MapPin } from "lucide-react";
 
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { DatePicker, Switch, TimePicker } from "../../../../design-system/components";
 
@@ -35,6 +36,7 @@ export function EventEditorFields({
   onStartChange,
 }: EventEditorFieldsProps) {
   const timeFormat = useTimeFormat();
+  const dateFormat = useDateFormat();
   const weekStart = useWeekStart();
 
   return (
@@ -79,6 +81,7 @@ export function EventEditorFields({
         <div className="min-w-0">
           <DatePicker
             label="Starts date"
+            dateFormat={dateFormat}
             weekStart={weekStart}
             value={values.date}
             invalid={Boolean(error)}
@@ -92,6 +95,7 @@ export function EventEditorFields({
         <div className="min-w-0">
           <DatePicker
             label="Ends date"
+            dateFormat={dateFormat}
             weekStart={weekStart}
             value={values.endDate}
             minDate={values.date}

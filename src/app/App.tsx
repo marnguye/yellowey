@@ -8,6 +8,9 @@ import { ApplicationInfoScreen } from "../features/application-info/ApplicationI
 import { createMemoryEventRepository } from "../features/events/repositories/memoryEventRepository";
 import { tauriEventRepository } from "../platform/tauri/tauriEventRepository";
 
+import { UpdateProvider } from "./updates/updateProvider";
+import { UpdateSnackbar } from "../features/updates/UpdateSnackbar";
+
 import "../design-system/global.css";
 
 const ComponentShowcase = import.meta.env.DEV
@@ -24,7 +27,10 @@ const eventRepository =
 export default function App() {
   return (
     <PreferencesProvider>
-      <AppView />
+      <UpdateProvider>
+        <AppView />
+        <UpdateSnackbar />
+      </UpdateProvider>
     </PreferencesProvider>
   );
 }

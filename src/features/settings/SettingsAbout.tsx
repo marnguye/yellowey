@@ -6,7 +6,7 @@ import { getAppInfo } from "../../platform/tauri/appInfo";
 import type { AppInfo } from "../../platform/tauri/appInfo";
 import { REPOSITORY_URL, openRepository } from "../../platform/tauri/repository";
 
-export function SettingsAbout() {
+export function SettingsAbout({ onOpenChangelog }: { onOpenChangelog: () => void }) {
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -55,6 +55,18 @@ export function SettingsAbout() {
 
         <ArrowUpRight className="size-icon-sm shrink-0 text-secondary" aria-hidden="true" />
       </a>
+
+      <button
+        id="settings-changelog-action"
+        type="button"
+        className="settings-action"
+        onClick={onOpenChangelog}
+      >
+        <span>Changelog</span>
+        <span className="text-secondary" aria-hidden="true">
+          ›
+        </span>
+      </button>
     </div>
   );
 }

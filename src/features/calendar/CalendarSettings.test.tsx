@@ -110,6 +110,26 @@ describe("sidebar panels", () => {
     expect(screen.getByRole("region", { name: "Mini calendar" })).toBeTruthy();
   });
 
+  it("persists date format immediately and displays it in event dates", async () => {
+    await setup();
+    fireEvent.click(within(nav()).getByRole("button", { name: "Settings" }));
+    await choose("Date format", "YYYY-MM-DD");
+    expect(stored().dateFormat).toBe("YYYY-MM-DD");
+    fireEvent.click(screen.getByRole("button", { name: "Back to calendar" }));
+    press("a");
+    expect(screen.getByRole("button", { name: "Starts date" }).textContent).toContain("2026-12-07");
+  });
+
+  it("opens changelog from About and returns to Settings", async () => {
+    await setup();
+    fireEvent.click(within(nav()).getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Changelog" }));
+    expect(screen.getByRole("region", { name: "Changelog" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to settings" }));
+    expect(screen.getByRole("region", { name: "Settings" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.id).toBe("settings-changelog-action"));
+  });
+
   it("expands a collapsed desktop sidebar when a panel opens", async () => {
     localStorage.setItem("yellowey.sidebar.v1", JSON.stringify({ collapsed: true, width: 300 }));
     await setup();

@@ -46,7 +46,11 @@ export function CalendarSidebarFooter({
           size="compact"
           aria-label={item.label}
           title={item.title}
-          aria-current={panel === item.panel ? "page" : undefined}
+          aria-current={
+            panel === item.panel || (panel === "changelog" && item.panel === "settings")
+              ? "page"
+              : undefined
+          }
           className={`aria-[current=page]:bg-accent-subtle aria-[current=page]:text-primary ${
             item.panel === "settings" ? "ml-auto" : ""
           }`}

@@ -1,5 +1,6 @@
 import type { SelectItem } from "../../design-system/components/Select/Select";
 import { EVENT_DURATIONS, STARTUP_VIEWS } from "../../app/preferences/preferences";
+import { DATE_FORMATS } from "../../shared/dateFormat";
 import type {
   Appearance,
   EventDuration,
@@ -23,6 +24,8 @@ export const TIME_FORMAT_OPTIONS: readonly SelectItem<TimeFormat>[] = [
   { value: "24h", label: "24-hour" },
   { value: "12h", label: "12-hour" },
 ];
+
+export const DATE_FORMAT_OPTIONS = DATE_FORMATS.map((value) => ({ value, label: value }));
 
 const STARTUP_LABELS: Record<StartupView, string> = {
   day: "Day",
