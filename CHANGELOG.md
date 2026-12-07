@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.5
+
 - **Added:** Automatic patch updates on macOS, with approval for minor and major updates.
 - **Added:** Configurable date formats, with DD.MM.YYYY as the default.
 - **Added:** In-app changelog and release notes for updates.
