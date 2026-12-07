@@ -78,10 +78,7 @@ export function TimePicker({
         format={format}
         onSelect={(next) => {
           commit(next);
-
-          if (next.split(":")[1] !== value.split(":")[1]) {
-            setOpen(false);
-          }
+          setOpen(false);
         }}
       />
     </Popover.Root>

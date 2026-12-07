@@ -53,18 +53,90 @@ describe("TimePicker", () => {
     expect(committed()).toBe("01:23");
   });
 
-  it("selects from the popover and restores focus", async () => {
+  it("selects a time and restores focus after closing", async () => {
     render(<Controlled />);
-    const trigger = screen.getByRole("button", { name: "Choose starts time" });
+
+    const trigger = screen.getByRole("button", {
+      name: "Choose starts time",
+    });
 
     fireEvent.click(trigger);
-    fireEvent.click(await screen.findByRole("button", { name: "Hour 14" }));
-    expect(committed()).toBe("14:07");
 
-    fireEvent.click(screen.getByRole("button", { name: "Minute 45" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /^14:45$/,
+      }),
+    );
+
     expect(committed()).toBe("14:45");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(trigger);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+  });
+
+  it("presents one keyboard-navigable list of time choices", async () => {
+    render(<Controlled />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose starts time" }));
+
+    expect(await screen.findByRole("group", { name: "Available times" })).toBeTruthy();
+    expect(screen.getAllByRole("group")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^\d{2}:\d{2}$/ })).toHaveLength(97);
+  });
+
+  it("preserves the current time outside quarter-hour intervals", async () => {
+    render(<Controlled />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose starts time" }));
+
+    const selected = await screen.findByRole("button", {
+      name: /^09:07$/,
+    });
+
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    expect(committed()).toBe("09:07");
+  });
+
+  it("closes the picker when selecting the current time", async () => {
+    render(<Controlled />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose starts time" }));
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /^09:07$/,
+      }),
+    );
+
+    expect(committed()).toBe("09:07");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  it("supports keyboard navigation between time options", async () => {
+    render(<Controlled />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose starts time" }));
+
+    const selected = await screen.findByRole("button", {
+      name: /^09:07$/,
+    });
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(selected);
+    });
+
+    fireEvent.keyDown(selected, { key: "ArrowDown" });
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", {
+        name: /^09:15$/,
+      }),
+    );
   });
 });
 
@@ -110,5 +182,29 @@ describe("TimePicker 12-hour presentation", () => {
     fireEvent.blur(field());
     expect(committed()).toBe("15:45");
     expect(field().value).toBe("3:45 PM");
+  });
+
+  it("selects from the single list using 12-hour labels", async () => {
+    function Twelve() {
+      const [value, setValue] = useState("09:07");
+
+      return (
+        <>
+          <TimePicker label="Starts time" value={value} format="12h" onChange={setValue} />
+          <output>{value}</output>
+        </>
+      );
+    }
+
+    render(<Twelve />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose starts time" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^12:15 PM$/ }));
+
+    expect(committed()).toBe("12:15");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Choose starts time" }),
+      ),
+    );
   });
 });
