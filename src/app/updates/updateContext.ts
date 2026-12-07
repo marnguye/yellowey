@@ -1,0 +1,27 @@
+import { createContext } from "react";
+
+import type { UpdateState } from "./update.types";
+
+export interface UpdateController {
+  supported: boolean;
+  state: UpdateState;
+  dismissed: boolean;
+  check: () => Promise<void>;
+  download: () => Promise<void>;
+  install: () => Promise<boolean>;
+  registerInstallSafety: (guard: () => (() => void) | null) => () => void;
+  requestQuit: () => Promise<void>;
+  dismiss: () => void;
+}
+
+export const UpdateContext = createContext<UpdateController>({
+  supported: false,
+  state: { status: "idle" },
+  dismissed: false,
+  check: () => Promise.resolve(),
+  download: () => Promise.resolve(),
+  install: () => Promise.resolve(false),
+  registerInstallSafety: () => () => undefined,
+  requestQuit: () => Promise.resolve(),
+  dismiss: () => undefined,
+});

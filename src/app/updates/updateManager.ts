@@ -1,0 +1,210 @@
+import { classifyUpdate, shouldDownloadAutomatically } from "./updatePolicy";
+import type { UpdateBackend, UpdateCandidate, UpdateInfo, UpdateState } from "./update.types";
+
+type Listener = () => void;
+type ReleaseLock = () => void;
+
+export function createUpdateManager(backend: UpdateBackend) {
+  let state: UpdateState = { status: "idle" };
+  let candidate: UpdateCandidate | null = null;
+  let automaticDownload = false;
+  let busy = false;
+  let generation = 0;
+  let activeWork: Promise<unknown> = Promise.resolve();
+  const listeners = new Set<Listener>();
+
+  function publish(next: UpdateState) {
+    state = next;
+    for (const listener of listeners) listener();
+  }
+
+  async function releaseCandidate() {
+    const previous = candidate;
+    candidate = null;
+    automaticDownload = false;
+    if (previous) await previous.dispose();
+  }
+
+  async function discardCandidate() {
+    try {
+      await releaseCandidate();
+    } catch {
+      candidate = null;
+    }
+  }
+
+  async function downloadCandidate(update: UpdateInfo, isAutomatic: boolean) {
+    if (!candidate) return;
+    const current = candidate;
+    automaticDownload = isAutomatic;
+    publish({ status: "downloading", update, progress: { type: "indeterminate" } });
+
+    try {
+      await current.download((progress) => {
+        if (candidate === current && state.status === "downloading") {
+          publish({ status: "downloading", update, progress });
+        }
+      });
+      if (candidate === current) publish({ status: "ready", update });
+    } catch {
+      await discardCandidate();
+      publish({
+        status: "error",
+        operation: "download",
+        message: "Unable to download the update. Try again later.",
+      });
+    }
+  }
+
+  async function performCheck(automaticPatchUpdates: () => boolean) {
+    if (busy || state.status === "ready" || state.status === "installed") return;
+    busy = true;
+    const request = ++generation;
+    publish({ status: "checking" });
+
+    try {
+      await discardCandidate();
+      const next = await backend.check();
+      if (request !== generation) {
+        await next?.dispose().catch(() => undefined);
+        return;
+      }
+      candidate = next;
+      if (!next) {
+        publish({ status: "upToDate" });
+        return;
+      }
+
+      const kind = classifyUpdate(next.currentVersion, next.version);
+      if (!kind) {
+        await discardCandidate();
+        publish({ status: "upToDate" });
+        return;
+      }
+
+      const update: UpdateInfo = {
+        currentVersion: next.currentVersion,
+        version: next.version,
+        notes: next.notes,
+        kind,
+      };
+
+      if (shouldDownloadAutomatically(kind, automaticPatchUpdates())) {
+        await downloadCandidate(update, true);
+      } else {
+        publish({ status: "available", update });
+      }
+    } catch {
+      await discardCandidate();
+      if (request === generation) {
+        publish({
+          status: "error",
+          operation: "check",
+          message: "Unable to check for updates. Try again later.",
+        });
+      }
+    } finally {
+      if (request === generation) busy = false;
+    }
+  }
+
+  async function performDownload() {
+    if (busy || state.status !== "available" || !candidate) return;
+    busy = true;
+    try {
+      await downloadCandidate(state.update, false);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function performInstall(
+    acquireLock: () => ReleaseLock | null,
+    automatic = false,
+    automaticPatchUpdates: () => boolean = () => true,
+  ) {
+    if (busy || !candidate || state.status !== "ready") return false;
+    if (automatic && (!isAutomaticPatchReady() || !automaticPatchUpdates())) return false;
+    const release = acquireLock();
+    if (!release) return false;
+    busy = true;
+    const current = candidate;
+    const update = state.update;
+    publish({ status: "installing", update });
+
+    try {
+      await current.install();
+      publish({ status: "installed", update });
+      await discardCandidate();
+      return true;
+    } catch {
+      await discardCandidate();
+      publish({
+        status: "error",
+        operation: "install",
+        message: "Unable to install the update. Try again later.",
+      });
+      return false;
+    } finally {
+      busy = false;
+      release();
+    }
+  }
+
+  function isAutomaticPatchReady() {
+    return automaticDownload && state.status === "ready" && state.update.kind === "patch";
+  }
+
+  function check(automaticPatchUpdates: () => boolean) {
+    if (busy || state.status === "ready" || state.status === "installed") {
+      return Promise.resolve();
+    }
+    const operation = performCheck(automaticPatchUpdates);
+    activeWork = operation.catch(() => undefined);
+    return operation;
+  }
+
+  function download() {
+    if (busy || state.status !== "available" || !candidate) return Promise.resolve();
+    const operation = performDownload();
+    activeWork = operation.catch(() => undefined);
+    return operation;
+  }
+
+  function install(
+    acquireLock: () => ReleaseLock | null,
+    automatic = false,
+    automaticPatchUpdates: () => boolean = () => true,
+  ) {
+    if (busy || !candidate || state.status !== "ready") return Promise.resolve(false);
+    if (automatic && (!isAutomaticPatchReady() || !automaticPatchUpdates())) {
+      return Promise.resolve(false);
+    }
+    const operation = performInstall(acquireLock, automatic, automaticPatchUpdates);
+    activeWork = operation.catch(() => undefined);
+    return operation;
+  }
+
+  async function dispose() {
+    generation += 1;
+    await activeWork;
+    await discardCandidate();
+    busy = false;
+    listeners.clear();
+  }
+
+  return {
+    getSnapshot: () => state,
+    subscribe(listener: Listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    check,
+    download,
+    install,
+    isAutomaticPatchReady,
+    dispose,
+  };
+}
+
+export type UpdateManager = ReturnType<typeof createUpdateManager>;

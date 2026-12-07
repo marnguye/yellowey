@@ -1,0 +1,259 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { createUpdateManager } from "./updateManager";
+import type { UpdateCandidate } from "./update.types";
+
+function createCandidate(version: string): UpdateCandidate {
+  return {
+    currentVersion: "0.1.5",
+    version,
+    notes: null,
+    download: vi.fn(() => Promise.resolve()),
+    install: vi.fn(() => Promise.resolve()),
+    dispose: vi.fn(() => Promise.resolve()),
+  };
+}
+
+describe("updateManager", () => {
+  it("reports when no update is available", async () => {
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(null),
+    });
+
+    await manager.check(() => true);
+
+    expect(manager.getSnapshot()).toEqual({
+      status: "upToDate",
+    });
+  });
+
+  it("downloads patches automatically", async () => {
+    const candidate = createCandidate("0.1.6");
+
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    expect(candidate.download).toHaveBeenCalledOnce();
+    expect(candidate.install).not.toHaveBeenCalled();
+    expect(manager.getSnapshot().status).toBe("ready");
+  });
+
+  it.each(["0.2.0", "1.0.0"])("requires approval for %s", async (version) => {
+    const candidate = createCandidate(version);
+
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    expect(candidate.download).not.toHaveBeenCalled();
+    expect(manager.getSnapshot().status).toBe("available");
+
+    await manager.download();
+
+    expect(candidate.download).toHaveBeenCalledOnce();
+    expect(manager.getSnapshot().status).toBe("ready");
+  });
+
+  it("respects disabled automatic patch updates", async () => {
+    const candidate = createCandidate("0.1.6");
+
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => false);
+
+    expect(candidate.download).not.toHaveBeenCalled();
+    expect(manager.getSnapshot().status).toBe("available");
+  });
+
+  it("rechecks the automatic patch preference before installation", async () => {
+    const candidate = createCandidate("0.1.6");
+    const manager = createUpdateManager({ check: () => Promise.resolve(candidate) });
+    let enabled = true;
+
+    await manager.check(() => enabled);
+    enabled = false;
+
+    expect(
+      await manager.install(
+        () => () => undefined,
+        true,
+        () => enabled,
+      ),
+    ).toBe(false);
+    expect(candidate.install).not.toHaveBeenCalled();
+    expect(manager.getSnapshot().status).toBe("ready");
+  });
+
+  it("keeps manual patch installation available when automatic patches are disabled", async () => {
+    const candidate = createCandidate("0.1.6");
+    const manager = createUpdateManager({ check: () => Promise.resolve(candidate) });
+
+    await manager.check(() => true);
+
+    expect(
+      await manager.install(
+        () => () => undefined,
+        true,
+        () => false,
+      ),
+    ).toBe(false);
+    expect(await manager.install(() => () => undefined)).toBe(true);
+    expect(candidate.install).toHaveBeenCalledOnce();
+  });
+
+  it("releases unsupported versions", async () => {
+    const candidate = createCandidate("0.2.0-beta.1");
+
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    expect(candidate.dispose).toHaveBeenCalledOnce();
+    expect(candidate.download).not.toHaveBeenCalled();
+    expect(manager.getSnapshot().status).toBe("upToDate");
+  });
+
+  it("prevents concurrent checks", async () => {
+    const check = vi.fn(() => Promise.resolve(null));
+    const manager = createUpdateManager({ check });
+
+    await Promise.all([manager.check(() => true), manager.check(() => true)]);
+
+    expect(check).toHaveBeenCalledOnce();
+  });
+
+  it("handles check failures", async () => {
+    const manager = createUpdateManager({
+      check: () => Promise.reject(new Error("offline")),
+    });
+
+    await manager.check(() => true);
+
+    expect(manager.getSnapshot()).toMatchObject({
+      status: "error",
+      operation: "check",
+    });
+  });
+
+  it("handles download failures", async () => {
+    const candidate = createCandidate("0.1.6");
+
+    candidate.download = vi.fn(() => Promise.reject(new Error("network error")));
+
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    expect(candidate.dispose).toHaveBeenCalledOnce();
+
+    expect(manager.getSnapshot()).toMatchObject({
+      status: "error",
+      operation: "download",
+    });
+  });
+
+  it("preserves an already downloaded update", async () => {
+    const candidate = createCandidate("0.1.6");
+    const check = vi.fn(() => Promise.resolve(candidate));
+
+    const manager = createUpdateManager({ check });
+
+    await manager.check(() => true);
+    await manager.check(() => true);
+
+    expect(check).toHaveBeenCalledOnce();
+    expect(candidate.download).toHaveBeenCalledOnce();
+  });
+
+  it("notifies subscribers about state changes", async () => {
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(null),
+    });
+
+    const listener = vi.fn();
+    const unsubscribe = manager.subscribe(listener);
+
+    await manager.check(() => true);
+
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+
+    await manager.check(() => true);
+
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("installs a downloaded update when safe", async () => {
+    const candidate = createCandidate("0.1.6");
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    expect(await manager.install(() => () => undefined)).toBe(true);
+    expect(candidate.install).toHaveBeenCalledOnce();
+    expect(candidate.dispose).toHaveBeenCalledOnce();
+    expect(manager.getSnapshot().status).toBe("installed");
+  });
+
+  it("preserves a downloaded update when installation is unsafe", async () => {
+    const candidate = createCandidate("0.1.6");
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    expect(await manager.install(() => null)).toBe(false);
+    expect(candidate.install).not.toHaveBeenCalled();
+    expect(manager.getSnapshot().status).toBe("ready");
+  });
+
+  it("prevents concurrent installations", async () => {
+    const candidate = createCandidate("0.1.6");
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    await Promise.all([
+      manager.install(() => () => undefined),
+      manager.install(() => () => undefined),
+    ]);
+
+    expect(candidate.install).toHaveBeenCalledOnce();
+  });
+
+  it("handles installation failures", async () => {
+    const candidate = createCandidate("0.1.6");
+
+    candidate.install = vi.fn(() => Promise.reject(new Error("installation failed")));
+
+    const manager = createUpdateManager({
+      check: () => Promise.resolve(candidate),
+    });
+
+    await manager.check(() => true);
+
+    expect(await manager.install(() => () => undefined)).toBe(false);
+
+    expect(manager.getSnapshot()).toMatchObject({
+      status: "error",
+      operation: "install",
+    });
+  });
+});
