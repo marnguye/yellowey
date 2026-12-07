@@ -40,6 +40,9 @@ it.each([
     `## ${version} - 2026-12-07`,
   );
   expect(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain(
+    "## 0.1.4\n\n- **Fixed:** Existing bug.",
+  );
+  expect(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain(
     "## Unreleased\n\n## ",
   );
   expect(fs.readFileSync(path.join(root, "src-tauri/Cargo.lock"), "utf8")).toContain(

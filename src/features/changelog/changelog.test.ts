@@ -16,7 +16,7 @@ it("parses CRLF, empty Unreleased and optional historical dates deterministicall
 
 it("extracts only selected release entries", () => {
   expect(releaseNotes(parseChangelog(source), "0.2.0")).toBe("- **Added:** A feature.");
-  expect(() => releaseNotes(parseChangelog(source), "0.1.4")).toThrow("requires a valid date");
+  expect(releaseNotes(parseChangelog(source), "0.1.4")).toBe("- **Fixed:** A bug.");
   expect(() => releaseNotes(parseChangelog(source), "0.1.3")).toThrow("Missing changelog section");
 });
 

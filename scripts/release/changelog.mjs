@@ -63,10 +63,10 @@ export function parseChangelog(source) {
 
 export function releaseNotes(changelog, version) {
   const release = changelog.releases.find((item) => item.version === version);
+
   if (!release) throw new Error(`Missing changelog section for ${version}.`);
   if (!release.entries.length) throw new Error(`Release ${version} has no entries.`);
-  if (!release.date || !isIsoDate(release.date))
-    throw new Error(`Release ${version} requires a valid date.`);
+
   return release.entries.map(({ type, description }) => `- **${type}:** ${description}`).join("\n");
 }
 
