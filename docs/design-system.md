@@ -12,20 +12,20 @@ Use the typed components in `src/design-system/components`. Editable fields use 
 
 ## Shared controls
 
-| Component                                        | API                                                                                                                                                                     |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`                                         | `variant` accent, neutral, quiet, danger; `size` compact, regular, touch                                                                                                |
-| `IconButton`                                     | `icon`, required `aria-label`, `size`                                                                                                                                   |
-| `Input`                                          | native input props                                                                                                                                                      |
-| `Switch`, `Checkbox`                             | Radix props, required `aria-label`                                                                                                                                      |
-| `Select`                                         | `value`, `options` (`value`, `label`, `shortcut?`, `disabled?`), `onChange`, `label`, `placeholder?`, `size` compact or regular, `disabled`, `invalid`, `showShortcuts` |
-| `DatePicker`                                     | `value`, `onChange`, `label`, `variant` field or heading, `minDate`, `maxDate`, `disabled`, `invalid`, `errorMessage`, `locale`, `weekStart`, `displayValue`            |
-| `TimePicker`                                     | `value` (`HH:mm`), `onChange`, `label`, `format` 24h or 12h, `disabled`, `invalid`                                                                                      |
-| `DropdownMenu`, `Dialog`, `Tooltip`, `Separator` | Radix wrappers                                                                                                                                                          |
+| Component                                        | API                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                                         | `variant` accent, neutral, quiet, danger; `size` compact, regular, touch                                                                                                                                                                        |
+| `IconButton`                                     | `icon`, required `aria-label`, `size`                                                                                                                                                                                                           |
+| `Input`                                          | native input props                                                                                                                                                                                                                              |
+| `Switch`, `Checkbox`                             | Radix props, required `aria-label`                                                                                                                                                                                                              |
+| `Select`                                         | `value`, `options` (`value`, `label`, `shortcut?`, `disabled?`), `onChange`, `label`, `placeholder?`, `size` compact or regular, `disabled`, `invalid`, `showShortcuts`                                                                         |
+| `DatePicker`                                     | `value` and callbacks use ISO date-only strings; `dateFormat` controls numeric display, `displayValue` preserves contextual labels; also `label`, `variant`, `minDate`, `maxDate`, `disabled`, `invalid`, `errorMessage`, `locale`, `weekStart` |
+| `TimePicker`                                     | `value` (`HH:mm`), `onChange`, `label`, `format` 24h or 12h, `disabled`, `invalid`                                                                                                                                                              |
+| `DropdownMenu`, `Dialog`, `Tooltip`, `Separator` | Radix wrappers                                                                                                                                                                                                                                  |
 
 `Select` is a Radix value listbox, not a menu. With `showShortcuts`, typing an option's shortcut while open selects it; multi-key shortcuts such as `g2` are matched within one second.
 
-`DatePicker` holds date-only values. Browsing months or years never calls `onChange`; only picking a day or Today does. The year list is limited to 60 years either side of the shown year, clipped to the constraints.
+`DatePicker` holds date-only values as ISO strings. `dateFormat` is passed by application features; design-system code does not read preferences. Browsing months or years never calls `onChange`; only picking a day or Today does. The year list is limited to 60 years either side of the shown year, clipped to the constraints.
 
 `TimePicker` accepts typed `9`, `930`, `9:30` or `09:30`, keeps any minute, and offers hour and quarter-hour columns. With `format="12h"` it shows `9:30 AM`, accepts `9:30 pm`, `9p` or `12am` (12 AM is 00:00, 12 PM is 12:00) as well as 24-hour entries, and adds an AM or PM column; the value stays `HH:mm`. Invalid input stays in the field, marks it invalid, blocks form submission and leaves the committed value alone.
 
@@ -85,3 +85,7 @@ Ordinary component layout, spacing, type, borders, colors, and states use Tailwi
 - Shortcut reference: the Shortcuts sidebar panel, generated from the binding registry and grouped by purpose. Each row is a description on the left and a `kbd` on the right; rows that apply only to Visual modes say so. Application accelerators and the command line table follow, then the note that counts apply only to motions.
 - Sidebar panels: `SidebarPanelHeader` (Back, title) is shared by Settings and Shortcuts. The footer navigation holds Calendar, Keyboard shortcuts and Settings icon buttons with a native tooltip (`title`) and `aria-current="page"` on the active one.
 - Settings: compact vertical sections (Appearance, Calendar, Keyboard, About) of a label above a `Select`, one `Switch` row and a quiet text link; no cards, dividers or uppercase headings. Every control saves on change.
+
+## Updates
+
+The update snackbar is non-modal and uses shared buttons. It appears only for approval-required minor and major releases; automatic patch downloads stay quiet. Settings owns check, download, progress, retry and explicit install actions. Release notes are rendered as plain text. The snackbar dismissal is scoped to the detected version.

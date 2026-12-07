@@ -150,23 +150,24 @@ Application accelerators are separate from modal Vim bindings and work with Vim 
 
 `app/preferences/preferences.ts` defines the typed schema and defaults; `PreferencesProvider` is the only owner. Storage is `localStorage` key `yellowey.preferences.v1`, written as `{ version: 1, ...values }`. `parsePreferences` validates each field independently and falls back to the default for a missing or invalid field; a missing, malformed or unknown-version payload and unavailable storage yield the defaults without blocking startup. Nothing is written on launch; a write happens only when a value changes. Events are never touched.
 
-| Preference       | Values                                  | Default |
-| ---------------- | --------------------------------------- | ------- |
-| `appearance`     | system, light, dark                     | system  |
-| `startupView`    | day, 2–6 days, week, month, last        | month   |
-| `lastView`       | any view (written on every view change) | month   |
-| `firstDayOfWeek` | monday, sunday                          | monday  |
-| `timeFormat`     | 24h, 12h                                | 24h     |
-| `eventDuration`  | 15, 30, 60, 90, 120 minutes             | 60      |
-| `vimEnabled`     | boolean                                 | true    |
+| Preference       | Values                                  | Default    |
+| ---------------- | --------------------------------------- | ---------- |
+| `appearance`     | system, light, dark                     | system     |
+| `startupView`    | day, 2–6 days, week, month, last        | month      |
+| `lastView`       | any view (written on every view change) | month      |
+| `firstDayOfWeek` | monday, sunday                          | monday     |
+| `timeFormat`     | 24h, 12h                                | 24h        |
+| `dateFormat`     | DD.MM.YYYY, YYYY-MM-DD                  | DD.MM.YYYY |
+| `eventDuration`  | 15, 30, 60, 90, 120 minutes             | 60         |
+| `vimEnabled`     | boolean                                 | true       |
 
 Sidebar width, collapsed state and section expansion keep their own key (`yellowey.sidebar.v1`); the selected sidebar panel is session state only. The appearance had no earlier persistent store, so there was nothing to migrate.
 
-Consumers: `useWeekStart` feeds `startOfWeek`, `getMonthDays`, `getMonthGridDays`, `getVisibleDays`, `getPeriodPages` and the date pickers (chronological day arithmetic and stored data are unchanged). `useTimeFormat` feeds `formatClockMinute` and `formatClockTime` for display only; `formatMinute` stays the 24-hour internal form value and `TimePicker` takes a `format` prop with explicit AM and PM conversion. `eventDuration` is the third argument of `createEventDraft`; selections, pasted drafts and all-day ranges are unaffected. `vimEnabled` disables the engine, drops Visual selection, event focus scope and the command line. `appearance` is applied as `data-theme` on the document root by the provider only.
+Consumers: `useWeekStart` feeds `startOfWeek`, `getMonthDays`, `getMonthGridDays`, `getVisibleDays`, `getPeriodPages` and the date pickers. `useDateFormat` drives user-facing complete dates through `shared/dateFormat.ts`; design-system date controls receive the format as a prop and never read preferences. Existing date-only preferences default missing values without a schema migration. Stored date-only values remain ISO `YYYY-MM-DD`, local date and time values remain wall-clock values, and absolute timestamps retain their timezone semantics. Formatting date-only values uses their numeric components without UTC conversion. `useTimeFormat` feeds `formatClockMinute` and `formatClockTime` for display only; `formatMinute` stays the 24-hour internal form value and `TimePicker` takes a `format` prop with explicit AM and PM conversion. `eventDuration` is the third argument of `createEventDraft`; selections, pasted drafts and all-day ranges are unaffected. `vimEnabled` disables the engine, drops Visual selection, event focus scope and the command line. `appearance` is applied as `data-theme` on the document root by the provider only.
 
 ## Sidebar panels
 
-`useSidebarLayout` exposes `panel`: `calendar`, `shortcuts` or `settings`. `AppShell` stays generic: it renders the `sidebar` slot, a `page` slot and a `statusbarActive` flag. On desktop `CalendarSidebarPanels` swaps the contents of the sidebar and renders the footer navigation; opening a panel expands a collapsed sidebar. Below the compact breakpoint the sidebar is not rendered; the same `CalendarPanelContent` fills the `page` slot (a non-modal layer over the workspace, which stays mounted and `inert`) and `openPanel` leaves the persisted layout alone. Settings opens from the compact toolbar, Shortcuts from Settings. Back and Escape return to the calendar and focus `#main-content` if focus was lost.
+`useSidebarLayout` exposes `panel`: `calendar`, `shortcuts`, `settings` or `changelog`. `AppShell` stays generic: it renders the `sidebar` slot, a `page` slot and a `statusbarActive` flag. On desktop `CalendarSidebarPanels` swaps the contents of the sidebar and renders the footer navigation; opening a panel expands a collapsed sidebar. Below the compact breakpoint the sidebar is not rendered; the same `CalendarPanelContent` fills the `page` slot (a non-modal layer over the workspace, which stays mounted and `inert`) and `openPanel` leaves the persisted layout alone. Settings opens from the compact toolbar, Shortcuts from Settings, and Changelog from Settings → About. Changelog Back returns to Settings. Escape returns to the calendar and focus `#main-content` if focus was lost.
 
 Compact layouts hide the status bar until something needs it: a Visual mode, a pending count or sequence, event focus scope or the command line (`data-active`). The command input sits above the keyboard because the shell already shrinks by `--keyboard-inset`.
 
@@ -239,10 +240,19 @@ All events load once; mutations apply the returned record without reloading. Mea
 
 ## Dates
 
+- `shared/dateFormat.ts` owns typed display and strict parsing for DD.MM.YYYY and YYYY-MM-DD. UI preferences choose display only; persisted date-only contracts stay ISO.
 - `shared/calendarDate.ts`: local calendar-day arithmetic.
 - `shared/dateKeys.ts`: keyboard movement in date grids.
 - `events/utils/eventDate.ts`: timestamp validation, wall-clock to ISO (rejects DST gaps and overlaps), UTC date-only arithmetic.
 - `events/utils/eventRange.ts`: occurrence and ordering rules.
+
+## Changelog and release notes
+
+- Root `CHANGELOG.md` is source of truth. `scripts/release/changelog.mjs` strictly parses its supported headings and entry grammar for build generation, release preparation and release validation.
+- Vite embeds released sections as typed virtual application data. Unreleased entries never enter the runtime bundle; no runtime filesystem or network access is used.
+- `pnpm release:prepare patch|minor|major` validates current version sources, moves completed Unreleased entries, updates only application-owned manifests and Cargo lock metadata, then runs `pnpm check`. Dry-run reports proposed version, date and files. Failed checks restore touched files only.
+- The SHA-pinned Tauri Action accepts `releaseBody` and `uploadUpdaterJson`; release automation supplies only selected version entries, then checks draft release text and `latest.json` version and notes. The draft stays unpublished until reviewed and manually published.
+- Maintainer steps: run `pnpm release:prepare patch --dry-run`, then `pnpm release:prepare patch`; review diff, commit release, create annotated tag, push, verify draft artifacts, publish manually. No command stages, commits, tags, pushes or publishes.
 
 ## File size exceptions
 
@@ -260,3 +270,13 @@ ESLint warns above 200 non-blank lines. Files over 150 lines worth knowing:
 `src-tauri/src/lib.rs` disables WKWebView content inset adjustment on iOS so CSS `env()` safe areas are applied once, by `AppShell`.
 
 `src-tauri/Info.ios.plist` declares `UIApplicationSceneManifest`. Without it the tao window keeps portrait safe-area insets after rotation.
+
+## macOS updates
+
+- `app/updates` owns stable-version policy, update state, six-hour scheduling and install coordination. `platform/tauri` owns updater resources and native lifecycle commands. The app-info IPC command supplies the native platform; browser previews and mobile builds never check for updates.
+- Automatic patch downloads default on and are persisted in preferences. Installation remains deferred until the custom Yellowey Quit action (`Cmd+Q`) when no editor, database operation, or calendar gesture is active. The app operation lock blocks new database writes and gestures from the final safety check through installation. Minor and major updates require download approval and an explicit Install and restart action.
+- Tauri 2.14.1 retains each update and downloaded payload as native resources. The manager closes discarded resources; a download does not survive process restart. A failed operation clears the candidate so Settings can retry.
+- The updater uses the stable GitHub Releases `latest.json` endpoint and the universal macOS artifact for both Apple Silicon and Intel. GitHub's stable endpoint serves the latest published release, not drafts. If a minor or major supersedes an older patch release, Yellowey classifies the newer release as approval-required and never installs it silently.
+- Releases require `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Tauri updater signatures authenticate update archives; they are separate from Apple Developer ID signing and notarization. Ad-hoc signing does not remove Gatekeeper warnings for downloaded apps.
+- Release procedure: keep `package.json`, `Cargo.toml`, `Cargo.lock`, and `tauri.conf.json` on one stable version; pass `pnpm check`; push the matching `vX.Y.Z` tag; review the workflow-created draft's DMG, signed universal `.app.tar.gz`, signature, and `latest.json`; then publish the draft. Generate updater signing material once, store the private key and password only in GitHub Actions secrets, and retain a secure backup. A key rotation needs a migration release signed by the old key.
+- Tauri/Tao's macOS delegate has no `applicationShouldTerminate` interception; `applicationWillTerminate` occurs after termination. The controlled update-on-quit path therefore applies to Yellowey's custom application-menu Quit action and `Cmd+Q`. Dock Force Quit, system shutdown, and other OS termination requests use normal termination and may skip the update.

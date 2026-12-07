@@ -19,6 +19,14 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/design-system.md](d
 - Do not change a test to accept an accidental behavior change.
 - Keep the docs accurate in the same change.
 
+## Changelog and releases
+
+- Maintain the root `CHANGELOG.md`; record completed user-visible changes under `Unreleased`.
+- Use supported entry types and short English descriptions. Consolidate related entries and avoid duplicates.
+- Don't document unfinished work as released. Preserve historical entries unless correcting a factual error.
+- Use `pnpm release:prepare patch|minor|major` for version changes.
+- Don't create release versions, commits, tags, or publications without explicit approval.
+
 ## Implementation conventions
 
 - Search for existing components, hooks, types and utilities before creating new ones.
