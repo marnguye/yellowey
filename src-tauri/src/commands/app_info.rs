@@ -5,6 +5,7 @@ use serde::Serialize;
 pub struct AppInfo {
     pub name: String,
     pub version: String,
+    pub platform: String,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -19,7 +20,49 @@ pub fn get_app_info() -> Result<AppInfo, IpcError> {
     Ok(AppInfo {
         name: "Yellowey".to_owned(),
         version: env!("CARGO_PKG_VERSION").to_owned(),
+        platform: if cfg!(target_os = "macos") {
+            "macos".to_owned()
+        } else if cfg!(target_os = "ios") {
+            "ios".to_owned()
+        } else if cfg!(target_os = "android") {
+            "android".to_owned()
+        } else {
+            "other".to_owned()
+        },
     })
+}
+
+#[tauri::command]
+pub fn restart_application(app: tauri::AppHandle) -> Result<(), IpcError> {
+    #[cfg(target_os = "macos")]
+    {
+        app.request_restart();
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        Err(IpcError {
+            code: "UNSUPPORTED_PLATFORM".to_owned(),
+            message: "Application restart is supported on macOS only".to_owned(),
+        })
+    }
+}
+
+#[tauri::command]
+pub fn acknowledge_native_quit(
+    pending: tauri::State<'_, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+) {
+    pending.store(false, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub fn quit_application(
+    app: tauri::AppHandle,
+    pending: tauri::State<'_, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+) {
+    pending.store(false, std::sync::atomic::Ordering::SeqCst);
+    app.exit(0);
 }
 
 #[cfg(test)]
@@ -33,6 +76,15 @@ mod tests {
             AppInfo {
                 name: "Yellowey".to_owned(),
                 version: env!("CARGO_PKG_VERSION").to_owned(),
+                platform: if cfg!(target_os = "macos") {
+                    "macos".to_owned()
+                } else if cfg!(target_os = "ios") {
+                    "ios".to_owned()
+                } else if cfg!(target_os = "android") {
+                    "android".to_owned()
+                } else {
+                    "other".to_owned()
+                },
             }
         );
     }

@@ -13,18 +13,29 @@ pub fn run() {
     let builder = tauri::Builder::default();
 
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(menu::build).on_menu_event(menu::handle_event);
+    let builder = builder
+        .plugin(
+            tauri_plugin_updater::Builder::new()
+                .target("darwin-universal")
+                .build(),
+        )
+        .menu(menu::build)
+        .on_menu_event(menu::handle_event);
 
     builder
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("yellowey.sqlite3");
             app.manage(Arc::new(database::Database::new(path)));
+            app.manage(Arc::new(std::sync::atomic::AtomicBool::new(false)));
             #[cfg(target_os = "ios")]
             fill_safe_areas(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info::get_app_info,
+            commands::app_info::restart_application,
+            commands::app_info::acknowledge_native_quit,
+            commands::app_info::quit_application,
             commands::repository::open_repository,
             events::commands::list_events,
             events::commands::create_event,

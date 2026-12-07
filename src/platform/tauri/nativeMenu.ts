@@ -14,6 +14,8 @@ export const MENU_ACTIONS: Readonly<Record<string, CommandId>> = {
   today: "calendar.today",
   "toggle-sidebar": "sidebar.toggle",
   shortcuts: "help.open",
+  "check-updates": "updates.check",
+  quit: "application.quit",
 };
 
 export function parseMenuAction(payload: unknown): CommandId | null {

@@ -1,13 +1,16 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{
     AboutMetadataBuilder, Menu, MenuBuilder, MenuEvent, MenuItemBuilder, SubmenuBuilder,
 };
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::commands::repository::open_repository_page;
 
 pub const MENU_ACTION_EVENT: &str = "menu-action";
 const REPOSITORY_ITEM: &str = "repository";
-const ACTIONS: [&str; 8] = [
+const QUIT_ITEM: &str = "quit";
+const ACTIONS: [&str; 9] = [
     "settings",
     "new-event",
     "view-day",
@@ -16,6 +19,7 @@ const ACTIONS: [&str; 8] = [
     "today",
     "toggle-sidebar",
     "shortcuts",
+    "check-updates",
 ];
 
 pub fn is_action(id: &str) -> bool {
@@ -39,17 +43,23 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let sidebar = MenuItemBuilder::with_id("toggle-sidebar", "Toggle Sidebar").build(app)?;
     let shortcuts = MenuItemBuilder::with_id("shortcuts", "Keyboard Shortcuts").build(app)?;
     let repository = MenuItemBuilder::with_id(REPOSITORY_ITEM, "GitHub Repository").build(app)?;
+    let check_updates =
+        MenuItemBuilder::with_id("check-updates", "Check for Updates…").build(app)?;
+    let quit = MenuItemBuilder::with_id(QUIT_ITEM, "Quit Yellowey")
+        .accelerator("CmdOrCtrl+Q")
+        .build(app)?;
 
     let application = SubmenuBuilder::new(app, "Yellowey")
         .about_with_text("About Yellowey Calendar", Some(about))
         .separator()
+        .item(&check_updates)
         .item(&settings)
         .separator()
         .hide_with_text("Hide Yellowey")
         .hide_others()
         .show_all()
         .separator()
-        .quit_with_text("Quit Yellowey")
+        .item(&quit)
         .build()?;
     let file = SubmenuBuilder::new(app, "File").item(&new_event).build()?;
     let edit = SubmenuBuilder::new(app, "Edit")
@@ -92,7 +102,22 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 pub fn handle_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     let id = event.id().as_ref();
 
-    if id == REPOSITORY_ITEM {
+    if id == QUIT_ITEM {
+        let pending = app.state::<Arc<AtomicBool>>().inner().clone();
+        pending.store(true, Ordering::SeqCst);
+        if app.emit_to("main", MENU_ACTION_EVENT, id).is_err() {
+            pending.store(false, Ordering::SeqCst);
+            app.exit(0);
+            return;
+        }
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            if pending.swap(false, Ordering::SeqCst) {
+                handle.exit(0);
+            }
+        });
+    } else if id == REPOSITORY_ITEM {
         let _ = open_repository_page();
     } else if is_action(id) {
         let _ = app.emit_to("main", MENU_ACTION_EVENT, id);
@@ -108,6 +133,7 @@ mod tests {
         assert!(is_action("settings"));
         assert!(is_action("toggle-sidebar"));
         assert!(!is_action("repository"));
+        assert!(is_action("check-updates"));
         assert!(!is_action("eval"));
         assert!(!is_action(""));
     }

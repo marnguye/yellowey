@@ -12,13 +12,15 @@ beforeEach(() => vi.resetAllMocks());
 it("maps only allowlisted menu identifiers to commands", () => {
   expect(parseMenuAction("settings")).toBe("settings.open");
   expect(parseMenuAction("view-week")).toBe("calendar.view.week");
+  expect(parseMenuAction("check-updates")).toBe("updates.check");
+  expect(parseMenuAction("quit")).toBe("application.quit");
   expect(parseMenuAction("repository")).toBeNull();
   expect(parseMenuAction("settings.open")).toBeNull();
   expect(parseMenuAction("toString")).toBeNull();
   expect(parseMenuAction("__proto__")).toBeNull();
   expect(parseMenuAction(42)).toBeNull();
   expect(parseMenuAction(undefined)).toBeNull();
-  expect(Object.keys(MENU_ACTIONS)).toHaveLength(8);
+  expect(Object.keys(MENU_ACTIONS)).toHaveLength(10);
 });
 
 it("does not subscribe outside the native shell", () => {

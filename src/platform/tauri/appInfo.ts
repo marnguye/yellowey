@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 export interface AppInfo {
   name: string;
   version: string;
+  platform: "macos" | "ios" | "android" | "other";
 }
 
 export interface IpcError {

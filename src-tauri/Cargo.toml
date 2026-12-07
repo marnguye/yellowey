@@ -28,6 +28,9 @@ time = { version = "0.3", features = ["parsing"] }
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri-plugin-updater = "2.14.1"
+
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
