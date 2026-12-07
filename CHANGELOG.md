@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.6 - 2026-12-07
+
 - **Added:** Google Calendar integration with automatic two-way synchronization.
 - **Added:** Multiple Google accounts with account management in Settings.
 - **Added:** Calendar management with custom colors, visibility controls, and default calendar selection.
