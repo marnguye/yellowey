@@ -2,6 +2,8 @@ import * as Popover from "@radix-ui/react-popover";
 import { useId } from "react";
 
 import type { WeekStart } from "../../../shared/calendarDate";
+import type { DateFormat } from "../../../shared/dateFormat";
+import { formatCalendarDate } from "../../../shared/dateFormat";
 import { DatePickerContent } from "./DatePickerContent";
 import { DatePickerTrigger } from "./DatePickerTrigger";
 import type { DatePickerVariant } from "./DatePickerTrigger";
@@ -22,6 +24,7 @@ export interface DatePickerProps {
   weekStart?: WeekStart;
   className?: string;
   displayValue?: string;
+  dateFormat?: DateFormat;
 }
 
 export function DatePicker({
@@ -38,18 +41,13 @@ export function DatePicker({
   weekStart,
   className,
   displayValue,
+  dateFormat = "DD.MM.YYYY",
 }: DatePickerProps) {
   const range = { min: minDate, max: maxDate };
   const { contentRef, picker } = useDatePicker(value, range, onChange);
   const selected = parseDate(value);
   const id = useId();
-  const text =
-    displayValue ??
-    (selected
-      ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(
-          selected,
-        )
-      : "Choose date");
+  const text = displayValue ?? (selected ? formatCalendarDate(value, dateFormat) : "Choose date");
 
   return (
     <Popover.Root open={picker.open} onOpenChange={picker.changeOpen}>
@@ -70,6 +68,7 @@ export function DatePicker({
         value={value}
         label={label}
         locale={locale}
+        dateFormat={dateFormat}
         weekStart={weekStart}
       />
 

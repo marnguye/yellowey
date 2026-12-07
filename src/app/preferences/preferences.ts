@@ -1,5 +1,7 @@
 import type { CalendarView } from "../../features/calendar/calendar.types";
 import { DEFAULT_VISIBLE_HOURS, parseVisibleHours } from "./visibleHours";
+import { DATE_FORMATS } from "../../shared/dateFormat";
+import type { DateFormat } from "../../shared/dateFormat";
 import type { VisibleHours } from "./visibleHours";
 
 export const PREFERENCES_STORAGE_KEY = "yellowey.preferences.v1";
@@ -24,9 +26,11 @@ export interface Preferences {
   lastView: CalendarView;
   firstDayOfWeek: FirstDayOfWeek;
   timeFormat: TimeFormat;
+  dateFormat: DateFormat;
   eventDuration: EventDuration;
   vimEnabled: boolean;
   visibleHours: VisibleHours;
+  automaticPatchUpdates: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -35,9 +39,11 @@ export const DEFAULT_PREFERENCES: Preferences = {
   lastView: "month",
   firstDayOfWeek: "monday",
   timeFormat: "24h",
+  dateFormat: "DD.MM.YYYY",
   eventDuration: 60,
   vimEnabled: true,
   visibleHours: DEFAULT_VISIBLE_HOURS,
+  automaticPatchUpdates: true,
 };
 
 function pick<T>(options: readonly T[], value: unknown, fallback: T): T {
@@ -65,10 +71,15 @@ export function parsePreferences(value: unknown): Preferences {
       DEFAULT_PREFERENCES.firstDayOfWeek,
     ),
     timeFormat: pick(TIME_FORMATS, data.timeFormat, DEFAULT_PREFERENCES.timeFormat),
+    dateFormat: pick(DATE_FORMATS, data.dateFormat, DEFAULT_PREFERENCES.dateFormat),
     eventDuration: pick(EVENT_DURATIONS, data.eventDuration, DEFAULT_PREFERENCES.eventDuration),
     vimEnabled:
       typeof data.vimEnabled === "boolean" ? data.vimEnabled : DEFAULT_PREFERENCES.vimEnabled,
     visibleHours: parseVisibleHours(data.visibleHours),
+    automaticPatchUpdates:
+      typeof data.automaticPatchUpdates === "boolean"
+        ? data.automaticPatchUpdates
+        : DEFAULT_PREFERENCES.automaticPatchUpdates,
   };
 }
 

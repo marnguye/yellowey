@@ -60,7 +60,7 @@ describe("DatePicker", () => {
     render(<ControlledPicker />);
     const { trigger } = await openPicker();
 
-    fireEvent.click(screen.getByRole("button", { name: "Saturday, 5 December 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Saturday, 05.12.2026" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByText("2026-12-05").textContent).toBe("2026-12-05");
@@ -77,7 +77,7 @@ describe("DatePicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Feb" }));
     expect(screen.getByText("2026-12-04").textContent).toBe("2026-12-04");
 
-    fireEvent.click(screen.getByRole("button", { name: "Thursday, 29 February 2024" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thursday, 29.02.2024" }));
     expect(screen.getByText("2024-02-29").textContent).toBe("2024-02-29");
   });
 
@@ -99,17 +99,17 @@ describe("DatePicker", () => {
     await openPicker();
 
     expect(
-      screen.getByRole("button", { name: "Thursday, 3 December 2026" }).hasAttribute("disabled"),
+      screen.getByRole("button", { name: "Thursday, 03.12.2026" }).hasAttribute("disabled"),
     ).toBe(true);
     expect(
-      screen.getByRole("button", { name: "Thursday, 31 December 2026" }).hasAttribute("disabled"),
+      screen.getByRole("button", { name: "Thursday, 31.12.2026" }).hasAttribute("disabled"),
     ).toBe(true);
     expect(screen.getByRole("button", { name: "Previous month" }).hasAttribute("disabled")).toBe(
       true,
     );
     expect(screen.getByRole("button", { name: "Today" }).hasAttribute("disabled")).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Thursday, 10 December 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thursday, 10.12.2026" }));
     expect(screen.getByText("2026-12-10").textContent).toBe("2026-12-10");
   });
 
@@ -117,7 +117,7 @@ describe("DatePicker", () => {
     render(<ControlledPicker initialValue="2026-11-30" maxDate="2026-12-31" />);
     await openPicker();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tuesday, 1 December 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tuesday, 01.12.2026" }));
     expect(screen.getByText("2026-12-01").textContent).toBe("2026-12-01");
   });
 
@@ -133,34 +133,30 @@ describe("DatePicker", () => {
     render(<ControlledPicker initialValue="2026-12-16" />);
     await openPicker();
 
-    const selected = screen.getByRole("button", { name: "Wednesday, 16 December 2026" });
+    const selected = screen.getByRole("button", { name: "Wednesday, 16.12.2026" });
     expect(selected).toBe(document.activeElement);
 
     fireEvent.keyDown(selected, { key: "ArrowLeft", isComposing: true });
     expect(selected).toBe(document.activeElement);
 
     fireEvent.keyDown(selected, { key: "ArrowLeft" });
-    expect(screen.getByRole("button", { name: "Tuesday, 15 December 2026" })).toBe(
+    expect(screen.getByRole("button", { name: "Tuesday, 15.12.2026" })).toBe(
       document.activeElement,
     );
 
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
-    expect(screen.getByRole("button", { name: "Tuesday, 22 December 2026" })).toBe(
+    expect(screen.getByRole("button", { name: "Tuesday, 22.12.2026" })).toBe(
       document.activeElement,
     );
 
     fireEvent.keyDown(document.activeElement!, { key: "Home" });
-    expect(screen.getByRole("button", { name: "Monday, 21 December 2026" })).toBe(
-      document.activeElement,
-    );
+    expect(screen.getByRole("button", { name: "Monday, 21.12.2026" })).toBe(document.activeElement);
 
     fireEvent.keyDown(document.activeElement!, { key: "End" });
-    expect(screen.getByRole("button", { name: "Sunday, 27 December 2026" })).toBe(
-      document.activeElement,
-    );
+    expect(screen.getByRole("button", { name: "Sunday, 27.12.2026" })).toBe(document.activeElement);
 
     fireEvent.keyDown(document.activeElement!, { key: "PageUp" });
-    const novemberDate = screen.getByRole("button", { name: "Friday, 27 November 2026" });
+    const novemberDate = screen.getByRole("button", { name: "Friday, 27.11.2026" });
     expect(novemberDate).toBe(document.activeElement);
 
     fireEvent.keyDown(novemberDate, { key: " " });
@@ -168,19 +164,20 @@ describe("DatePicker", () => {
     expect(screen.getByText("2026-11-27").textContent).toBe("2026-11-27");
   });
 
-  it("formats the selected date with the requested locale", () => {
-    render(
+  it("uses the requested numeric date format", () => {
+    const { rerender } = render(
       <DatePicker
         value="2026-12-04"
         onChange={() => undefined}
         label="Starts date"
         locale="en-US"
+        dateFormat="YYYY-MM-DD"
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Starts date" }).textContent).toContain(
-      "Dec 4, 2026",
-    );
+    expect(screen.getByRole("button", { name: "Starts date" }).textContent).toContain("2026-12-04");
+    rerender(<DatePicker value="2026-12-04" onChange={() => undefined} label="Starts date" />);
+    expect(screen.getByRole("button", { name: "Starts date" }).textContent).toContain("04.12.2026");
   });
 
   it("exposes invalid and disabled states accessibly", () => {

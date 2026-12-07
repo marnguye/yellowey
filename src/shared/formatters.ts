@@ -1,8 +1,13 @@
+import { getDateKey } from "./calendarDate";
+import { formatCalendarDate } from "./dateFormat";
+import type { DateFormat } from "./dateFormat";
+
 export type TimeFormat = "24h" | "12h";
 
-export const shortDateFormatter = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
-
-export const fullDateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "full" });
+export function formatFullCalendarDate(date: Date, format: DateFormat, locale = "en"): string {
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(date);
+  return `${weekday}, ${formatCalendarDate(getDateKey(date), format)}`;
+}
 
 export function formatMinute(minute: number): string {
   const hours = String(Math.floor(minute / 60)).padStart(2, "0");

@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   DEFAULT_PREFERENCES,
   PREFERENCES_STORAGE_KEY,
+  PREFERENCES_VERSION,
   getStartupView,
   loadPreferences,
   parsePreferences,
@@ -18,6 +19,7 @@ it("uses the current application behavior as defaults", () => {
     lastView: "month",
     firstDayOfWeek: "monday",
     timeFormat: "24h",
+    dateFormat: "DD.MM.YYYY",
     eventDuration: 60,
     vimEnabled: true,
     visibleHours: {
@@ -25,6 +27,7 @@ it("uses the current application behavior as defaults", () => {
       startHour: 6,
       endHour: 24,
     },
+    automaticPatchUpdates: true,
   });
 });
 
@@ -36,6 +39,7 @@ it("round-trips saved preferences", () => {
     lastView: 4 as const,
     firstDayOfWeek: "sunday" as const,
     timeFormat: "12h" as const,
+    dateFormat: "YYYY-MM-DD" as const,
     eventDuration: 90 as const,
     vimEnabled: false,
   };
@@ -96,4 +100,36 @@ it("leaves the sidebar layout key untouched", () => {
   savePreferences(DEFAULT_PREFERENCES);
 
   expect(localStorage.getItem("yellowey.sidebar.v1")).toBe('{"width":300}');
+});
+
+it("defaults to automatic patch updates for existing preferences", () => {
+  expect(parsePreferences({ version: PREFERENCES_VERSION }).automaticPatchUpdates).toBe(true);
+});
+
+it("adds date format default to existing preferences and validates stored values", () => {
+  expect(parsePreferences({ version: PREFERENCES_VERSION, timeFormat: "12h" })).toMatchObject({
+    timeFormat: "12h",
+    dateFormat: "DD.MM.YYYY",
+  });
+  expect(
+    parsePreferences({ version: PREFERENCES_VERSION, dateFormat: "MM/DD/YYYY" }).dateFormat,
+  ).toBe("DD.MM.YYYY");
+});
+
+it("preserves disabled automatic patch updates", () => {
+  expect(
+    parsePreferences({
+      version: PREFERENCES_VERSION,
+      automaticPatchUpdates: false,
+    }).automaticPatchUpdates,
+  ).toBe(false);
+});
+
+it("rejects invalid automatic patch update preferences", () => {
+  expect(
+    parsePreferences({
+      version: PREFERENCES_VERSION,
+      automaticPatchUpdates: "false",
+    }).automaticPatchUpdates,
+  ).toBe(true);
 });

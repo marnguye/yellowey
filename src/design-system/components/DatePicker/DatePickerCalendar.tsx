@@ -9,6 +9,8 @@ import {
   isSameMonth,
 } from "../../../shared/calendarDate";
 import { getDateForKey } from "../../../shared/dateKeys";
+import { formatFullCalendarDate } from "../../../shared/formatters";
+import type { DateFormat } from "../../../shared/dateFormat";
 import { getWeekdays } from "../../../shared/weekdays";
 import { isWithinRange, parseDate } from "./datePickerDates";
 import type { DateRange } from "./datePickerDates";
@@ -20,6 +22,7 @@ interface DatePickerCalendarProps {
   value: string;
   labelledBy: string;
   locale: string;
+  dateFormat: DateFormat;
   weekStart?: WeekStart;
 }
 
@@ -32,12 +35,12 @@ export function DatePickerCalendar({
   value,
   labelledBy,
   locale,
+  dateFormat,
   weekStart = 1,
 }: DatePickerCalendarProps) {
   const selected = parseDate(value);
   const today = getToday();
   const days = getMonthDays(picker.focusedDate, weekStart);
-  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
 
   function handleKeyDown(event: KeyboardEvent, date: Date) {
     if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
@@ -89,7 +92,7 @@ export function DatePickerCalendar({
                   data-today={isSameDay(date, today)}
                   data-selected={isSelected}
                   data-autofocus={focused || undefined}
-                  aria-label={formatter.format(date)}
+                  aria-label={formatFullCalendarDate(date, dateFormat, locale)}
                   aria-current={isSameDay(date, today) ? "date" : undefined}
                   disabled={!isWithinRange(date, range)}
                   tabIndex={focused ? 0 : -1}
