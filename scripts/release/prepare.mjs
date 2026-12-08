@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { isIsoDate, isStableVersion, parseChangelog, serializeEntry } from "./changelog.mjs";
+import { isStableVersion, parseChangelog, serializeEntry } from "./changelog.mjs";
 import { readVersionMetadata } from "./versionMetadata.mjs";
 
 const FILES = [
@@ -9,6 +9,8 @@ const FILES = [
   "src-tauri/tauri.conf.json",
   "src-tauri/Cargo.toml",
   "src-tauri/Cargo.lock",
+  "src-tauri/gen/apple/project.yml",
+  "src-tauri/gen/apple/yellowey_iOS/Info.plist",
   "CHANGELOG.md",
 ];
 
@@ -39,34 +41,42 @@ function updateVersions(contents, current, next) {
   if (lock === contents.get("src-tauri/Cargo.lock") && current !== next)
     throw new Error("Yellowey Cargo.lock entry was not updated.");
   contents.set("src-tauri/Cargo.lock", lock);
+
+  for (const file of [
+    "src-tauri/gen/apple/project.yml",
+    "src-tauri/gen/apple/yellowey_iOS/Info.plist",
+  ]) {
+    const source = contents.get(file);
+    const patterns = file.endsWith("project.yml")
+      ? [/(CFBundleShortVersionString:\s*)([^\s]+)/, /(CFBundleVersion:\s*")([^"]+)(")/]
+      : [
+          /(<key>CFBundleShortVersionString<\/key>\s*<string>)([^<]+)(<\/string>)/,
+          /(<key>CFBundleVersion<\/key>\s*<string>)([^<]+)(<\/string>)/,
+        ];
+
+    let updated = source;
+    for (const pattern of patterns) {
+      const match = pattern.exec(updated);
+      if (!match || match[2] !== current) throw new Error(`${file} version metadata disagrees.`);
+      updated = updated.replace(pattern, `$1${next}$3`);
+    }
+    contents.set(file, updated);
+  }
 }
 
-function serializeChangelog(changelog, version, date) {
+function serializeChangelog(changelog, version) {
   const historical = changelog.releases.map((release) =>
-    [
-      `## ${release.version}${release.date ? ` - ${release.date}` : ""}`,
-      "",
-      ...release.entries.map(serializeEntry),
-    ].join("\n"),
+    [`## ${release.version}`, "", ...release.entries.map(serializeEntry)].join("\n"),
   );
-  const prepared = [
-    `## ${version} - ${date}`,
-    "",
-    ...changelog.unreleased.map(serializeEntry),
-  ].join("\n");
+
+  const prepared = [`## ${version}`, "", ...changelog.unreleased.map(serializeEntry)].join("\n");
+
   return ["# Changelog", "## Unreleased", prepared, ...historical].join("\n\n") + "\n";
 }
 
-export function prepareRelease({
-  root,
-  part,
-  date = new Date().toISOString().slice(0, 10),
-  dryRun = false,
-  runChecks = true,
-}) {
+export function prepareRelease({ root, part, dryRun = false, runChecks = true }) {
   if (!["patch", "minor", "major"].includes(part))
     throw new Error("Version part must be patch, minor, or major.");
-  if (!isIsoDate(date)) throw new Error("Release date must be a valid ISO date.");
   const original = new Map(
     FILES.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]),
   );
@@ -77,18 +87,18 @@ export function prepareRelease({
   const next = bump(current, part);
   if (changelog.releases.some((release) => release.version === next))
     throw new Error(`Version ${next} is already prepared.`);
-  contents.set("CHANGELOG.md", serializeChangelog(changelog, next, date));
+  contents.set("CHANGELOG.md", serializeChangelog(changelog, next));
   updateVersions(contents, current, next);
   const resulting = parseChangelog(contents.get("CHANGELOG.md"));
   const release = resulting.releases[0];
   if (
     release.version !== next ||
-    release.date !== date ||
+    release.date !== null ||
     release.entries.length !== changelog.unreleased.length
   )
     throw new Error("Prepared changelog validation failed.");
   const changed = FILES.filter((file) => contents.get(file) !== original.get(file));
-  const result = { version: next, date, files: changed };
+  const result = { version: next, files: changed };
   if (dryRun) return result;
   try {
     for (const file of changed) fs.writeFileSync(path.join(root, file), contents.get(file));
@@ -118,7 +128,7 @@ if (
       part,
       dryRun: flags.includes("--dry-run"),
     });
-    console.log(`Release ${result.version} dated ${result.date}`);
+    console.log(`Release ${result.version}`);
     console.log(`Affected files: ${result.files.join(", ")}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Release preparation failed.");

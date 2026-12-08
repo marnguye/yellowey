@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
 import { SidebarPanelHeader } from "../../app/layouts/SidebarPanelHeader";
-import { useDateFormat } from "../../app/preferences/useDateFormat";
-import { formatCalendarDate } from "../../shared/dateFormat";
 import { getAppInfo } from "../../platform/tauri/appInfo";
 import { changelog } from "virtual:yellowey-changelog";
 
 export function ChangelogPanel({ onBack }: { onBack: () => void }) {
   const [version, setVersion] = useState<string | null>(null);
-  const dateFormat = useDateFormat();
 
   function backToSettings() {
     onBack();
@@ -49,11 +46,6 @@ export function ChangelogPanel({ onBack }: { onBack: () => void }) {
                     <span className="text-xs text-secondary">Current version</span>
                   )}
                 </div>
-                {release.date && (
-                  <p className="mb-3 mt-1 text-xs tabular-nums text-secondary">
-                    {formatCalendarDate(release.date, dateFormat)}
-                  </p>
-                )}
                 <div className="grid gap-2">
                   {release.entries.map((entry, entryIndex) => (
                     <div key={`${entry.type}-${entryIndex}`}>

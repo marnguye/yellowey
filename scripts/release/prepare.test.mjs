@@ -8,6 +8,7 @@ import { parseChangelog, releaseNotes } from "./changelog.mjs";
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "yellowey-release-"));
   fs.mkdirSync(path.join(root, "src-tauri"), { recursive: true });
+  fs.mkdirSync(path.join(root, "src-tauri/gen/apple/yellowey_iOS"), { recursive: true });
   fs.writeFileSync(path.join(root, "package.json"), '{"version":"0.1.4"}\n');
   fs.writeFileSync(path.join(root, "src-tauri/tauri.conf.json"), '{"version":"0.1.4"}\n');
   fs.writeFileSync(
@@ -17,6 +18,14 @@ function fixture() {
   fs.writeFileSync(
     path.join(root, "src-tauri/Cargo.lock"),
     '[[package]]\nname = "yellowey"\nversion = "0.1.4"\n',
+  );
+  fs.writeFileSync(
+    path.join(root, "src-tauri/gen/apple/project.yml"),
+    'targets:\n  yellowey_iOS:\n    settings:\n      base:\n        CFBundleShortVersionString: 0.1.4\n        CFBundleVersion: "0.1.4"\n',
+  );
+  fs.writeFileSync(
+    path.join(root, "src-tauri/gen/apple/yellowey_iOS/Info.plist"),
+    "<key>CFBundleShortVersionString</key>\n<string>0.1.4</string>\n<key>CFBundleVersion</key>\n<string>0.1.4</string>\n",
   );
   fs.writeFileSync(
     path.join(root, "CHANGELOG.md"),
@@ -31,14 +40,18 @@ it.each([
   ["major", "1.0.0"],
 ])("prepares %s as %s", (part, version) => {
   const root = fixture();
-  const result = prepareRelease({ root, part, date: "2026-12-07", runChecks: false });
+  const result = prepareRelease({ root, part, runChecks: false });
   expect(result.version).toBe(version);
+  for (const file of [
+    "src-tauri/gen/apple/project.yml",
+    "src-tauri/gen/apple/yellowey_iOS/Info.plist",
+  ]) {
+    expect(fs.readFileSync(path.join(root, file), "utf8")).toContain(version);
+  }
   expect(JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version).toBe(
     version,
   );
-  expect(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain(
-    `## ${version} - 2026-12-07`,
-  );
+  expect(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain(`## ${version}\n\n`);
   expect(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toContain(
     "## 0.1.4\n\n- **Fixed:** Existing bug.",
   );
@@ -56,28 +69,53 @@ it.each([
 
 it("dry-run reports files without changing contents", () => {
   const root = fixture();
-  const original = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8");
-  const result = prepareRelease({ root, part: "patch", date: "2026-12-07", dryRun: true });
+  const files = [
+    "package.json",
+    "src-tauri/tauri.conf.json",
+    "src-tauri/Cargo.toml",
+    "src-tauri/Cargo.lock",
+    "src-tauri/gen/apple/project.yml",
+    "src-tauri/gen/apple/yellowey_iOS/Info.plist",
+    "CHANGELOG.md",
+  ];
+  const original = new Map(
+    files.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]),
+  );
+  const result = prepareRelease({ root, part: "patch", dryRun: true });
   expect(result.files).toContain("src-tauri/Cargo.lock");
-  expect(fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8")).toBe(original);
+  for (const [file, contents] of original) {
+    expect(fs.readFileSync(path.join(root, file), "utf8"), file).toBe(contents);
+  }
   fs.rmSync(root, { recursive: true, force: true });
 });
 
 it("restores its files on failed checks and preserves unrelated changes", () => {
   const root = fixture();
+  const affected = [
+    "package.json",
+    "src-tauri/tauri.conf.json",
+    "src-tauri/Cargo.toml",
+    "src-tauri/Cargo.lock",
+    "src-tauri/gen/apple/project.yml",
+    "src-tauri/gen/apple/yellowey_iOS/Info.plist",
+    "CHANGELOG.md",
+  ];
+  const before = new Map(
+    affected.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")]),
+  );
   fs.writeFileSync(path.join(root, "unrelated.txt"), "keep");
-  const before = fs.readFileSync(path.join(root, "package.json"), "utf8");
   expect(() =>
     prepareRelease({
       root,
       part: "patch",
-      date: "2026-12-07",
       runChecks: () => {
         throw new Error("failed");
       },
     }),
   ).toThrow("failed");
-  expect(fs.readFileSync(path.join(root, "package.json"), "utf8")).toBe(before);
+  for (const [file, contents] of before) {
+    expect(fs.readFileSync(path.join(root, file), "utf8"), file).toBe(contents);
+  }
   expect(fs.readFileSync(path.join(root, "unrelated.txt"), "utf8")).toBe("keep");
   fs.rmSync(root, { recursive: true, force: true });
 });
@@ -87,4 +125,60 @@ it("rejects inconsistent versions before writing", () => {
   fs.writeFileSync(path.join(root, "src-tauri/tauri.conf.json"), '{"version":"0.1.3"}\n');
   expect(() => prepareRelease({ root, part: "patch", dryRun: true })).toThrow("metadata disagrees");
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+it("rejects stale iOS build metadata before writing", () => {
+  const root = fixture();
+  const file = path.join(root, "src-tauri/gen/apple/project.yml");
+  fs.writeFileSync(
+    file,
+    fs.readFileSync(file, "utf8").replace('CFBundleVersion: "0.1.4"', 'CFBundleVersion: "0.1.3"'),
+  );
+  expect(() => prepareRelease({ root, part: "patch", dryRun: true })).toThrow("metadata disagrees");
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+it("serializes all release headings without dates", () => {
+  const root = fixture();
+
+  try {
+    const file = path.join(root, "CHANGELOG.md");
+
+    fs.writeFileSync(
+      file,
+      [
+        "# Changelog",
+        "",
+        "## Unreleased",
+        "",
+        "- **Added:** A feature.",
+        "",
+        "## 0.1.4 - 2026-12-07",
+        "",
+        "- **Fixed:** Existing bug.",
+        "",
+      ].join("\n"),
+    );
+
+    prepareRelease({
+      root,
+      part: "patch",
+      runChecks: false,
+    });
+
+    const source = fs.readFileSync(file, "utf8");
+    const changelog = parseChangelog(source);
+
+    expect(source).toContain("## 0.1.5\n\n");
+    expect(source).toContain("## 0.1.4\n\n");
+
+    expect(changelog.releases.every((release) => release.date === null)).toBe(true);
+
+    expect(releaseNotes(changelog, "0.1.4")).toBe("- **Fixed:** Existing bug.");
+  } finally {
+    fs.rmSync(root, {
+      recursive: true,
+      force: true,
+    });
+  }
 });

@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-## 0.1.6 - 2026-12-07
+- **Added:** Vim navigation and command-line editing for events, including all-day toggling and `:w`, `:q`, `:wq`, and `:q!` commands.
+- **Added:** Searchable keyboard shortcuts with contextual status bar hints.
+- **Improved:** Keyboard-accessible date and time entry, grouped calendar selection, and event editor focus behavior.
+- **Improved:** macOS window layout with an integrated title bar and resizable, collapsible sidebar.
+- **Fixed:** Calendar selection persistence when creating all-day events.
+
+## 0.1.6
 
 - **Added:** Google Calendar integration with automatic two-way synchronization.
 - **Added:** Multiple Google accounts with account management in Settings.
