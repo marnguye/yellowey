@@ -9,6 +9,7 @@ export function useTimeInput(
   value: string,
   onChange: (value: string) => void,
   format: TimePickerFormat = "24h",
+  preserveDraftOnEscape = false,
 ) {
   const ref = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export function useTimeInput(
 
       flushSync(() => commit(draft));
     } else if (event.key === "Escape") {
+      if (preserveDraftOnEscape) return;
       event.preventDefault();
       setDraft(null);
     }

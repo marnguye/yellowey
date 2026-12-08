@@ -11,10 +11,14 @@ function ControlledPicker({
   initialValue = "2026-12-04",
   minDate,
   maxDate,
+  dateFormat,
+  preserveDraftOnEscape = false,
 }: {
   initialValue?: string;
   minDate?: string;
   maxDate?: string;
+  dateFormat?: "DD.MM.YYYY" | "YYYY-MM-DD";
+  preserveDraftOnEscape?: boolean;
 }) {
   const [value, setValue] = useState(initialValue);
 
@@ -26,22 +30,134 @@ function ControlledPicker({
         label="Starts date"
         minDate={minDate}
         maxDate={maxDate}
+        dateFormat={dateFormat}
+        preserveDraftOnEscape={preserveDraftOnEscape}
       />
       <output>{value}</output>
     </>
   );
 }
 
-async function openPicker() {
-  const trigger = screen.getByRole("button", { name: "Starts date" });
-  fireEvent.click(trigger);
+function field() {
+  return screen.getByRole<HTMLInputElement>("textbox", {
+    name: "Starts date",
+  });
+}
 
-  const dialog = await screen.findByRole("dialog", { name: "Starts date date picker" });
+function committed() {
+  return document.querySelector("output")?.textContent;
+}
+
+async function openPicker() {
+  const trigger = field();
+
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "Starts date date picker",
+  });
 
   return { trigger, dialog };
 }
 
 describe("DatePicker", () => {
+  it("uses one tab stop and accepts the selected numeric format", () => {
+    const { rerender } = render(<ControlledPicker />);
+
+    expect(screen.getAllByRole("textbox", { name: "Starts date" })).toHaveLength(1);
+    fireEvent.change(field(), { target: { value: "07.12.2026" } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    expect(committed()).toBe("2026-12-07");
+
+    rerender(<ControlledPicker dateFormat="YYYY-MM-DD" />);
+    fireEvent.change(field(), { target: { value: "2026-12-08" } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    expect(committed()).toBe("2026-12-08");
+  });
+
+  it("keeps incomplete or invalid input visible and blocks its commit", () => {
+    render(<ControlledPicker />);
+    fireEvent.change(field(), { target: { value: "31.02.2026" } });
+
+    expect(field().getAttribute("aria-invalid")).toBe("true");
+    expect(field().checkValidity()).toBe(false);
+    fireEvent.keyDown(field(), { key: "Enter" });
+    expect(committed()).toBe("2026-12-04");
+    expect(field().value).toBe("31.02.2026");
+
+    fireEvent.change(field(), { target: { value: "07.12." } });
+    expect(field().value).toBe("07.12.");
+    fireEvent.keyDown(field(), { key: "Escape" });
+    expect(field().value).toBe("04.12.2026");
+  });
+
+  it("can preserve invalid input when Escape belongs to the containing editor", () => {
+    render(<ControlledPicker preserveDraftOnEscape />);
+    fireEvent.change(field(), { target: { value: "31.02.2026" } });
+
+    const escaped = fireEvent.keyDown(field(), { key: "Escape" });
+
+    expect(escaped).toBe(true);
+    expect(field().value).toBe("31.02.2026");
+    expect(field().getAttribute("aria-invalid")).toBe("true");
+    expect(field().checkValidity()).toBe(false);
+    expect(committed()).toBe("2026-12-04");
+  });
+
+  it("does not steal focus from an outside control when dismissed", async () => {
+    render(
+      <>
+        <ControlledPicker />
+        <button type="button">Outside</button>
+      </>,
+    );
+    const { dialog } = await openPicker();
+    const outside = screen.getByRole("button", { name: "Outside" });
+    outside.focus();
+    fireEvent.pointerDown(outside);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: dialog.getAttribute("aria-label")! })).toBeNull(),
+    );
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it.each([
+    ["Tab", false, "Next"],
+    ["Tab", true, "Previous"],
+  ])("preserves focus movement for %s (shift=%s)", async (_key, shift, label) => {
+    render(
+      <>
+        <button type="button">Previous</button>
+        <ControlledPicker />
+        <button type="button">Next</button>
+      </>,
+    );
+    const { dialog } = await openPicker();
+    const target = screen.getByRole("button", { name: label });
+
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: shift });
+    target.focus();
+    fireEvent.focus(target);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(target);
+  });
+
+  it("keeps the heading variant as one non-editable tab stop", () => {
+    render(
+      <DatePicker
+        value="2026-12-04"
+        onChange={() => undefined}
+        label="Calendar date"
+        variant="heading"
+      />,
+    );
+    expect(screen.getAllByRole("button", { name: "Calendar date" })).toHaveLength(1);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("opens without changing the value and returns focus after Escape", async () => {
     render(<ControlledPicker />);
 
@@ -175,9 +291,9 @@ describe("DatePicker", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Starts date" }).textContent).toContain("2026-12-04");
+    expect(field().value).toBe("2026-12-04");
     rerender(<DatePicker value="2026-12-04" onChange={() => undefined} label="Starts date" />);
-    expect(screen.getByRole("button", { name: "Starts date" }).textContent).toContain("04.12.2026");
+    expect(field().value).toBe("04.12.2026");
   });
 
   it("exposes invalid and disabled states accessibly", () => {
@@ -191,7 +307,7 @@ describe("DatePicker", () => {
       />,
     );
 
-    const trigger = screen.getByRole("button", { name: "Starts date" });
+    const trigger = field();
     expect(trigger.getAttribute("aria-invalid")).toBe("true");
     const descriptions = trigger
       .getAttribute("aria-describedby")!
@@ -203,7 +319,7 @@ describe("DatePicker", () => {
     rerender(
       <DatePicker value="2026-12-04" onChange={() => undefined} label="Starts date" disabled />,
     );
-    expect(screen.getByRole("button", { name: "Starts date" }).hasAttribute("disabled")).toBe(true);
+    expect(field().hasAttribute("disabled")).toBe(true);
   });
 
   it("bounds the year list and month list by the date constraints", async () => {

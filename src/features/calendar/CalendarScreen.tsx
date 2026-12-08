@@ -88,6 +88,8 @@ function CalendarScreenContent({
         <AppShell
           sidebarLayout={sidebar}
           sidebarResizeDisabled={manipulating || Boolean(reschedule.pending)}
+          sidebarToggleDisabled={sidebarBusy}
+          sidebarToggleHint={vimEnabled ? "b" : undefined}
           sidebar={
             compact ? undefined : (
               <CalendarSidebarPanels

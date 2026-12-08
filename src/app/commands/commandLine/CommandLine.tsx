@@ -1,26 +1,32 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import type { CommandLineDefinition } from "./commandLine.types";
+import "./CommandLine.css";
 
-import { parseCommandLine, suggestCommands } from "../../utils/calendarCommandLine";
-import type { CommandLineAction } from "../../utils/calendarCommandLine";
-
-import "./CalendarCommandLine.css";
-
-interface CalendarCommandLineProps {
-  onExecute: (action: CommandLineAction) => void;
+interface CommandLineProps<TAction> {
+  definition: CommandLineDefinition<TAction>;
+  onExecute: (action: TAction) => void;
   onCancel: () => void;
+  className?: string;
+  label?: string;
 }
 
-export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLineProps) {
+export function CommandLine<TAction>({
+  definition,
+  onExecute,
+  onCancel,
+  className,
+  label = "Command",
+}: CommandLineProps<TAction>) {
   const id = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputElementRef = useRef<HTMLInputElement>(null);
   const activeRef = useRef<HTMLLIElement>(null);
 
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
 
-  const suggestions = suggestCommands(value);
+  const suggestions = definition.suggest(value);
   const current = suggestions[Math.min(active, suggestions.length - 1)];
   const hasSuggestions = suggestions.length > 0;
   const listId = `${id}-list`;
@@ -36,7 +42,7 @@ export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLine
     setValue(`${name} `);
     setError(null);
     setActive(0);
-    inputRef.current?.focus();
+    inputElementRef.current?.focus();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -45,7 +51,9 @@ export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLine
     }
 
     if (event.key === "Escape") {
+      if (event.nativeEvent.defaultPrevented) return;
       event.preventDefault();
+      event.stopPropagation();
       onCancel();
       return;
     }
@@ -58,6 +66,7 @@ export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLine
 
     if (hasSuggestions && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
+      event.stopPropagation();
 
       const step = event.key === "ArrowDown" ? 1 : -1;
 
@@ -68,8 +77,11 @@ export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLine
 
     if (event.key === "Enter") {
       event.preventDefault();
+      event.stopPropagation();
 
-      const result = parseCommandLine(value);
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const result = definition.parse(value);
 
       if (result.ok) {
         onExecute(result.action);
@@ -80,17 +92,17 @@ export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLine
   }
 
   return (
-    <div className="calendar-command-line">
-      <span className="calendar-command-line__prefix" aria-hidden="true">
+    <div className={`command-line ${className ?? ""}`.trim()}>
+      <span className="command-line__prefix" aria-hidden="true">
         :
       </span>
 
       <input
-        ref={inputRef}
+        ref={inputElementRef}
         autoFocus
-        className="calendar-command-line__input"
+        className="command-line__input"
         placeholder="Type a command"
-        aria-label="Command"
+        aria-label={label}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={hasSuggestions}
@@ -111,19 +123,14 @@ export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLine
       />
 
       {error && (
-        <span id={`${id}-error`} role="status" className="calendar-command-line__error">
+        <span id={`${id}-error`} role="status" className="command-line__error">
           {error}
         </span>
       )}
 
       {hasSuggestions && (
-        <div className="calendar-command-line__popup ds-popover ds-overlay-enter">
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label="Commands"
-            className="calendar-command-line__list"
-          >
+        <div className="command-line__popup ds-popover ds-overlay-enter">
+          <ul id={listId} role="listbox" aria-label="Commands" className="command-line__list">
             {suggestions.map((entry) => {
               const selected = entry === current;
 
@@ -134,19 +141,19 @@ export function CalendarCommandLine({ onExecute, onCancel }: CalendarCommandLine
                   id={`${id}-${entry.name}`}
                   role="option"
                   aria-selected={selected}
-                  className="calendar-command-line__option"
+                  className="command-line__option"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => complete(entry.name)}
                 >
-                  <span className="calendar-command-line__usage">{entry.usage}</span>
+                  <span className="command-line__usage">{entry.usage}</span>
 
-                  <span className="calendar-command-line__description">{entry.description}</span>
+                  <span className="command-line__description">{entry.description}</span>
                 </li>
               );
             })}
           </ul>
 
-          <div className="calendar-command-line__footer" aria-hidden="true">
+          <div className="command-line__footer" aria-hidden="true">
             <span>
               <kbd>↑ ↓</kbd> Navigate
             </span>

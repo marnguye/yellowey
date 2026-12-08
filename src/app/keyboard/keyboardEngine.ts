@@ -1,5 +1,7 @@
 export type KeyboardMode = "normal" | "visual" | "visualLine" | "insert" | "command";
 
+export type KeyboardContext = "calendar" | "eventEditor";
+
 export const MAX_COUNT = 999;
 export const SEQUENCE_TIMEOUT_MS = 1000;
 

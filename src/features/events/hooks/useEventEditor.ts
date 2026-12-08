@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { CalendarEvent, CreateEventInput } from "../event.types";
@@ -12,12 +12,15 @@ import {
   moveFormStart,
   type EventFormValues,
 } from "../utils/eventForm";
+import { areEventFormValuesEqual } from "../utils/eventFormEquality";
+import type { EventSaveDisposition } from "../eventEditor.types";
 
 interface UseEventEditorOptions {
   state: EventOverlayState;
   events: readonly CalendarEvent[];
   busyRef: RefObject<boolean>;
-  onSubmit: (input: CreateEventInput) => Promise<void>;
+  onSubmit: (input: CreateEventInput, eventId: string | null) => Promise<CalendarEvent>;
+  onSaved: (event: CalendarEvent) => void;
   calendars: readonly Calendar[];
 }
 
@@ -47,18 +50,35 @@ export function useEventEditor({
   busyRef,
   onSubmit,
   calendars,
+  onSaved,
 }: UseEventEditorOptions) {
-  const createSession = () => ({
-    source: state,
-    values: initialValues(state, events, calendars),
-    error: "",
-    saving: false,
-  });
+  const createSession = () => {
+    const values = initialValues(state, events, calendars);
+
+    return {
+      source: state,
+      eventId: state.mode === "edit" ? state.eventId : null,
+      values,
+      baseline: values,
+      error: "",
+      saving: false,
+    };
+  };
   const [session, setSession] = useState(createSession);
+  const activeSourceRef = useRef(state);
+
+  useLayoutEffect(() => {
+    activeSourceRef.current = state;
+  }, [state]);
 
   if (session.source !== state) {
     setSession(createSession());
   }
+
+  const dirty =
+    session.values !== null &&
+    session.baseline !== null &&
+    !areEventFormValuesEqual(session.values, session.baseline);
 
   function change(next: (values: EventFormValues) => EventFormValues) {
     setSession((current) =>
@@ -66,45 +86,91 @@ export function useEventEditor({
     );
   }
 
-  function fail(error: unknown) {
+  function fail(error: unknown, source = session.source) {
     setSession((current) => ({
       ...current,
-      saving: false,
-      error: errorMessage(error, "Unable to save event."),
+      ...(current.source === source
+        ? { saving: false, error: errorMessage(error, "Unable to save event.") }
+        : {}),
     }));
   }
 
-  function submit() {
-    if (!session.values || busyRef.current) {
-      return;
+  async function submit(disposition: EventSaveDisposition = "close"): Promise<boolean> {
+    if (!session.values || busyRef.current || session.saving) {
+      return false;
     }
 
+    const source = session.source;
     let input: CreateEventInput;
 
     try {
       input = formToEvent(session.values);
     } catch (error) {
-      fail(error);
-      return;
+      fail(error, source);
+      return false;
     }
 
     busyRef.current = true;
-    setSession((current) => ({ ...current, saving: true, error: "" }));
 
-    onSubmit(input).then(
-      () => {
-        busyRef.current = false;
-      },
-      (error: unknown) => {
-        busyRef.current = false;
-        fail(error);
-      },
-    );
+    setSession((current) => ({
+      ...current,
+      saving: true,
+      error: "",
+    }));
+
+    let saved: CalendarEvent;
+
+    try {
+      saved = await onSubmit(input, session.eventId);
+    } catch (error) {
+      fail(error, source);
+      return false;
+    } finally {
+      busyRef.current = false;
+    }
+
+    if (activeSourceRef.current !== source) {
+      return false;
+    }
+
+    const persistedValues = eventToForm(saved);
+
+    const savedValues =
+      persistedValues.allDay && session.values.allDay
+        ? {
+            ...persistedValues,
+            startTime: session.values.startTime,
+            endTime: session.values.endTime,
+          }
+        : persistedValues;
+
+    setSession((current) => ({
+      ...current,
+      eventId: saved.id,
+      values: savedValues,
+      baseline: savedValues,
+      saving: false,
+      error: "",
+    }));
+
+    if (disposition === "close") {
+      onSaved(saved);
+    }
+
+    return true;
+  }
+
+  function setError(message: string) {
+    setSession((current) => ({
+      ...current,
+      error: message,
+    }));
   }
 
   return {
     calendars,
-    mode: state.mode === "edit" ? ("edit" as const) : ("create" as const),
+    mode: session.eventId ? ("edit" as const) : ("create" as const),
+    eventId: session.eventId,
     values: session.values,
     error: session.error,
     saving: session.saving,
@@ -113,5 +179,7 @@ export function useEventEditor({
     updateStart: (date: string, time: string) =>
       change((values) => moveFormStart(values, date, time)),
     submit,
+    dirty,
+    setError,
   };
 }

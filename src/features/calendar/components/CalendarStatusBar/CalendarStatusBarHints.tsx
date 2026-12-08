@@ -1,12 +1,13 @@
 import { getStatusBarHints } from "../../../../app/keyboard/shortcutReference";
-import type { KeyboardMode } from "../../../../app/keyboard/keyboardEngine";
+import type { KeyboardContext, KeyboardMode } from "../../../../app/keyboard/keyboardEngine";
 
 interface CalendarStatusBarHintsProps {
   mode: KeyboardMode;
+  context: KeyboardContext;
 }
 
-export function CalendarStatusBarHints({ mode }: CalendarStatusBarHintsProps) {
-  const hints = getStatusBarHints(mode);
+export function CalendarStatusBarHints({ mode, context }: CalendarStatusBarHintsProps) {
+  const hints = getStatusBarHints(mode, context);
 
   if (hints.length === 0) {
     return null;

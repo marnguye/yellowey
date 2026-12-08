@@ -6,9 +6,13 @@ export interface ApplicationShortcut {
   description: string;
 }
 
-export const APPLICATION_SHORTCUTS: readonly ApplicationShortcut[] = [
-  { command: "settings.open", key: ",", description: "Open settings" },
-];
+export const SETTINGS_SHORTCUT: ApplicationShortcut = {
+  command: "settings.open",
+  key: ",",
+  description: "Open settings",
+};
+
+export const APPLICATION_SHORTCUTS: readonly ApplicationShortcut[] = [SETTINGS_SHORTCUT];
 
 export function isApplePlatform(): boolean {
   return /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);

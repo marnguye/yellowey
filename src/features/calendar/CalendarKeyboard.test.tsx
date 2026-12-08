@@ -106,8 +106,10 @@ describe("cursor motions", () => {
   it("moves by days with counts and across a year boundary", async () => {
     await setup();
     press(":");
-    fireEvent.change(screen.getByLabelText("Command"), { target: { value: "goto 2026-12-30" } });
-    fireEvent.keyDown(screen.getByLabelText("Command"), { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Calendar command"), {
+      target: { value: "goto 2026-12-30" },
+    });
+    fireEvent.keyDown(screen.getByLabelText("Calendar command"), { key: "Enter" });
 
     press("3l");
     expect(selectedDay()).toBe("2027-01-02");
@@ -355,6 +357,11 @@ describe("visual selection", () => {
     fireEvent.keyDown(screen.getByLabelText("Event title"), { key: "Escape" });
 
     expect(status()).toBe("NORMAL");
+    expect(draftColumns()).toHaveLength(3);
+
+    press("Escape");
+
+    expect(status()).toBe("NORMAL");
     expect(draftColumns()).toEqual([]);
   });
 });
@@ -444,6 +451,9 @@ describe("event navigation, clipboard and undo", () => {
     press("e");
     expect(screen.getByLabelText<HTMLInputElement>("Event title").value).toBe("Review");
     fireEvent.keyDown(screen.getByLabelText("Event title"), { key: "Escape" });
+    expect(status()).toBe("NORMAL");
+    press("Escape");
+    expect(screen.getByRole("dialog")).toBeTruthy();
 
     press("x");
     expect(screen.getByText(/Delete “Review”\?/)).toBeTruthy();
@@ -504,7 +514,7 @@ describe("command line and help", () => {
 
     press(":");
     expect(status()).toBe("COMMAND");
-    const input = screen.getByLabelText("Command");
+    const input = screen.getByLabelText("Calendar command");
 
     fireEvent.change(input, { target: { value: "month" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -517,7 +527,7 @@ describe("command line and help", () => {
     await setup();
 
     press(":");
-    const input = screen.getByLabelText("Command");
+    const input = screen.getByLabelText("Calendar command");
 
     fireEvent.change(input, { target: { value: "goto 2026-13-40" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -525,7 +535,7 @@ describe("command line and help", () => {
 
     fireEvent.keyDown(input, { key: "Escape" });
 
-    expect(screen.queryByLabelText("Command")).toBeNull();
+    expect(screen.queryByLabelText("Calendar command")).toBeNull();
     expect(status()).toBe("NORMAL");
     expect(selectedDay()).toBe("2026-12-07");
   });
@@ -534,7 +544,7 @@ describe("command line and help", () => {
     await setup();
 
     press(":");
-    const input = screen.getByLabelText("Command");
+    const input = screen.getByLabelText("Calendar command");
 
     fireEvent.change(input, { target: { value: "w" } });
     expect(screen.getByRole("option", { name: /week/ })).toBeTruthy();
@@ -555,10 +565,53 @@ describe("command line and help", () => {
     expect(screen.queryByRole("region", { name: "Keyboard shortcuts" })).toBeNull();
 
     press(":");
-    fireEvent.change(screen.getByLabelText("Command"), { target: { value: "help" } });
-    fireEvent.keyDown(screen.getByLabelText("Command"), { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Calendar command"), { target: { value: "help" } });
+    fireEvent.keyDown(screen.getByLabelText("Calendar command"), { key: "Enter" });
 
     expect(screen.getByRole("region", { name: "Keyboard shortcuts" })).toBeTruthy();
+  });
+
+  it("searches shortcuts without running calendar keys and routes Escape by query state", async () => {
+    await setup();
+    const initialDate = selectedDay();
+    press("?");
+
+    const input = screen.getByRole<HTMLInputElement>("searchbox", { name: "Search shortcuts" });
+    input.focus();
+    let value = "";
+
+    for (const key of ["h", "j", "k", "l", "a", "g", "?", ":"]) {
+      fireEvent.keyDown(input, { key });
+      value += key;
+      fireEvent.change(input, { target: { value } });
+    }
+
+    expect(selectedDay()).toBe(initialDate);
+    expect(screen.queryByLabelText("Calendar command")).toBeNull();
+    expect(screen.queryByLabelText("Event title")).toBeNull();
+    expect(screen.getByRole("region", { name: "Keyboard shortcuts" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: ":today" } });
+    expect(screen.getByText("Go to today")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input.value).toBe("");
+    expect(selectedDay()).toBe(initialDate);
+    expect(screen.getByRole("region", { name: "Keyboard shortcuts" })).toBeTruthy();
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: "no-match" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear shortcut search" }));
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: "Keyboard shortcuts" })).toBeNull();
+    expect(selectedDay()).toBe(initialDate);
+
+    press("?");
+    expect(
+      screen.getByRole<HTMLInputElement>("searchbox", { name: "Search shortcuts" }).value,
+    ).toBe("");
   });
 });
 

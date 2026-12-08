@@ -64,3 +64,38 @@ it("selects by shortcut while open", async () => {
   await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
   expect(screen.getByText("two", { selector: "output" })).toBeTruthy();
 });
+
+it("renders grouped options with headings and indicators", async () => {
+  render(
+    <Select
+      label="Calendar"
+      value="personal"
+      onChange={() => undefined}
+      options={[
+        { value: "personal", label: "Personal", indicator: <span aria-hidden="true">●</span> },
+        { value: "work", label: "Work", disabled: true },
+      ]}
+      groups={[
+        {
+          label: "On my Mac",
+          options: [
+            { value: "personal", label: "Personal", indicator: <span aria-hidden="true">●</span> },
+          ],
+        },
+        { label: "name@example.com", options: [{ value: "work", label: "Work", disabled: true }] },
+      ]}
+    />,
+  );
+
+  const trigger = screen.getByRole("combobox", { name: "Calendar" });
+  expect(trigger.textContent).toContain("Personal");
+  expect(trigger.textContent).not.toContain("name@example.com");
+  fireEvent.keyDown(trigger, { key: "Enter" });
+
+  expect(await screen.findByRole("group", { name: "On my Mac" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "name@example.com" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Work" }).getAttribute("aria-disabled")).toBe("true");
+  expect(
+    screen.getByRole("option", { name: "Personal" }).querySelector('[aria-hidden="true"]'),
+  ).toBeTruthy();
+});

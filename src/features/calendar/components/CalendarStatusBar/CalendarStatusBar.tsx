@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 
 import { MODE_LABELS } from "../../../../app/keyboard/shortcutReference";
-import type { KeyboardMode } from "../../../../app/keyboard/keyboardEngine";
+import type { KeyboardContext, KeyboardMode } from "../../../../app/keyboard/keyboardEngine";
+
 import { CalendarStatusBarHints } from "./CalendarStatusBarHints";
 
 interface CalendarStatusBarProps {
   vimEnabled: boolean;
+  context: KeyboardContext;
   mode: KeyboardMode;
   pending: string;
   eventFocus: boolean;
@@ -15,6 +17,7 @@ interface CalendarStatusBarProps {
 
 export function CalendarStatusBar({
   vimEnabled,
+  context,
   mode,
   pending,
   eventFocus,
@@ -23,6 +26,9 @@ export function CalendarStatusBar({
 }: CalendarStatusBarProps) {
   const label = vimEnabled ? MODE_LABELS[mode] : "Vim off";
   const active = vimEnabled && mode !== "normal";
+  const editing = context === "eventEditor";
+
+  const contextLabel = editing ? "EDITOR" : eventFocus ? "EVENTS" : null;
 
   return (
     <>
@@ -38,11 +44,11 @@ export function CalendarStatusBar({
         {label}
       </button>
 
-      {vimEnabled && eventFocus && (
-        <span className="shrink-0 font-mono text-xs text-secondary">EVENTS</span>
+      {vimEnabled && contextLabel && (
+        <span className="shrink-0 font-mono text-xs text-secondary">{contextLabel}</span>
       )}
 
-      {vimEnabled && mode === "command" ? (
+      {vimEnabled && mode === "command" && !editing ? (
         commandLine
       ) : (
         <>
@@ -58,7 +64,7 @@ export function CalendarStatusBar({
                 {pending}
               </span>
 
-              <CalendarStatusBarHints mode={mode} />
+              <CalendarStatusBarHints mode={mode} context={context} />
             </>
           )}
         </>

@@ -4,7 +4,7 @@ import type { CommandId, CommandRegistry } from "../../../app/commands/command.t
 import type { SidebarPanel } from "../../../app/layouts/useSidebarLayout";
 import { usePreferences } from "../../../app/preferences/PreferencesProvider";
 import { useKeyboard } from "../../../app/keyboard/useKeyboard";
-import type { KeyboardMode } from "../../../app/keyboard/keyboardEngine";
+import type { KeyboardContext, KeyboardMode } from "../../../app/keyboard/keyboardEngine";
 import { getDateKey } from "../../../shared/calendarDate";
 import type { CalendarEvent } from "../../events/event.types";
 import type { EventOverlayController } from "../../events/hooks/useEventOverlay";
@@ -109,10 +109,11 @@ export function useCalendarCommands({
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
 
   const mode: KeyboardMode = editing
-    ? "insert"
+    ? overlay.editorKeyboard.mode
     : commandLineOpen
       ? "command"
       : (visual.mode ?? "normal");
+  const context: KeyboardContext = editing ? "eventEditor" : "calendar";
 
   const pastedDraft = clipboard.item
     ? pasteEventDraft(clipboard.item, dateKey, cursor.minute)
@@ -147,19 +148,12 @@ export function useCalendarCommands({
           focus.focusedId !== null ||
           panelOpen),
       execute: () => {
-        if (state.mode !== "closed") {
-          overlay.escape();
-        } else if (commandLineOpen) {
-          setCommandLineOpen(false);
-        } else if (visual.mode) {
-          visual.clear();
-        } else if (focus.scope) {
-          focus.leaveScope();
-        } else if (focus.focusedId !== null) {
-          focus.clear();
-        } else if (panelOpen) {
-          onClosePanel();
-        }
+        if (state.mode !== "closed") return overlay.escape();
+        if (commandLineOpen) return setCommandLineOpen(false);
+        if (visual.mode) return visual.clear();
+        if (focus.scope) return focus.leaveScope();
+        if (focus.focusedId !== null) return focus.clear();
+        if (panelOpen) onClosePanel();
       },
     },
     ...createInterfaceCommands({
@@ -187,7 +181,7 @@ export function useCalendarCommands({
 
   const { pending } = useKeyboard({
     commands,
-    enabled: vimEnabled && !manipulating && !installationLocked,
+    enabled: vimEnabled && !editing && !manipulating && !installationLocked,
     mode,
   });
 
@@ -201,15 +195,22 @@ export function useCalendarCommands({
 
     if (action.type === "goto") {
       selectVisibleDate(action.date);
-    } else {
-      run(action.id);
+      return;
     }
+
+    run(action.id);
   }
 
   return {
     run,
+    context,
     mode,
-    pending,
+    pending:
+      context === "eventEditor"
+        ? vimEnabled
+          ? overlay.editorKeyboard.sequence.pending
+          : ""
+        : pending,
     selection,
     selectedEventId,
     eventFocusScope: focus.scope,

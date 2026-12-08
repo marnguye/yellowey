@@ -18,7 +18,9 @@ export function SelectOption({ option, showShortcut }: SelectOptionProps) {
         </SelectPrimitive.ItemIndicator>
       </span>
 
-      <span className="flex-1">
+      {option.indicator}
+
+      <span className="min-w-0 flex-1 truncate">
         <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
       </span>
 

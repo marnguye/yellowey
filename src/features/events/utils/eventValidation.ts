@@ -47,6 +47,7 @@ export function validateEvent(input: CreateEventInput): CreateEventInput {
     }
 
     return {
+      calendarId: input.calendarId,
       ...content,
       allDay: true,
       startsAt: input.startsAt,

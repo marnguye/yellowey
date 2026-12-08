@@ -117,7 +117,7 @@ describe("sidebar panels", () => {
     expect(stored().dateFormat).toBe("YYYY-MM-DD");
     fireEvent.click(screen.getByRole("button", { name: "Back to calendar" }));
     press("a");
-    expect(screen.getByRole("button", { name: "Starts date" }).textContent).toContain("2026-12-07");
+    expect(screen.getByLabelText<HTMLInputElement>("Starts date").value).toBe("2026-12-07");
   });
 
   it("opens changelog from About and returns to Settings", async () => {
@@ -172,8 +172,8 @@ describe("sidebar panels", () => {
       ["help", "Keyboard shortcuts"],
     ]) {
       press(":");
-      fireEvent.change(screen.getByLabelText("Command"), { target: { value: name } });
-      fireEvent.keyDown(screen.getByLabelText("Command"), { key: "Enter" });
+      fireEvent.change(screen.getByLabelText("Calendar command"), { target: { value: name } });
+      fireEvent.keyDown(screen.getByLabelText("Calendar command"), { key: "Enter" });
       expect(screen.getByRole("region", { name: region })).toBeTruthy();
     }
   });
@@ -328,11 +328,11 @@ describe("preferences in the interface", () => {
     expect(document.querySelector("[data-keyboard-pending]")?.textContent).toBe("");
 
     press(":");
-    expect(screen.getByLabelText("Command")).toBeTruthy();
+    expect(screen.getByLabelText("Calendar command")).toBeTruthy();
     toggle();
-    expect(screen.queryByLabelText("Command")).toBeNull();
+    expect(screen.queryByLabelText("Calendar command")).toBeNull();
     toggle();
-    expect(screen.queryByLabelText("Command")).toBeNull();
+    expect(screen.queryByLabelText("Calendar command")).toBeNull();
     expect(status()).toBe("NORMAL");
   });
 
@@ -387,9 +387,9 @@ describe("compact layout", () => {
 
     press(":");
     expect(footer().dataset.active).toBe("true");
-    expect(within(footer()).getByLabelText("Command")).toBeTruthy();
+    expect(within(footer()).getByLabelText("Calendar command")).toBeTruthy();
 
-    press("Escape", {}, screen.getByLabelText("Command"));
+    press("Escape", {}, screen.getByLabelText("Calendar command"));
     expect(footer().dataset.active).toBe("false");
 
     press("V");

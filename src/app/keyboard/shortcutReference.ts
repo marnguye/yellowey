@@ -6,7 +6,12 @@ import {
 import { KEY_BINDINGS, getBindingLabel } from "./keybindings";
 import type { CalendarKeyBinding } from "./keybindings";
 import { MAX_COUNT } from "./keyboardEngine";
-import type { KeyboardMode } from "./keyboardEngine";
+import type { KeyboardContext, KeyboardMode } from "./keyboardEngine";
+import {
+  getCalendarCommandLineGroup,
+  getEventEditorShortcutGroups,
+  getSharedCommandLineGroup,
+} from "./shortcutReferenceGroups";
 
 export const MODE_LABELS: Readonly<Record<KeyboardMode, string>> = {
   normal: "NORMAL",
@@ -16,7 +21,11 @@ export const MODE_LABELS: Readonly<Record<KeyboardMode, string>> = {
   command: "COMMAND",
 };
 
-export const COUNT_NOTE = `Type a number before a motion to repeat it, for example 3l or 4j. Counts go up to ${MAX_COUNT} and apply only to motions.`;
+const COUNTABLE_MOTIONS = KEY_BINDINGS.filter(
+  (binding) => binding.countable && binding.modes.includes("normal"),
+).map(getBindingLabel);
+
+export const COUNT_NOTE = `Prefix countable motions (${COUNTABLE_MOTIONS.join(", ")}) with a number. Counts go up to ${MAX_COUNT}.`;
 
 export function getModeHints(
   mode: KeyboardMode,
@@ -28,6 +37,8 @@ export function getModeHints(
     .join(" ");
 }
 
+export type ShortcutReferenceContext = "application" | "calendar" | "eventEditor" | "commandLine";
+
 export interface ShortcutReferenceRow {
   keys: string;
   description: string;
@@ -36,6 +47,7 @@ export interface ShortcutReferenceRow {
 
 export interface ShortcutReferenceGroup {
   name: string;
+  context: ShortcutReferenceContext;
   rows: ShortcutReferenceRow[];
 }
 
@@ -44,7 +56,38 @@ export interface StatusBarHint {
   description: string;
 }
 
-export function getStatusBarHints(mode: KeyboardMode): readonly StatusBarHint[] {
+export function getStatusBarHints(
+  mode: KeyboardMode,
+  context: KeyboardContext = "calendar",
+  apple: boolean = isApplePlatform(),
+): readonly StatusBarHint[] {
+  if (context === "eventEditor") {
+    const saveKeys = apple ? "⌘ ↵" : "Ctrl+Enter";
+
+    switch (mode) {
+      case "normal":
+        return [
+          { keys: "h j k l", description: "Move" },
+          { keys: "i", description: "Edit" },
+          { keys: "a", description: "Append" },
+          { keys: ":", description: "Command" },
+          { keys: "ga", description: "All day" },
+          { keys: "↵", description: "Activate" },
+          { keys: saveKeys, description: "Save" },
+        ];
+
+      case "insert":
+        return [
+          { keys: "Esc", description: "Normal" },
+          { keys: "Tab", description: "Next field" },
+          { keys: saveKeys, description: "Save" },
+        ];
+
+      default:
+        return [];
+    }
+  }
+
   switch (mode) {
     case "normal":
       return [
@@ -68,6 +111,29 @@ export function getStatusBarHints(mode: KeyboardMode): readonly StatusBarHint[] 
   }
 }
 
+export function getShortcutModeLabel(modes: readonly KeyboardMode[]): string | null {
+  if (modes.includes("normal")) {
+    return null;
+  }
+
+  return (
+    modes
+      .map((mode) => {
+        switch (mode) {
+          case "visual":
+          case "visualLine":
+            return "Visual selection";
+          case "insert":
+            return "Insert mode";
+          case "command":
+            return "Command mode";
+        }
+      })
+      .filter((label, index, labels) => label !== undefined && labels.indexOf(label) === index)
+      .join(" / ") || null
+  );
+}
+
 export const APPLICATION_GROUP = "Application";
 
 export function getShortcutGroups(
@@ -88,17 +154,27 @@ export function getShortcutGroups(
     groups.set(binding.group, rows);
   }
 
-  groups.set(
-    APPLICATION_GROUP,
-    APPLICATION_SHORTCUTS.map((shortcut) => ({
+  const calendarGroups: ShortcutReferenceGroup[] = Array.from(groups, ([name, rows]) => ({
+    name,
+    context: "calendar",
+    rows,
+  }));
+
+  const applicationGroup: ShortcutReferenceGroup = {
+    name: APPLICATION_GROUP,
+    context: "application",
+    rows: APPLICATION_SHORTCUTS.map((shortcut) => ({
       keys: formatApplicationShortcut(shortcut, apple),
       description: shortcut.description,
       modes: ["normal", "visual", "visualLine"],
     })),
-  );
+  };
 
-  return Array.from(groups, ([name, rows]) => ({
-    name,
-    rows,
-  }));
+  return [
+    applicationGroup,
+    ...calendarGroups,
+    getCalendarCommandLineGroup(),
+    getSharedCommandLineGroup(),
+    ...getEventEditorShortcutGroups(apple),
+  ];
 }

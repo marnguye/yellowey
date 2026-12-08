@@ -5,6 +5,7 @@ import {
   isCalendarDate,
   startOfMonth,
 } from "../../../shared/calendarDate";
+import type { DateFormat } from "../../../shared/dateFormat";
 
 export interface DateRange {
   min?: string;
@@ -58,4 +59,23 @@ export function getYearOptions(year: number, range: DateRange): number[] {
   const last = Math.min(max, center + YEAR_SPAN);
 
   return Array.from({ length: last - first + 1 }, (_, index) => first + index);
+}
+
+export function parseDateInput(input: string, format: DateFormat): string | null {
+  const text = input.trim();
+
+  if (format === "YYYY-MM-DD") {
+    return isCalendarDate(text) ? text : null;
+  }
+
+  const match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
+
+  if (!match) {
+    return null;
+  }
+
+  const [, day, month, year] = match;
+  const value = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+
+  return isCalendarDate(value) ? value : null;
 }

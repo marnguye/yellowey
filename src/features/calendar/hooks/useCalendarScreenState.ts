@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   formatApplicationShortcut,
   isApplePlatform,
+  SETTINGS_SHORTCUT,
 } from "../../../app/keyboard/applicationShortcuts";
 import { useSidebarLayout } from "../../../app/layouts/useSidebarLayout";
 import { usePanelFocusRestore } from "../../../app/layouts/usePanelFocusRestore";
@@ -119,12 +120,12 @@ export function useCalendarScreenState(
     run,
     actions,
     touch,
-    settingsShortcut: formatApplicationShortcut(
-      { command: "settings.open", key: ",", description: "" },
-      isApplePlatform(),
-    ),
+    settingsShortcut: formatApplicationShortcut(SETTINGS_SHORTCUT, isApplePlatform()),
     statusbarActive:
       vimEnabled &&
-      (keyboard.mode !== "normal" || keyboard.pending !== "" || keyboard.eventFocusScope),
+      (keyboard.context === "eventEditor" ||
+        keyboard.mode !== "normal" ||
+        keyboard.pending !== "" ||
+        keyboard.eventFocusScope),
   };
 }

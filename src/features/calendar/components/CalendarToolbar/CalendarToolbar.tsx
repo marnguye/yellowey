@@ -43,18 +43,19 @@ export function CalendarToolbar({
 }: CalendarToolbarProps) {
   return (
     <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 compact:gap-y-1 short:flex min-[769px]:flex">
-      <div className="flex min-w-0 items-center gap-2 min-[769px]:flex-1">
-        <IconButton
-          icon={sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
-          size="compact"
-          aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-          aria-expanded={!sidebarCollapsed}
-          aria-controls={sidebarCollapsed ? undefined : "app-sidebar"}
-          title={`${sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}${vimEnabled ? " (b)" : ""}`}
-          disabled={sidebarToggleDisabled}
-          className="shrink-0 compact:hidden"
-          onClick={onToggleSidebar}
-        />
+      <div className="calendar-toolbar__leading flex min-w-0 items-center gap-2 min-[769px]:flex-1">
+        <div className="calendar-toolbar__sidebar-toggle shrink-0 compact:hidden">
+          <IconButton
+            icon={sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
+            size="compact"
+            aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            aria-controls={sidebarCollapsed ? undefined : "app-sidebar"}
+            title={`${sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}${vimEnabled ? " (b)" : ""}`}
+            disabled={sidebarToggleDisabled}
+            onClick={onToggleSidebar}
+          />
+        </div>
 
         <CalendarToolbarHeading
           selectedDate={selectedDate}
@@ -63,6 +64,8 @@ export function CalendarToolbar({
           onSelectDate={onSelectDate}
         />
       </div>
+
+      <div data-tauri-drag-region className="calendar-toolbar__drag-region" aria-hidden="true" />
 
       <div className="hidden items-center justify-self-end compact:flex short:order-last">
         <IconButton icon={Settings} size="touch" aria-label="Settings" onClick={onOpenSettings} />

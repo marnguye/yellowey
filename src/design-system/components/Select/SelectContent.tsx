@@ -2,15 +2,24 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import type { KeyboardEventHandler } from "react";
 
 import type { SelectItem } from "./Select";
+import type { SelectOptionGroup } from "./Select";
 import { SelectOption } from "./SelectOption";
 
 interface SelectContentProps {
   options: readonly SelectItem<string>[];
+  groups?: readonly SelectOptionGroup<string>[];
   showShortcuts: boolean;
   onKeyDownCapture: KeyboardEventHandler;
 }
 
-export function SelectContent({ options, showShortcuts, onKeyDownCapture }: SelectContentProps) {
+export function SelectContent({
+  options,
+  groups,
+  showShortcuts,
+  onKeyDownCapture,
+}: SelectContentProps) {
+  const sections = groups ?? [{ label: "", options }];
+
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -23,8 +32,22 @@ export function SelectContent({ options, showShortcuts, onKeyDownCapture }: Sele
         onKeyDownCapture={onKeyDownCapture}
       >
         <SelectPrimitive.Viewport className="p-1">
-          {options.map((option) => (
-            <SelectOption key={option.value} option={option} showShortcut={showShortcuts} />
+          {sections.map((section, index) => (
+            <SelectPrimitive.Group
+              key={`${section.label || section.options[0]?.value || "section"}-${index}`}
+            >
+              {section.label && (
+                <SelectPrimitive.Label
+                  key={`${section.label}-label`}
+                  className="truncate px-2 py-1 text-xs text-secondary"
+                >
+                  {section.label}
+                </SelectPrimitive.Label>
+              )}
+              {section.options.map((option) => (
+                <SelectOption key={option.value} option={option} showShortcut={showShortcuts} />
+              ))}
+            </SelectPrimitive.Group>
           ))}
         </SelectPrimitive.Viewport>
       </SelectPrimitive.Content>

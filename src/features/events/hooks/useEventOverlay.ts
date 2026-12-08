@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState } from "react";
+import { useEventEditorSequence } from "../keyboard/useEventEditorSequence";
 
 import type {
   EventAnchor,
   EventAnchorPoint,
   EventDraft,
+  EventEditorMode,
   EventOverlayState,
   OpenEventOverlayState,
 } from "../eventOverlay.types";
@@ -11,15 +13,32 @@ import { applicationOperationLock } from "../../../shared/applicationOperationLo
 
 export function useEventOverlay() {
   const [state, setState] = useState<EventOverlayState>({ mode: "closed" });
+  const [editorMode, setEditorMode] = useState<EventEditorMode>("insert");
+  const editorSequence = useEventEditorSequence();
+  const { reset: resetEditorSequence } = editorSequence;
   const busyRef = useRef(false);
   const restoreRef = useRef<OpenEventOverlayState | null>(null);
   const editing = state.mode === "create" || state.mode === "edit";
 
-  const open = useCallback((next: OpenEventOverlayState) => {
-    if (!busyRef.current && !applicationOperationLock.isLocked()) {
+  const changeEditorMode = useCallback(
+    (mode: EventEditorMode) => {
+      resetEditorSequence();
+      setEditorMode(mode);
+    },
+    [resetEditorSequence],
+  );
+
+  const open = useCallback(
+    (next: OpenEventOverlayState) => {
+      if (busyRef.current || applicationOperationLock.isLocked()) {
+        return;
+      }
+
+      changeEditorMode("insert");
       setState(next);
-    }
-  }, []);
+    },
+    [changeEditorMode],
+  );
 
   const create = useCallback(
     (draft: EventDraft, anchorDate?: string, anchorPoint?: EventAnchorPoint) =>
@@ -44,12 +63,28 @@ export function useEventOverlay() {
     [open],
   );
 
-  const close = useCallback(() => setState({ mode: "closed" }), []);
-
-  const closeOnEvent = useCallback((eventId: string, date: string) => {
-    restoreRef.current = { mode: "details", eventId, anchor: { source: "calendar", date } };
+  const close = useCallback(() => {
+    resetEditorSequence();
     setState({ mode: "closed" });
-  }, []);
+  }, [resetEditorSequence]);
+
+  const closeOnEvent = useCallback(
+    (eventId: string, date: string) => {
+      resetEditorSequence();
+
+      restoreRef.current = {
+        mode: "details",
+        eventId,
+        anchor: {
+          source: "calendar",
+          date,
+        },
+      };
+
+      setState({ mode: "closed" });
+    },
+    [resetEditorSequence],
+  );
 
   const dismiss = useCallback(() => {
     if (!busyRef.current) {
@@ -58,12 +93,22 @@ export function useEventOverlay() {
   }, [close]);
 
   const edit = useCallback(() => {
+    if (busyRef.current || applicationOperationLock.isLocked()) {
+      return;
+    }
+
+    changeEditorMode("insert");
+
     setState((current) =>
       current.mode === "details"
-        ? { mode: "edit", eventId: current.eventId, anchor: current.anchor }
+        ? {
+            mode: "edit",
+            eventId: current.eventId,
+            anchor: current.anchor,
+          }
         : current,
     );
-  }, []);
+  }, [changeEditorMode]);
 
   const requestDelete = useCallback(() => {
     setState((current) =>
@@ -81,13 +126,27 @@ export function useEventOverlay() {
     if (busyRef.current) {
       return;
     }
+    resetEditorSequence();
 
-    setState((current) =>
-      current.mode === "details" && current.deleteConfirmation
-        ? { ...current, deleteConfirmation: false }
-        : { mode: "closed" },
-    );
-  }, []);
+    setState((current) => {
+      if (current.mode === "details" && current.deleteConfirmation) {
+        return {
+          ...current,
+          deleteConfirmation: false,
+        };
+      }
+
+      if (current.mode === "edit") {
+        return {
+          mode: "details",
+          eventId: current.eventId,
+          anchor: current.anchor,
+        };
+      }
+
+      return { mode: "closed" };
+    });
+  }, [resetEditorSequence]);
 
   return {
     state,
@@ -104,6 +163,11 @@ export function useEventOverlay() {
     requestDelete,
     cancelDelete,
     escape,
+    editorKeyboard: {
+      mode: editorMode,
+      setMode: changeEditorMode,
+      sequence: editorSequence,
+    },
   };
 }
 

@@ -7,6 +7,7 @@ import { EventDetails } from "./EventDetails";
 import { EventEditor } from "./EventEditor";
 import { EventPopover } from "./EventPopover";
 import { EventSheet } from "./EventSheet";
+import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
 
 interface EventOverlayProps {
   overlay: EventOverlayController;
@@ -29,6 +30,26 @@ export function EventOverlay({
   const event = "eventId" in state ? events.find((item) => item.id === state.eventId) : undefined;
   const open = state.mode === "create" || (state.mode !== "closed" && event) ? state : null;
   const Surface = compact ? EventSheet : EventPopover;
+  const { vimEnabled } = usePreferences().preferences;
+
+  function handleEscape() {
+    if (busyRef.current) {
+      return;
+    }
+
+    if (vimEnabled && overlay.editing) {
+      const { mode, setMode, sequence } = overlay.editorKeyboard;
+
+      if (sequence.cancel()) return;
+
+      if (mode === "insert" || mode === "command") {
+        setMode("normal");
+        return;
+      }
+    }
+
+    overlay.escape();
+  }
 
   useEffect(() => {
     if (open) {
@@ -37,7 +58,7 @@ export function EventOverlay({
   }, [open, restoreRef]);
 
   return (
-    <Surface state={open} restoreRef={restoreRef} onDismiss={dismiss} onEscape={overlay.escape}>
+    <Surface state={open} restoreRef={restoreRef} onDismiss={dismiss} onEscape={handleEscape}>
       {open?.mode === "details" && event ? (
         <EventDetails
           key={event.id}
@@ -52,7 +73,11 @@ export function EventOverlay({
           onDelete={() => onDelete(event.id)}
         />
       ) : (
-        <EventEditor key={open && "eventId" in open ? open.eventId : "create"} onCancel={dismiss} />
+        <EventEditor
+          key={open && "eventId" in open ? open.eventId : "create"}
+          keyboard={overlay.editorKeyboard}
+          onCancel={overlay.escape}
+        />
       )}
     </Surface>
   );

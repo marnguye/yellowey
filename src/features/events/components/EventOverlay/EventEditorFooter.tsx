@@ -10,11 +10,19 @@ interface EventEditorFooterProps {
 export function EventEditorFooter({ mode, saving, canSubmit, onCancel }: EventEditorFooterProps) {
   return (
     <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 p-3">
-      <Button type="button" variant="quiet" title="Esc" disabled={saving} onClick={onCancel}>
+      <Button
+        data-editor-field="cancel"
+        type="button"
+        variant="quiet"
+        title="Esc"
+        disabled={saving}
+        onClick={onCancel}
+      >
         Cancel
       </Button>
 
       <Button
+        data-editor-field="save"
         type="submit"
         variant="accent"
         title="Cmd/Ctrl + Enter"

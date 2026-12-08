@@ -23,6 +23,7 @@ interface DatePickerContentProps {
   locale: string;
   dateFormat: DateFormat;
   weekStart?: WeekStart;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }
 
 export function DatePickerContent({
@@ -34,6 +35,7 @@ export function DatePickerContent({
   locale,
   dateFormat,
   weekStart,
+  inputRef,
 }: DatePickerContentProps) {
   const headingId = useId();
   const { focusedDate, panel } = picker;
@@ -55,7 +57,25 @@ export function DatePickerContent({
           event.preventDefault();
           picker.focusCurrent();
         }}
-        onKeyDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Tab") picker.setRestoreFocusOnClose(false);
+        }}
+        onEscapeKeyDown={() => picker.setRestoreFocusOnClose(true)}
+        onCloseAutoFocus={(event) => {
+          if (!inputRef) return;
+          event.preventDefault();
+          if (picker.consumeRestoreFocusOnClose()) {
+            inputRef.current?.focus({ preventScroll: true });
+          }
+        }}
+        onInteractOutside={(event) => {
+          if (event.target === inputRef?.current) {
+            event.preventDefault();
+          } else {
+            picker.setRestoreFocusOnClose(false);
+          }
+        }}
       >
         <DatePickerHeader
           picker={picker}

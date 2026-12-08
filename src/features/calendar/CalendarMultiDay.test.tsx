@@ -194,6 +194,11 @@ describe("timed multi-day creation", () => {
 
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await flush();
+    expect(document.querySelector('[data-keyboard-mode="normal"]')).toBeTruthy();
+    expect(drafts()).toHaveLength(3);
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await flush();
 
     expect(drafts()).toHaveLength(0);
   });

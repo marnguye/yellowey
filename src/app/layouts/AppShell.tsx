@@ -4,7 +4,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { AppShellSidebarResize } from "./AppShellSidebarResize";
 import type { SidebarLayoutController } from "./useSidebarLayout";
 import { useKeyboardInset } from "./useKeyboardInset";
-
+import { isNativeMacOS } from "../../platform/tauri/nativePlatform";
+import { PanelLeftClose } from "lucide-react";
+import { IconButton } from "../../design-system/components";
 import "./AppShell.css";
 
 interface AppShellProps {
@@ -17,6 +19,8 @@ interface AppShellProps {
   page?: ReactNode;
   mobileNavigation?: ReactNode;
   children: ReactNode;
+  sidebarToggleDisabled?: boolean;
+  sidebarToggleHint?: string;
 }
 
 export function AppShell({
@@ -29,15 +33,29 @@ export function AppShell({
   page,
   mobileNavigation,
   children,
+  sidebarToggleDisabled = false,
+  sidebarToggleHint,
 }: AppShellProps) {
   const shellRef = useRef<HTMLDivElement>(null);
 
   useKeyboardInset();
 
   const sidebarVisible = sidebar != null && !sidebarLayout?.layout.collapsed;
+  const nativeMacOS = isNativeMacOS();
+
+  function handleSidebarCollapse() {
+    sidebarLayout?.toggle();
+
+    requestAnimationFrame(() => {
+      shellRef.current
+        ?.querySelector<HTMLButtonElement>(".calendar-toolbar__sidebar-toggle")
+        ?.focus();
+    });
+  }
 
   return (
     <div
+      data-native-macos={nativeMacOS}
       ref={shellRef}
       className="app-shell bg-background text-primary"
       data-sidebar-visible={sidebarVisible}
@@ -55,6 +73,25 @@ export function AppShell({
           className="app-shell__sidebar min-h-0 min-w-0 flex-col bg-surface-muted"
           aria-label="Sidebar"
         >
+          {nativeMacOS && (
+            <div className="app-shell__window-controls">
+              <div className="app-shell__window-drag" data-tauri-drag-region aria-hidden="true" />
+
+              {sidebarLayout && (
+                <IconButton
+                  icon={PanelLeftClose}
+                  size="compact"
+                  aria-label="Hide sidebar"
+                  aria-expanded={true}
+                  aria-controls="app-sidebar"
+                  title={`Hide sidebar${sidebarToggleHint ? ` (${sidebarToggleHint})` : ""}`}
+                  disabled={sidebarToggleDisabled}
+                  onClick={handleSidebarCollapse}
+                />
+              )}
+            </div>
+          )}
+
           <div className="app-shell__sidebar-content">{sidebar}</div>
 
           {sidebarLayout && (

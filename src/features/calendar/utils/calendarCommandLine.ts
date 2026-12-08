@@ -1,17 +1,17 @@
 import type { CommandId } from "../../../app/commands/command.types";
+import type {
+  CommandLineDefinition,
+  CommandLineEntry,
+  CommandLineResult as ParseResult,
+} from "../../../app/commands/commandLine/commandLine.types";
 import { calendarDateToLocalDate, isCalendarDate } from "../../../shared/calendarDate";
 import { CUSTOM_DAY_COUNTS, getViewCommand } from "./calendarViews";
 
 export type CommandLineAction = { type: "command"; id: CommandId } | { type: "goto"; date: Date };
 
-export type CommandLineResult =
-  { ok: true; action: CommandLineAction } | { ok: false; message: string };
+export type CommandLineResult = ParseResult<CommandLineAction>;
 
-export interface CommandLineEntry {
-  name: string;
-  usage: string;
-  description: string;
-}
+export type { CommandLineEntry };
 
 const SIMPLE_COMMANDS: Readonly<Record<string, { id: CommandId; description: string }>> = {
   today: { id: "calendar.today", description: "Go to today" },
@@ -54,7 +54,9 @@ export function parseCommandLine(input: string): CommandLineResult {
     return { ok: false, message: "Type a command." };
   }
 
-  const simple = SIMPLE_COMMANDS[key];
+  const simple = Object.prototype.hasOwnProperty.call(SIMPLE_COMMANDS, key)
+    ? SIMPLE_COMMANDS[key]
+    : undefined;
 
   if (simple) {
     return args.length === 0
@@ -85,3 +87,8 @@ export function parseCommandLine(input: string): CommandLineResult {
 
   return { ok: false, message: `Unknown command: ${key}` };
 }
+
+export const CALENDAR_COMMAND_LINE = {
+  parse: parseCommandLine,
+  suggest: suggestCommands,
+} satisfies CommandLineDefinition<CommandLineAction>;

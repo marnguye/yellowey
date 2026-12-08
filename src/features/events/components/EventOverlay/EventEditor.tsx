@@ -1,60 +1,141 @@
 import { useContext, useLayoutEffect, useRef } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-
+import { CommandLine } from "../../../../app/commands/commandLine/CommandLine";
+import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
+import { useEventEditorKeyboard } from "../../keyboard/useEventEditorKeyboard";
+import { EVENT_EDITOR_COMMAND_LINE } from "../../keyboard/eventEditorCommandLine";
+import { useEventEditorCommands } from "../../keyboard/useEventEditorCommands";
 import { eventEditorLabel } from "./eventOverlayLabels";
 import { EventEditorContext } from "./eventEditorContext";
 import { EventEditorFields } from "./EventEditorFields";
 import { EventEditorFooter } from "./EventEditorFooter";
+import type { EventEditorKeyboardContext } from "../../eventOverlay.types";
+import type { useEventEditor } from "../../hooks/useEventEditor";
 
-export function EventEditor({ onCancel }: { onCancel: () => void }) {
+interface EventEditorProps {
+  keyboard: EventEditorKeyboardContext;
+  onCancel: () => void;
+}
+
+export function EventEditor({ keyboard, onCancel }: EventEditorProps) {
   const editor = useContext(EventEditorContext);
+
+  return editor ? (
+    <EventEditorForm editor={editor} keyboard={keyboard} onCancel={onCancel} />
+  ) : null;
+}
+
+interface EventEditorFormProps extends EventEditorProps {
+  editor: ReturnType<typeof useEventEditor>;
+}
+
+function EventEditorForm({ editor, keyboard, onCancel }: EventEditorFormProps) {
   const titleRef = useRef<HTMLInputElement>(null);
-  const mode = editor?.mode;
-  const error = editor?.error;
+  const formRef = useRef<HTMLFormElement>(null);
+  const initializedRef = useRef(false);
+
+  const mode = editor.mode;
+  const ready = Boolean(editor.values);
+  const { vimEnabled } = usePreferences().preferences;
 
   useLayoutEffect(() => {
+    if (!ready || initializedRef.current) return;
+
+    initializedRef.current = true;
     titleRef.current?.focus({ preventScroll: true });
+    if (mode === "edit") titleRef.current?.select();
+  }, [mode, ready]);
 
-    if (mode === "edit") {
-      titleRef.current?.select();
+  const commands = useEventEditorCommands({
+    editor,
+    keyboard,
+    formRef,
+    onCancel,
+    vimEnabled,
+  });
+
+  function toggleAllDay() {
+    if (!editor.values || editor.saving) return;
+
+    if (!editor.values.allDay) {
+      const timeInputs = formRef.current?.querySelectorAll<HTMLInputElement>(
+        '[data-editor-field="startTime"] input, [data-editor-field="endTime"] input',
+      );
+
+      for (const input of timeInputs ?? []) {
+        if (!input.checkValidity()) {
+          input.reportValidity();
+          return;
+        }
+      }
     }
-  }, [mode]);
 
-  useLayoutEffect(() => {
-    if (error) {
-      titleRef.current?.focus({ preventScroll: true });
-    }
-  }, [error]);
+    editor.updateField("allDay", !editor.values.allDay);
+  }
 
-  if (!editor?.values) {
+  const editorKeyboard = useEventEditorKeyboard({
+    keyboard,
+    enabled: vimEnabled,
+    disabled: Boolean(editor?.saving),
+    onToggleAllDay: toggleAllDay,
+    onOpenCommandLine: commands.open,
+  });
+
+  if (!editor.values) {
     return null;
   }
 
   const { values, saving, submit } = editor;
+  const canSubmit = Boolean(values.title.trim()) && !saving;
+  const inputLocked = vimEnabled && keyboard.mode !== "insert";
 
-  function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+  function handleSubmitShortcut(event: KeyboardEvent<HTMLFormElement>) {
     if (
-      event.key === "Enter" &&
-      (event.metaKey || event.ctrlKey) &&
-      !event.nativeEvent.isComposing
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.repeat ||
+      event.key !== "Enter" ||
+      (!event.metaKey && !event.ctrlKey)
     ) {
-      event.preventDefault();
-      submit();
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!saving) {
+      event.currentTarget.requestSubmit();
     }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    submit();
+
+    if (saving || !event.currentTarget.reportValidity()) {
+      return;
+    }
+
+    if (!values.title.trim()) {
+      titleRef.current?.focus();
+      return;
+    }
+
+    void submit();
   }
 
   return (
     <form
+      ref={formRef}
       className="flex min-h-0 min-w-0 flex-col"
       aria-label={eventEditorLabel(editor.mode)}
       data-keyboard-ignore
+      data-keyboard-context="event-editor"
+      data-keyboard-mode={keyboard.mode}
       onSubmit={handleSubmit}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(event) => {
+        editorKeyboard.handleKeyDown(event);
+        handleSubmitShortcut(event);
+      }}
     >
       <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pt-3">
         <EventEditorFields
@@ -62,19 +143,38 @@ export function EventEditor({ onCancel }: { onCancel: () => void }) {
           titleRef={titleRef}
           error={editor.error}
           disabled={saving}
+          inputLocked={inputLocked}
           calendars={editor.calendars}
           calendarDisabled={editor.mode === "edit"}
           onChange={editor.updateField}
+          onToggleAllDay={toggleAllDay}
           onStartChange={editor.updateStart}
         />
       </div>
 
-      <EventEditorFooter
-        mode={editor.mode}
-        saving={saving}
-        canSubmit={Boolean(values.title.trim())}
-        onCancel={onCancel}
-      />
+      {keyboard.mode === "command" && vimEnabled ? (
+        <div className="shrink-0 border-t border-border px-3 py-2">
+          <CommandLine
+            definition={EVENT_EDITOR_COMMAND_LINE}
+            className="command-line--editor"
+            onExecute={(command) => void commands.execute(command)}
+            onCancel={commands.cancel}
+          />
+        </div>
+      ) : (
+        <EventEditorFooter
+          mode={editor.mode}
+          saving={saving}
+          canSubmit={canSubmit}
+          onCancel={onCancel}
+        />
+      )}
+
+      {commands.feedback && (
+        <p className="m-0 px-3 pb-2 text-xs text-secondary" role="status" aria-live="polite">
+          {commands.feedback}
+        </p>
+      )}
     </form>
   );
 }

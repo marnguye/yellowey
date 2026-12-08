@@ -36,14 +36,8 @@ export function CalendarEventOverlay({
     overlay.closeOnEvent(saved.id, getDateKey(date));
   }
 
-  async function save(input: CreateEventInput) {
-    const { state } = overlay;
-
-    reveal(
-      state.mode === "edit"
-        ? await store.updateEvent(state.eventId, input)
-        : await store.createEvent(input),
-    );
+  async function save(input: CreateEventInput, eventId: string | null): Promise<CalendarEvent> {
+    return eventId ? store.updateEvent(eventId, input) : store.createEvent(input);
   }
 
   return (
@@ -52,6 +46,7 @@ export function CalendarEventOverlay({
       events={store.events}
       busyRef={overlay.busyRef}
       onSubmit={save}
+      onSaved={reveal}
       calendars={calendars}
     >
       <CalendarDraftProvider>{children}</CalendarDraftProvider>

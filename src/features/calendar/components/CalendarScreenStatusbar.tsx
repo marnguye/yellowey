@@ -1,4 +1,5 @@
-import { CalendarCommandLine } from "./CalendarCommandLine/CalendarCommandLine";
+import { CommandLine } from "../../../app/commands/commandLine/CommandLine";
+import { CALENDAR_COMMAND_LINE } from "../utils/calendarCommandLine";
 import { CalendarStatusBar } from "./CalendarStatusBar/CalendarStatusBar";
 import type { useCalendarCommands } from "../hooks/useCalendarCommands";
 
@@ -16,11 +17,14 @@ export function CalendarScreenStatusbar({
   return (
     <CalendarStatusBar
       vimEnabled={vimEnabled}
+      context={keyboard.context}
       mode={keyboard.mode}
       pending={keyboard.pending}
       eventFocus={keyboard.eventFocusScope}
       commandLine={
-        <CalendarCommandLine
+        <CommandLine
+          definition={CALENDAR_COMMAND_LINE}
+          label="Calendar command"
           onExecute={keyboard.commandLine.execute}
           onCancel={keyboard.commandLine.cancel}
         />

@@ -12,6 +12,7 @@ export function useDatePicker(value: string, range: DateRange, onChange: (value:
   const [focusedDate, setFocusedDate] = useState(() => parseDate(value) ?? getToday());
   const contentRef = useRef<HTMLDivElement>(null);
   const focusPendingRef = useRef(false);
+  const restoreFocusOnCloseRef = useRef(false);
 
   useLayoutEffect(() => {
     if (!open || !focusPendingRef.current) {
@@ -29,12 +30,13 @@ export function useDatePicker(value: string, range: DateRange, onChange: (value:
     target?.scrollIntoView?.({ block: "center" });
   }
 
-  function changeOpen(next: boolean) {
+  function changeOpen(next: boolean, initialValue = value) {
     setOpen(next);
 
     if (next) {
+      restoreFocusOnCloseRef.current = false;
       setPanel("days");
-      setFocusedDate(clampDate(parseDate(value) ?? getToday(), range));
+      setFocusedDate(clampDate(parseDate(initialValue) ?? getToday(), range));
     }
   }
 
@@ -67,9 +69,20 @@ export function useDatePicker(value: string, range: DateRange, onChange: (value:
 
   function selectDate(date: Date) {
     if (isWithinRange(date, range)) {
+      restoreFocusOnCloseRef.current = true;
       onChange(getDateKey(date));
       setOpen(false);
     }
+  }
+
+  function setRestoreFocusOnClose(restore: boolean) {
+    restoreFocusOnCloseRef.current = restore;
+  }
+
+  function consumeRestoreFocusOnClose() {
+    const restore = restoreFocusOnCloseRef.current;
+    restoreFocusOnCloseRef.current = false;
+    return restore;
   }
 
   const picker = {
@@ -83,6 +96,9 @@ export function useDatePicker(value: string, range: DateRange, onChange: (value:
     showMonth,
     stepMonth,
     selectDate,
+    restoreFocusOnCloseRef,
+    setRestoreFocusOnClose,
+    consumeRestoreFocusOnClose,
   };
 
   return { contentRef, picker };

@@ -21,7 +21,7 @@ export function EventSheet({ state, restoreRef, onDismiss, onEscape, children }:
           <Dialog.Overlay className="fixed inset-0 z-30 bg-overlay opacity-60" />
           <Dialog.Content
             {...eventOverlayFocus(restoreRef)}
-            className="ds-popover ds-sheet-enter fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-40 flex max-h-[calc(100dvh_-_var(--keyboard-inset,0px)_-_env(safe-area-inset-top,0px)_-_var(--space-4))] flex-col overflow-hidden rounded-t-[var(--ds-radius-sheet)] rounded-b-none pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]"
+            className="ds-popover ds-sheet-enter fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-40 flex max-h-[calc(100dvh_-_var(--keyboard-inset,0px)_-_env(safe-area-inset-top,0px)_-_var(--space-4))] flex-col overflow-visible rounded-t-[var(--ds-radius-sheet)] rounded-b-none pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]"
             aria-describedby={undefined}
             data-keyboard-commands={state.mode === "details" || undefined}
             onEscapeKeyDown={(event) => {

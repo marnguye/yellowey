@@ -1,3 +1,5 @@
+import type { EventEditorSequence } from "./keyboard/useEventEditorSequence";
+
 export interface EventDraft {
   date: Date;
   endDate: Date;
@@ -40,3 +42,11 @@ export type EventOverlayState =
     };
 
 export type OpenEventOverlayState = Exclude<EventOverlayState, { mode: "closed" }>;
+
+export type EventEditorMode = "normal" | "insert" | "command";
+
+export type EventEditorKeyboardContext = {
+  mode: EventEditorMode;
+  setMode: (mode: EventEditorMode) => void;
+  sequence: EventEditorSequence;
+};

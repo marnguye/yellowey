@@ -60,3 +60,14 @@ export function isCompleteTime(input: string, format: TimePickerFormat = "24h"):
 
   return /^(\d{2}:\d{2}|\d{4})$/.test(text) || (format === "12h" && MERIDIEM_TIME.test(text));
 }
+
+const TIME_OPTIONS = Array.from({ length: 96 }, (_, index) => {
+  const hour = Math.floor(index / 4);
+  const minute = (index % 4) * 15;
+
+  return `${pad(hour)}:${pad(minute)}`;
+});
+
+export function getTimeOptions(value: string): readonly string[] {
+  return TIME_OPTIONS.includes(value) ? TIME_OPTIONS : [...TIME_OPTIONS, value].sort();
+}

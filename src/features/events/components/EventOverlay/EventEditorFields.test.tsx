@@ -1,0 +1,146 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createRef } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import type { Calendar } from "../../../calendars/calendar.types";
+import { EventEditorFields } from "./EventEditorFields";
+import type { EventFormValues } from "../../utils/eventForm";
+
+afterEach(cleanup);
+
+const calendars: Calendar[] = [
+  {
+    id: "local-personal",
+    name: "Personal",
+    color: "#64748b",
+    source: "local",
+    accessLevel: "owner",
+    visible: true,
+    isDefault: true,
+    accountId: null,
+    accountEmail: null,
+  },
+  {
+    id: "google-work",
+    name: "Work meetings",
+    color: "#336699",
+    source: "google",
+    accessLevel: "writer",
+    visible: true,
+    isDefault: false,
+    accountId: "account-one",
+    accountEmail: "name@example.com",
+  },
+  {
+    id: "google-readonly",
+    name: "Birthdays",
+    color: "#cc8833",
+    source: "google",
+    accessLevel: "reader",
+    visible: true,
+    isDefault: false,
+    accountId: "account-two",
+    accountEmail: "other@example.com",
+  },
+];
+
+const values: EventFormValues = {
+  calendarId: "local-personal",
+  title: "Planning",
+  allDay: false,
+  date: "2026-12-07",
+  startTime: "09:00",
+  endDate: "2026-12-07",
+  endTime: "10:00",
+  location: "",
+  description: "",
+};
+
+it("groups calendar names by storage and Google account without repeating email labels", async () => {
+  const onChange = vi.fn();
+  render(
+    <EventEditorFields
+      values={values}
+      titleRef={createRef<HTMLInputElement>()}
+      error=""
+      disabled={false}
+      calendars={calendars}
+      calendarDisabled={false}
+      onChange={onChange}
+      onToggleAllDay={() => undefined}
+      onStartChange={() => undefined}
+    />,
+  );
+
+  const trigger = screen.getByRole("combobox", { name: "Calendar" });
+  expect(trigger.textContent).toContain("Personal");
+  expect(trigger.textContent).not.toContain("name@example.com");
+  fireEvent.keyDown(trigger, { key: "Enter" });
+
+  expect(await screen.findByRole("group", { name: "On my Mac" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "name@example.com" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "other@example.com" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Work meetings" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Birthdays" }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+  fireEvent.keyDown(screen.getByRole("option", { name: "Work meetings" }), { key: "Enter" });
+  expect(onChange).toHaveBeenCalledWith("calendarId", "google-work");
+});
+
+it("keeps the calendar selector disabled while editing an event", () => {
+  render(
+    <EventEditorFields
+      values={values}
+      titleRef={createRef<HTMLInputElement>()}
+      error=""
+      disabled={false}
+      calendars={calendars}
+      calendarDisabled
+      onChange={() => undefined}
+      onToggleAllDay={() => undefined}
+      onStartChange={() => undefined}
+    />,
+  );
+
+  expect(screen.getByRole("combobox", { name: "Calendar" }).hasAttribute("disabled")).toBe(true);
+});
+
+it("wires both date fields to their matching values and locks all pickers", () => {
+  render(
+    <EventEditorFields
+      values={values}
+      titleRef={createRef<HTMLInputElement>()}
+      error=""
+      disabled={false}
+      calendars={calendars}
+      calendarDisabled={false}
+      inputLocked
+      onChange={() => undefined}
+      onToggleAllDay={() => undefined}
+      onStartChange={() => undefined}
+    />,
+  );
+
+  expect(screen.getByLabelText("Starts date").getAttribute("value")).toBe("07.12.2026");
+  expect(screen.getByLabelText("Ends date").getAttribute("value")).toBe("07.12.2026");
+  for (const label of ["Starts date", "Ends date", "Starts time", "Ends time"]) {
+    expect(screen.getByLabelText(label).getAttribute("aria-readonly")).toBe("true");
+  }
+
+  expect(
+    document.querySelector('[data-editor-field="startDate"] input[aria-label="Starts date"]'),
+  ).toBeTruthy();
+  expect(
+    document.querySelector('[data-editor-field="endDate"] input[aria-label="Ends date"]'),
+  ).toBeTruthy();
+  expect(
+    document.querySelector('[data-editor-field="startTime"] input[aria-label="Starts time"]'),
+  ).toBeTruthy();
+  expect(
+    document.querySelector('[data-editor-field="endTime"] input[aria-label="Ends time"]'),
+  ).toBeTruthy();
+  expect(
+    document.querySelector('[data-editor-field="calendar"] [aria-label="Calendar"]'),
+  ).toBeTruthy();
+});

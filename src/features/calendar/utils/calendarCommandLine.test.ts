@@ -31,7 +31,18 @@ describe("parseCommandLine", () => {
   });
 
   it("rejects bad views, arguments and unknown input", () => {
-    for (const input of ["view 7", "view", "view 2 3", "today now", "rm -rf", "", "   "]) {
+    for (const input of [
+      "view 7",
+      "view",
+      "view 2 3",
+      "today now",
+      "rm -rf",
+      "constructor",
+      "toString",
+      "__proto__",
+      "",
+      "   ",
+    ]) {
       expect(parseCommandLine(input).ok, input).toBe(false);
     }
   });

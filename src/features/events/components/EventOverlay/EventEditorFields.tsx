@@ -7,6 +7,9 @@ import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import { DatePicker, Select, Switch, TimePicker } from "../../../../design-system/components";
 import type { Calendar } from "../../../calendars/calendar.types";
+import { getCalendarColorStyle } from "../../../calendars/calendarColor";
+import { groupCalendars } from "../../../calendars/groupCalendars";
+import { getInputLockProps } from "../../../../design-system/utils/inputLock";
 
 import type { EventFormValues } from "../../utils/eventForm";
 
@@ -21,10 +24,10 @@ interface EventEditorFieldsProps {
   disabled: boolean;
   calendars: readonly Calendar[];
   calendarDisabled: boolean;
-
   onChange: <K extends keyof EventFormValues>(field: K, value: EventFormValues[K]) => void;
-
+  onToggleAllDay: () => void;
   onStartChange: (date: string, time: string) => void;
+  inputLocked?: boolean;
 }
 
 const TEXT_FIELD_CLASS =
@@ -38,11 +41,29 @@ export function EventEditorFields({
   calendars,
   calendarDisabled,
   onChange,
+  onToggleAllDay,
   onStartChange,
+  inputLocked = false,
 }: EventEditorFieldsProps) {
   const timeFormat = useTimeFormat();
   const dateFormat = useDateFormat();
   const weekStart = useWeekStart();
+  const calendarGroups = groupCalendars(calendars).map((group) => ({
+    label: group.label,
+    options: group.calendars.map((calendar) => ({
+      value: calendar.id,
+      label: calendar.name,
+      disabled: !["owner", "writer"].includes(calendar.accessLevel),
+      indicator: (
+        <span
+          className="size-2.5 shrink-0 rounded-full bg-[var(--calendar-color)]"
+          style={getCalendarColorStyle(calendar.color)}
+          aria-hidden="true"
+        />
+      ),
+    })),
+  }));
+  const calendarOptions = calendarGroups.flatMap((group) => group.options);
 
   return (
     <fieldset
@@ -50,6 +71,7 @@ export function EventEditorFields({
       disabled={disabled}
     >
       <input
+        data-editor-field="title"
         ref={titleRef}
         className="ds-field mb-1 min-h-control-touch w-full min-w-0 px-2.5 text-lg font-medium placeholder:text-tertiary"
         aria-label="Event title"
@@ -57,51 +79,62 @@ export function EventEditorFields({
         placeholder="Event title"
         maxLength={EVENT_LIMITS.title}
         required
-        onChange={(event) => onChange("title", event.target.value)}
+        onChange={(event) => {
+          if (inputLocked) return;
+          onChange("title", event.target.value);
+        }}
+        {...getInputLockProps(inputLocked)}
       />
 
       <EventPropertyRow icon={CalendarDays}>
-        <Select
-          label="Calendar"
-          value={values.calendarId}
-          options={calendars.map((calendar) => ({
-            value: calendar.id,
-            label:
-              calendar.source === "google" && calendar.accountEmail
-                ? `${calendar.accountEmail} · ${calendar.name}`
-                : calendar.name,
-            disabled: !["owner", "writer"].includes(calendar.accessLevel),
-          }))}
-          onChange={(calendarId) => onChange("calendarId", calendarId)}
-          disabled={disabled || calendarDisabled}
-          className="w-full"
-        />
+        <div data-editor-field="calendar" className="min-w-0 flex-1">
+          <Select
+            label="Calendar"
+            value={values.calendarId}
+            options={calendarOptions}
+            groups={calendarGroups}
+            onChange={(calendarId) => onChange("calendarId", calendarId)}
+            disabled={disabled || calendarDisabled}
+            className="w-full"
+          />
+        </div>
       </EventPropertyRow>
 
       {!values.allDay && (
         <EventPropertyRow icon={Clock}>
-          <TimePicker
-            label="Starts time"
-            format={timeFormat}
-            value={values.startTime}
-            invalid={Boolean(error)}
-            onChange={(time) => onStartChange(values.date, time)}
-          />
+          <div data-editor-field="startTime" className="min-w-0">
+            <TimePicker
+              label="Starts time"
+              format={timeFormat}
+              value={values.startTime}
+              invalid={Boolean(error)}
+              onChange={(time) => onStartChange(values.date, time)}
+              inputLocked={inputLocked}
+              openOnEnter={inputLocked}
+              preserveDraftOnEscape
+            />
+          </div>
+
           <span className="text-tertiary" aria-hidden="true">
             →
           </span>
-          <TimePicker
-            label="Ends time"
-            format={timeFormat}
-            value={values.endTime}
-            invalid={Boolean(error)}
-            onChange={(time) => onChange("endTime", time)}
-          />
+          <div data-editor-field="endTime" className="min-w-0">
+            <TimePicker
+              label="Ends time"
+              format={timeFormat}
+              value={values.endTime}
+              invalid={Boolean(error)}
+              onChange={(time) => onChange("endTime", time)}
+              inputLocked={inputLocked}
+              openOnEnter={inputLocked}
+              preserveDraftOnEscape
+            />
+          </div>
         </EventPropertyRow>
       )}
 
       <EventPropertyRow icon={CalendarDays}>
-        <div className="min-w-0">
+        <div data-editor-field="startDate" className="min-w-0">
           <DatePicker
             label="Starts date"
             dateFormat={dateFormat}
@@ -110,12 +143,15 @@ export function EventEditorFields({
             invalid={Boolean(error)}
             errorMessage={error}
             onChange={(date) => onStartChange(date, values.startTime)}
+            inputLocked={inputLocked}
+            openOnEnter={inputLocked}
+            preserveDraftOnEscape
           />
         </div>
         <span className="text-tertiary" aria-hidden="true">
           →
         </span>
-        <div className="min-w-0">
+        <div data-editor-field="endDate" className="min-w-0">
           <DatePicker
             label="Ends date"
             dateFormat={dateFormat}
@@ -125,6 +161,9 @@ export function EventEditorFields({
             invalid={Boolean(error)}
             errorMessage={error}
             onChange={(date) => onChange("endDate", date)}
+            inputLocked={inputLocked}
+            openOnEnter={inputLocked}
+            preserveDraftOnEscape
           />
         </div>
       </EventPropertyRow>
@@ -139,33 +178,38 @@ export function EventEditorFields({
         <span>All day</span>
 
         <Switch
+          data-editor-field="allDay"
           aria-label="All day"
           checked={values.allDay}
-          onCheckedChange={(checked) => onChange("allDay", checked)}
+          onCheckedChange={onToggleAllDay}
         />
       </div>
 
       <EventPropertyRow icon={MapPin}>
         <input
+          data-editor-field="location"
           className={TEXT_FIELD_CLASS}
           data-field-variant="inline"
           aria-label="Location"
           value={values.location}
           placeholder="Add location"
           maxLength={EVENT_LIMITS.location}
-          onChange={(event) => onChange("location", event.target.value)}
+          onChange={(event) => !inputLocked && onChange("location", event.target.value)}
+          {...getInputLockProps(inputLocked)}
         />
       </EventPropertyRow>
 
       <EventPropertyRow icon={AlignLeft}>
         <textarea
+          data-editor-field="description"
           className={`${TEXT_FIELD_CLASS} min-h-12 resize-y py-2`}
           data-field-variant="inline"
           aria-label="Description"
           value={values.description}
           placeholder="Add description"
           maxLength={EVENT_LIMITS.description}
-          onChange={(event) => onChange("description", event.target.value)}
+          onChange={(event) => !inputLocked && onChange("description", event.target.value)}
+          {...getInputLockProps(inputLocked)}
         />
       </EventPropertyRow>
     </fieldset>

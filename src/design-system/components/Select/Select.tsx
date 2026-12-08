@@ -1,5 +1,6 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { KeyboardEvent } from "react";
 
 import { SelectContent } from "./SelectContent";
@@ -12,11 +13,18 @@ export interface SelectItem<T extends string> {
   label: string;
   shortcut?: string;
   disabled?: boolean;
+  indicator?: ReactNode;
+}
+
+export interface SelectOptionGroup<T extends string> {
+  label: string;
+  options: readonly SelectItem<T>[];
 }
 
 export interface SelectProps<T extends string> {
   value: T;
   options: readonly SelectItem<T>[];
+  groups?: readonly SelectOptionGroup<T>[];
   onChange: (value: T) => void;
   label: string;
   placeholder?: string;
@@ -30,6 +38,7 @@ export interface SelectProps<T extends string> {
 export function Select<T extends string>({
   value,
   options,
+  groups,
   onChange,
   label,
   placeholder,
@@ -103,6 +112,7 @@ export function Select<T extends string>({
 
       <SelectContent
         options={options}
+        groups={groups}
         showShortcuts={showShortcuts}
         onKeyDownCapture={handleShortcut}
       />
