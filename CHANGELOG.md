@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.7
+
 - **Added:** Vim navigation and command-line editing for events, including all-day toggling and `:w`, `:q`, `:wq`, and `:q!` commands.
 - **Added:** Searchable keyboard shortcuts with contextual status bar hints.
 - **Improved:** Keyboard-accessible date and time entry, grouped calendar selection, and event editor focus behavior.
