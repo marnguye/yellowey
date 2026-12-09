@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.1.9
+
+- **Added:** MIT license and bundled third-party license notices.
+- **Added:** Homebrew distribution and automated cask updates.
+- **Added:** Automated dependency license checks.
+- **Improved:** Application branding and platform icons.
+- **Improved:** Release artifact validation and build reproducibility.
+- **Improved:** Project and development documentation.
+
 ## 0.1.8
 
 - **Added:** Global search for calendar events and application commands.

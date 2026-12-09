@@ -52,8 +52,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.8
-        CFBundleVersion: "0.1.8"
+        CFBundleShortVersionString: 0.1.9
+        CFBundleVersion: "0.1.9"
     entitlements:
       path: yellowey_iOS/yellowey_iOS.entitlements
     scheme:
