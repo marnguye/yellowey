@@ -18,19 +18,29 @@ export function readVersionMetadata(files) {
   const iosPlistBuild = /<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(
     files["src-tauri/gen/apple/yellowey_iOS/Info.plist"],
   )?.[1];
-  if (
-    [
-      packageVersion,
-      tauriVersion,
-      cargoVersion,
-      cargoLockVersion,
-      iosProject,
-      iosProjectBuild,
-      iosPlist,
-      iosPlistBuild,
-    ].some((value) => value !== packageVersion)
-  ) {
-    throw new Error("Application version metadata disagrees.");
+  const versions = {
+    "package.json": packageVersion,
+    "tauri.conf.json": tauriVersion,
+    "Cargo.toml": cargoVersion,
+    "Cargo.lock": cargoLockVersion,
+    "iOS project version": iosProject,
+    "iOS project build": iosProjectBuild,
+    "iOS plist version": iosPlist,
+    "iOS plist build": iosPlistBuild,
+  };
+
+  const mismatches = Object.entries(versions).filter(([, value]) => value !== packageVersion);
+
+  if (mismatches.length > 0) {
+    const details = mismatches
+      .map(
+        ([source, value]) =>
+          `${source}: expected ${packageVersion}, received ${value ?? "missing"}`,
+      )
+      .join("\n");
+
+    throw new Error(`Application version metadata disagrees.\n${details}`);
   }
+
   return packageVersion;
 }

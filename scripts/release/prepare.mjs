@@ -58,7 +58,7 @@ function updateVersions(contents, current, next) {
     for (const pattern of patterns) {
       const match = pattern.exec(updated);
       if (!match || match[2] !== current) throw new Error(`${file} version metadata disagrees.`);
-      updated = updated.replace(pattern, `$1${next}$3`);
+      updated = updated.replace(pattern, () => `${match[1]}${next}${match[3] ?? ""}`);
     }
     contents.set(file, updated);
   }
@@ -89,6 +89,13 @@ export function prepareRelease({ root, part, dryRun = false, runChecks = true })
     throw new Error(`Version ${next} is already prepared.`);
   contents.set("CHANGELOG.md", serializeChangelog(changelog, next));
   updateVersions(contents, current, next);
+  const preparedVersion = readVersionMetadata(Object.fromEntries(contents));
+
+  if (preparedVersion !== next) {
+    throw new Error(
+      `Prepared version metadata disagrees: expected ${next}, received ${preparedVersion}.`,
+    );
+  }
   const resulting = parseChangelog(contents.get("CHANGELOG.md"));
   const release = resulting.releases[0];
   if (
