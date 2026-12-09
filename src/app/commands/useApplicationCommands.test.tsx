@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import type { CommandId } from "./command.types";
 import { useApplicationCommands } from "./useApplicationCommands";
+import { isApplePlatform } from "../keyboard/applicationShortcuts";
 
 const menu = vi.hoisted(() => ({ emit: null as null | ((id: CommandId) => void), stop: vi.fn() }));
 
@@ -52,6 +53,18 @@ it("runs different commands independently and skips handled or composing events"
   fireEvent.keyDown(window, { key: ",", ctrlKey: true, repeat: true });
 
   expect(run).toHaveBeenCalledTimes(2);
+});
+
+it("dispatches search from the platform shortcut and ignores repeats", () => {
+  const run = vi.fn();
+  render(<Probe run={run} />);
+  const apple = isApplePlatform();
+
+  fireEvent.keyDown(window, { key: "K", metaKey: apple, ctrlKey: !apple });
+  fireEvent.keyDown(window, { key: "k", metaKey: apple, ctrlKey: !apple, repeat: true });
+
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run).toHaveBeenCalledWith("search.open");
 });
 
 it("registers one menu subscription and removes it on unmount", () => {

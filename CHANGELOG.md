@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Added:** Global search for calendar events and application commands.
+- **Added:** Command palette with Cmd+K and Ctrl+K shortcuts, keyboard navigation, and toolbar access.
+- **Added:** Search across all local and synchronized calendars, including hidden calendars.
+- **Improved:** Focus management and keyboard isolation when switching between application surfaces.
+
 ## 0.1.7
 
 - **Added:** Vim navigation and command-line editing for events, including all-day toggling and `:w`, `:q`, `:wq`, and `:q!` commands.

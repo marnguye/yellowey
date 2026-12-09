@@ -10,7 +10,7 @@ import type { CalendarEvent } from "../../events/event.types";
 import type { EventOverlayController } from "../../events/hooks/useEventOverlay";
 import { pasteEventDraft } from "../../events/utils/eventClipboard";
 import type { CommandLineAction } from "../utils/calendarCommandLine";
-import { createInterfaceCommands } from "../utils/calendarInterfaceCommands";
+import { createEscapeCommand, createInterfaceCommands } from "../utils/calendarInterfaceCommands";
 import { createEventCommands } from "../utils/calendarEventCommands";
 import { useCalendarCursor } from "./useCalendarCursor";
 import type { useCalendarNavigation } from "./useCalendarNavigation";
@@ -31,6 +31,7 @@ interface CalendarCommandsOptions {
   manipulating: boolean;
   panelOpen: boolean;
   sidebarResizing: boolean;
+  searchOpen: boolean;
   onOpenPanel: (panel: Exclude<SidebarPanel, "calendar">) => void;
   onClosePanel: () => void;
 }
@@ -45,6 +46,7 @@ export function useCalendarCommands({
   manipulating,
   panelOpen,
   sidebarResizing,
+  searchOpen,
   onOpenPanel,
   onClosePanel,
 }: CalendarCommandsOptions) {
@@ -137,25 +139,20 @@ export function useCalendarCommands({
       reschedule,
       focus,
     }),
-    "event.escape": {
-      label: "Cancel",
-      enabled:
-        !manipulating &&
-        (commandLineOpen ||
-          state.mode !== "closed" ||
-          visual.mode !== null ||
-          focus.scope ||
-          focus.focusedId !== null ||
-          panelOpen),
-      execute: () => {
-        if (state.mode !== "closed") return overlay.escape();
-        if (commandLineOpen) return setCommandLineOpen(false);
-        if (visual.mode) return visual.clear();
-        if (focus.scope) return focus.leaveScope();
-        if (focus.focusedId !== null) return focus.clear();
-        if (panelOpen) onClosePanel();
-      },
-    },
+    ...createEscapeCommand({
+      overlay,
+      commandLineOpen,
+      manipulating,
+      visualMode: visual.mode !== null,
+      focusScope: focus.scope,
+      focusedId: focus.focusedId,
+      panelOpen,
+      closeCommandLine: () => setCommandLineOpen(false),
+      clearVisual: visual.clear,
+      leaveFocusScope: focus.leaveScope,
+      clearFocusedEvent: focus.clear,
+      closePanel: onClosePanel,
+    }),
     ...createInterfaceCommands({
       visual,
       cursorPoint,
@@ -181,7 +178,7 @@ export function useCalendarCommands({
 
   const { pending } = useKeyboard({
     commands,
-    enabled: vimEnabled && !editing && !manipulating && !installationLocked,
+    enabled: vimEnabled && !editing && !manipulating && !installationLocked && !searchOpen,
     mode,
   });
 
@@ -202,6 +199,8 @@ export function useCalendarCommands({
   }
 
   return {
+    commands,
+    installationLocked,
     run,
     context,
     mode,

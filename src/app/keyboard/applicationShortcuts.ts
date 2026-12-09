@@ -12,7 +12,16 @@ export const SETTINGS_SHORTCUT: ApplicationShortcut = {
   description: "Open settings",
 };
 
-export const APPLICATION_SHORTCUTS: readonly ApplicationShortcut[] = [SETTINGS_SHORTCUT];
+export const SEARCH_SHORTCUT: ApplicationShortcut = {
+  command: "search.open",
+  key: "k",
+  description: "Search events and commands",
+};
+
+export const APPLICATION_SHORTCUTS: readonly ApplicationShortcut[] = [
+  SETTINGS_SHORTCUT,
+  SEARCH_SHORTCUT,
+];
 
 export function isApplePlatform(): boolean {
   return /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
@@ -28,9 +37,10 @@ export function matchesApplicationShortcut(
     return null;
   }
 
-  return APPLICATION_SHORTCUTS.find((shortcut) => shortcut.key === event.key) ?? null;
+  return APPLICATION_SHORTCUTS.find((shortcut) => shortcut.key === event.key.toLowerCase()) ?? null;
 }
 
 export function formatApplicationShortcut(shortcut: ApplicationShortcut, apple: boolean): string {
-  return apple ? `⌘${shortcut.key}` : `Ctrl+${shortcut.key}`;
+  const key = shortcut.key.toUpperCase();
+  return apple ? `⌘${key}` : `Ctrl+${key}`;
 }

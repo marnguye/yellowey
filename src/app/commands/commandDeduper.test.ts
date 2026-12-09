@@ -13,3 +13,10 @@ it("drops the same command repeated inside the duplicate window", () => {
   time += DUPLICATE_WINDOW_MS;
   expect(accept("settings.open")).toBe(true);
 });
+
+it("does not suppress reopening search inside the duplicate window", () => {
+  const accept = createCommandDeduper(() => 1000);
+
+  expect(accept("search.open")).toBe(true);
+  expect(accept("search.open")).toBe(true);
+});

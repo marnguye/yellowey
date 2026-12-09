@@ -37,6 +37,7 @@ export type CommandId =
   | "selection.create"
   | "sidebar.toggle"
   | "commandLine.open"
+  | "search.open"
   | "help.open"
   | "settings.open"
   | "updates.check"

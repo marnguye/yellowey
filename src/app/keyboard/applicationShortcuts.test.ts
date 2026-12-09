@@ -4,6 +4,7 @@ import {
   APPLICATION_SHORTCUTS,
   formatApplicationShortcut,
   matchesApplicationShortcut,
+  SEARCH_SHORTCUT,
 } from "./applicationShortcuts";
 
 const key = (overrides: Partial<KeyboardEvent>) => ({
@@ -29,10 +30,27 @@ it("ignores unmodified, extra-modified and other keys", () => {
   expect(matchesApplicationShortcut(key({}), true)).toBeNull();
   expect(matchesApplicationShortcut(key({ metaKey: true, shiftKey: true }), true)).toBeNull();
   expect(matchesApplicationShortcut(key({ metaKey: true, altKey: true }), true)).toBeNull();
-  expect(matchesApplicationShortcut(key({ metaKey: true, key: "k" }), true)).toBeNull();
+  expect(matchesApplicationShortcut(key({ metaKey: true, key: "x" }), true)).toBeNull();
 });
 
 it("labels shortcuts for the platform", () => {
   expect(formatApplicationShortcut(APPLICATION_SHORTCUTS[0], true)).toBe("⌘,");
   expect(formatApplicationShortcut(APPLICATION_SHORTCUTS[0], false)).toBe("Ctrl+,");
+});
+
+it("labels search with the conventional uppercase key", () => {
+  expect(formatApplicationShortcut(SEARCH_SHORTCUT, true)).toBe("⌘K");
+  expect(formatApplicationShortcut(SEARCH_SHORTCUT, false)).toBe("Ctrl+K");
+});
+
+it("opens search with Caps-Lock-safe platform modifiers", () => {
+  expect(matchesApplicationShortcut(key({ key: "K", metaKey: true }), true)?.command).toBe(
+    "search.open",
+  );
+  expect(matchesApplicationShortcut(key({ key: "K", ctrlKey: true }), false)?.command).toBe(
+    "search.open",
+  );
+  expect(
+    matchesApplicationShortcut(key({ key: "k", metaKey: true, ctrlKey: true }), true),
+  ).toBeNull();
 });

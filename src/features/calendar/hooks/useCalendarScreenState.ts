@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   formatApplicationShortcut,
   isApplePlatform,
+  SEARCH_SHORTCUT,
   SETTINGS_SHORTCUT,
 } from "../../../app/keyboard/applicationShortcuts";
 import { useSidebarLayout } from "../../../app/layouts/useSidebarLayout";
@@ -10,6 +11,9 @@ import { usePanelFocusRestore } from "../../../app/layouts/usePanelFocusRestore"
 import { usePreferences } from "../../../app/preferences/PreferencesProvider";
 import { getStartupView } from "../../../app/preferences/preferences";
 import { calendarDateToLocalDate } from "../../../shared/calendarDate";
+import { formatSearchEventDate } from "../utils/formatSearchEventDate";
+import { getEventStart } from "../../events/utils/eventRange";
+import { useGlobalSearch } from "../../../app/search/hooks/useGlobalSearch";
 import { useCompactLayout } from "../../../shared/useCompactLayout";
 import { useCalendarEvents } from "../../events/hooks/useCalendarEvents";
 import { useEventOverlay } from "../../events/hooks/useEventOverlay";
@@ -35,6 +39,7 @@ export function useCalendarScreenState(
   const { preferences, update } = usePreferences();
   const { vimEnabled } = preferences;
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const gestureRef = useRef<HTMLDivElement>(null);
   const navigation = useCalendarNavigation(getStartupView(preferences));
   const { selectedDate, anchorDate, view, selectVisibleDate } = navigation;
@@ -72,10 +77,20 @@ export function useCalendarScreenState(
     manipulating,
     panelOpen,
     sidebarResizing: sidebar.resizing,
+    searchOpen,
     onOpenPanel: sidebar.openPanel,
     onClosePanel: sidebar.closePanel,
   });
   const { run } = keyboard;
+  const searchBlocked =
+    overlay.state.mode !== "closed" ||
+    manipulating ||
+    sidebar.resizing ||
+    Boolean(reschedule.pending) ||
+    keyboard.commandLine.open ||
+    keyboard.installationLocked ||
+    keyboard.mode !== "normal";
+  if (searchBlocked && searchOpen) setSearchOpen(false);
   const actions = useCalendarEventActions({ navigation, keyboard, overlay, manipulating });
   const touch = useCalendarTouch({
     gestureRef,
@@ -88,7 +103,29 @@ export function useCalendarScreenState(
     onCreate: actions.createAt,
     onDrag: dragEnabled ? manipulation.onDrag : undefined,
   });
-  useCalendarApplicationCommands(run);
+  const application = useCalendarApplicationCommands((id) => {
+    if (id === "search.open") {
+      if (!searchBlocked) {
+        setSearchOpen(true);
+      }
+
+      return;
+    }
+
+    run(id);
+  });
+  const search = useGlobalSearch({
+    open: searchOpen,
+    onOpenChange: setSearchOpen,
+    events: store.events,
+    calendars: calendars.calendars,
+    commands: { ...keyboard.commands, ...application.commands },
+    blocked: searchBlocked,
+    formatEventDate: (event) =>
+      formatSearchEventDate(event, preferences.dateFormat, preferences.timeFormat),
+    onSelectEvent: (event) => actions.showEvent(event, getEventStart(event)),
+    onExecuteCommand: application.dispatch,
+  });
   usePanelFocusRestore(sidebar.panel);
   useEffect(() => update({ lastView: view }), [update, view]);
 
@@ -121,11 +158,18 @@ export function useCalendarScreenState(
     actions,
     touch,
     settingsShortcut: formatApplicationShortcut(SETTINGS_SHORTCUT, isApplePlatform()),
+    searchShortcut: formatApplicationShortcut(SEARCH_SHORTCUT, isApplePlatform()),
     statusbarActive:
       vimEnabled &&
       (keyboard.context === "eventEditor" ||
         keyboard.mode !== "normal" ||
         keyboard.pending !== "" ||
         keyboard.eventFocusScope),
+    searchOpen,
+    setSearchOpen,
+    searchBlocked,
+    search,
+    searchLoading: store.loadState.status === "loading" || calendars.loading,
+    searchError: store.loadState.status === "failed" ? store.loadState.message : calendars.error,
   };
 }

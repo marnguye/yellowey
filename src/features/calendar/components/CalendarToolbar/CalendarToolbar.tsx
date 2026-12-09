@@ -1,4 +1,4 @@
-import { ListTodo, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { ListTodo, PanelLeftClose, PanelLeftOpen, Search, Settings } from "lucide-react";
 
 import { IconButton } from "../../../../design-system/components";
 import type { CalendarView } from "../../calendar.types";
@@ -19,6 +19,9 @@ interface CalendarToolbarProps {
   onToday: () => void;
   onToggleSchedule: () => void;
   onOpenSettings: () => void;
+  onOpenSearch: () => void;
+  searchShortcut: string;
+  searchDisabled: boolean;
   sidebarCollapsed: boolean;
   sidebarToggleDisabled: boolean;
   onToggleSidebar: () => void;
@@ -37,6 +40,9 @@ export function CalendarToolbar({
   onToday,
   onToggleSchedule,
   onOpenSettings,
+  onOpenSearch,
+  searchShortcut,
+  searchDisabled,
   sidebarCollapsed,
   sidebarToggleDisabled,
   onToggleSidebar,
@@ -68,6 +74,14 @@ export function CalendarToolbar({
       <div data-tauri-drag-region className="calendar-toolbar__drag-region" aria-hidden="true" />
 
       <div className="hidden items-center justify-self-end compact:flex short:order-last">
+        <IconButton
+          icon={Search}
+          size="touch"
+          aria-label="Search events and commands"
+          title="Search events and commands"
+          disabled={searchDisabled}
+          onClick={onOpenSearch}
+        />
         <IconButton icon={Settings} size="touch" aria-label="Settings" onClick={onOpenSettings} />
 
         <IconButton
@@ -81,6 +95,15 @@ export function CalendarToolbar({
       </div>
 
       <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 compact:col-span-2 compact:justify-between compact:gap-1">
+        <IconButton
+          icon={Search}
+          size="compact"
+          aria-label="Search events and commands"
+          title={`Search events and commands (${searchShortcut})`}
+          disabled={searchDisabled}
+          onClick={onOpenSearch}
+          className="compact:hidden"
+        />
         <CalendarToolbarNavigation onPrevious={onPrevious} onNext={onNext} onToday={onToday} />
 
         <CalendarToolbarViewSelect

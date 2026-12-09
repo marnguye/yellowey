@@ -98,3 +98,7 @@ Ordinary component layout, spacing, type, borders, colors, and states use Tailwi
 ## Updates
 
 The update snackbar is non-modal and uses shared buttons. It appears only for approval-required minor and major releases; automatic patch downloads stay quiet. Settings owns check, download, progress, retry and explicit install actions. Release notes are rendered as plain text. The snackbar dismissal is scoped to the detected version.
+
+## Global search
+
+Global search uses a focused Radix Dialog with a compact search input, grouped scrollable options, calendar-color markers, and a close action sized for touch. The selected option remains in the input's `aria-activedescendant`; arrow navigation does not move DOM focus, and the active option scrolls within the result list. Loading and event-store errors are announced without disabling available command results. On compact layouts the result viewport accounts for safe-area and software-keyboard insets. The toolbar uses an icon-only action with a shortcut tooltip on desktop and a touch-sized icon action on compact layouts.

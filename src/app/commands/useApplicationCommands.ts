@@ -19,4 +19,6 @@ export function useApplicationCommands(run: (id: CommandId) => void) {
 
   useApplicationShortcuts(runOnce);
   useNativeMenu(runOnce);
+
+  return runOnce;
 }

@@ -13,6 +13,7 @@ import { useCalendarScreenState } from "./hooks/useCalendarScreenState";
 import { getViewCommand } from "./utils/calendarViews";
 import { CalendarColorProvider } from "../calendars/CalendarColorProvider";
 import type { ConflictRepository } from "../accounts/conflictRepository";
+import { SearchDialog } from "../../app/search/components/SearchDialog/SearchDialog";
 
 const defaultCalendarRepository = createMemoryCalendarRepository();
 
@@ -72,6 +73,11 @@ function CalendarScreenContent({
     actions,
     touch,
     settingsShortcut,
+    searchShortcut,
+    search,
+    searchLoading,
+    searchError,
+    searchBlocked,
     statusbarActive,
   } = useCalendarScreenState(repository, calendarRepository);
 
@@ -147,6 +153,9 @@ function CalendarScreenContent({
               onSelectDate={navigation.setSelectedDate}
               onToggleSchedule={() => setScheduleOpen((open) => !open)}
               onOpenSettings={() => run("settings.open")}
+              onOpenSearch={() => search.onOpenChange(true)}
+              searchShortcut={searchShortcut}
+              searchDisabled={searchBlocked}
               onViewChange={(next) => run(getViewCommand(next))}
               onPrevious={() => run("calendar.previousPeriod")}
               onNext={() => run("calendar.nextPeriod")}
@@ -181,6 +190,7 @@ function CalendarScreenContent({
             onScheduleOpenChange={setScheduleOpen}
           />
         </AppShell>
+        <SearchDialog {...search} loading={searchLoading} error={searchError} />
       </CalendarEventOverlay>
     </CalendarColorProvider>
   );

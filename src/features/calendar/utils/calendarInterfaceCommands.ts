@@ -19,6 +19,56 @@ interface InterfaceCommandContext {
   onOpenPanel: (panel: Exclude<SidebarPanel, "calendar">) => void;
 }
 
+export function createEscapeCommand({
+  overlay,
+  commandLineOpen,
+  manipulating,
+  visualMode,
+  focusScope,
+  focusedId,
+  panelOpen,
+  closeCommandLine,
+  clearVisual,
+  leaveFocusScope,
+  clearFocusedEvent,
+  closePanel,
+}: {
+  overlay: EventOverlayController;
+  commandLineOpen: boolean;
+  manipulating: boolean;
+  visualMode: boolean;
+  focusScope: boolean;
+  focusedId: string | null;
+  panelOpen: boolean;
+  closeCommandLine: () => void;
+  clearVisual: () => void;
+  leaveFocusScope: () => void;
+  clearFocusedEvent: () => void;
+  closePanel: () => void;
+}): CommandRegistry {
+  return {
+    "event.escape": {
+      label: "Cancel",
+      enabled:
+        !manipulating &&
+        (commandLineOpen ||
+          overlay.state.mode !== "closed" ||
+          visualMode ||
+          focusScope ||
+          focusedId !== null ||
+          panelOpen),
+      execute: () => {
+        if (overlay.state.mode !== "closed") return overlay.escape();
+        if (commandLineOpen) return closeCommandLine();
+        if (visualMode) return clearVisual();
+        if (focusScope) return leaveFocusScope();
+        if (focusedId !== null) return clearFocusedEvent();
+        if (panelOpen) closePanel();
+      },
+    },
+  };
+}
+
 export function createInterfaceCommands({
   visual,
   cursorPoint,
