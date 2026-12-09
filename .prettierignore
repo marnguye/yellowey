@@ -5,3 +5,4 @@ src-tauri/gen/
 src-tauri/Cargo.lock
 pnpm-lock.yaml
 artifacts/
+src-tauri/about.hbs

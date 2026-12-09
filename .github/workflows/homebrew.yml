@@ -1,0 +1,66 @@
+name: Homebrew cask
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable Yellowey release tag (for example v0.1.8)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-yellowey-cask
+  cancel-in-progress: false
+
+jobs:
+  update-cask:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
+    runs-on: macos-latest
+
+    steps:
+      - name: Require tap credential
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          test -n "$HOMEBREW_TAP_TOKEN" || {
+            echo "Missing HOMEBREW_TAP_TOKEN repository secret"
+            exit 1
+          }
+
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          repository: marnguye/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Update cask from published release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+          TAP_DIRECTORY: homebrew-tap
+        run: node scripts/homebrew/update.mjs
+
+      - name: Validate cask
+        run: |
+          ruby -c homebrew-tap/Casks/yellowey.rb
+          brew tap marnguye/tap "$GITHUB_WORKSPACE/homebrew-tap"
+          brew audit --cask --strict marnguye/tap/yellowey
+
+      - name: Commit and push cask update
+        env:
+          TAP_DIRECTORY: homebrew-tap
+        run: node scripts/homebrew/commit.mjs

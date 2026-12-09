@@ -1,0 +1,6 @@
+Package: react-remove-scroll-bar@2.3.8
+License: MIT
+Source: https://github.com/theKashey/react-remove-scroll-bar/blob/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE
+Note: Upstream license used because the npm package has no standalone license file.
+Published npm gitHead: b3b1287aad81def2e2ae707274b74531b61ddbaf.
+The upstream revision above is not an established match for that published revision.

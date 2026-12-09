@@ -32,5 +32,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install pinned license tools
+        run: |
+          cargo install cargo-deny --version 0.20.2 --locked
+          cargo install cargo-about --version 0.9.3 --locked
+
+      - name: Fetch locked Rust dependencies
+        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+
       - name: Run project checks
         run: pnpm check
+
+      - name: Generate and validate bundled license resources
+        run: pnpm licenses:generate

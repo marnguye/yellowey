@@ -1,4 +1,13 @@
+import { execFileSync } from "node:child_process";
+import { createWriteStream } from "node:fs";
+import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { assertMacOSUpdaterPlatforms, assertReleaseMetadata } from "./updaterMetadata.mjs";
+import { validateLicenseArchiveListing, validateLicenseArchiveTypes } from "./licenseArchive.mjs";
+import { validateResourceDirectory } from "../licenses/resources.mjs";
 
 const {
   GITHUB_TOKEN,
@@ -48,20 +57,88 @@ async function request(path, accept = "application/vnd.github+json") {
 }
 
 function requireAsset(release, name) {
-  const asset = release.assets?.find((item) => item.name === name);
+  const matches = release.assets?.filter((item) => item.name === name) ?? [];
+  const [asset] = matches;
 
   if (
-    !asset ||
+    matches.length !== 1 ||
     !Number.isSafeInteger(asset.id) ||
     asset.id <= 0 ||
     asset.state !== "uploaded" ||
-    !Number.isFinite(asset.size) ||
+    !Number.isSafeInteger(asset.size) ||
     asset.size <= 0
   ) {
     throw new Error(`Draft release is missing a valid asset: ${name}`);
   }
 
   return asset;
+}
+
+async function downloadAsset(asset, directory, filename) {
+  if (asset.size > 2 * 1024 * 1024 * 1024)
+    throw new Error("Release asset exceeds safe verification size.");
+  const destination = join(directory, filename);
+  let bytes = 0;
+  const response = await request(`/releases/assets/${asset.id}`, "application/octet-stream");
+  if (!response.body) throw new Error("Release asset download had no body.");
+  const meter = new Transform({
+    transform(chunk, encoding, callback) {
+      bytes += chunk.length;
+      if (bytes > asset.size) {
+        callback(new Error("Release asset exceeds published size."));
+        return;
+      }
+      callback(null, chunk);
+    },
+  });
+  await pipeline(
+    Readable.fromWeb(response.body),
+    meter,
+    createWriteStream(destination, { flags: "wx" }),
+  );
+  if (bytes !== asset.size) throw new Error("Release asset size does not match metadata.");
+  return destination;
+}
+
+async function verifyUpdaterLicenseResources(asset) {
+  const directory = await mkdtemp(join(tmpdir(), "yellowey-release-verify-"));
+  try {
+    const archive = await downloadAsset(asset, directory, "updater.tar.gz");
+    const listing = execFileSync("tar", ["-tzf", archive], {
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    validateLicenseArchiveListing(listing);
+    const typeListing = execFileSync("tar", ["-tvzf", archive], {
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    validateLicenseArchiveTypes(typeListing);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+async function verifyDmgLicenseResources(asset) {
+  const directory = await mkdtemp(join(tmpdir(), "yellowey-dmg-verify-"));
+  const mount = join(directory, "mount");
+  let mounted = false;
+
+  try {
+    await mkdir(mount);
+    const dmg = await downloadAsset(asset, directory, "release.dmg");
+    execFileSync("hdiutil", ["attach", "-readonly", "-nobrowse", "-mountpoint", mount, dmg]);
+    mounted = true;
+    const app = join(mount, "yellowey.app");
+    if (!(await lstat(app)).isDirectory()) throw new Error("Release DMG is missing yellowey.app.");
+    await validateResourceDirectory(join(app, "Contents/Resources/licenses"));
+  } finally {
+    try {
+      if (mounted) execFileSync("hdiutil", ["detach", mount, "-quiet"]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
 }
 
 const releaseResponse = await request(`/releases/${releaseId}`);
@@ -112,6 +189,10 @@ const signatureResponse = await request(
 const signature = await signatureResponse.text();
 
 const archiveAsset = requireAsset(release, archiveName);
+const dmgAsset = requireAsset(release, `yellowey_${EXPECTED_VERSION}_universal.dmg`);
+
+await verifyUpdaterLicenseResources(archiveAsset);
+await verifyDmgLicenseResources(dmgAsset);
 
 assertMacOSUpdaterPlatforms({
   metadata,

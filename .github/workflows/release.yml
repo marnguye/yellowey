@@ -111,6 +111,14 @@ jobs:
           rustup target add aarch64-apple-darwin
           rustup target add x86_64-apple-darwin
 
+      - name: Install pinned license tools
+        run: |
+          cargo install cargo-deny --version 0.20.2 --locked
+          cargo install cargo-about --version 0.9.3 --locked
+
+      - name: Fetch locked Rust dependencies
+        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+
       - uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
         with:
           path: |

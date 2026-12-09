@@ -60,3 +60,6 @@ logs/
 /artifacts/
 *.ipa
 *.xcarchive/
+
+# Generated dependency license reports
+/src-tauri/resources/licenses/
