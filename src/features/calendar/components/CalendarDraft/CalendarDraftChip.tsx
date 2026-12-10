@@ -2,7 +2,7 @@ import { useContext } from "react";
 import "./CalendarDraft.css";
 import { EventEditorContext } from "../../../events/components/EventOverlay/eventEditorContext";
 import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
-import { getAllDaySegment, DRAFT_TITLE } from "../../utils/calendarSelection";
+import { getAllDaySegment } from "../../utils/calendarSelection";
 import type { AllDayCalendarSelection } from "../../utils/calendarSelection";
 import { CalendarDraftTitle } from "./CalendarDraftTitle";
 
@@ -37,9 +37,9 @@ export function CalendarDraftChip({
       aria-hidden="true"
       style={calendarColorStyle}
     >
-      {(segment.first || rowStart) && (
+      {editing && (segment.first || rowStart) && (
         <span className="truncate font-semibold">
-          {editing ? <CalendarDraftTitle /> : DRAFT_TITLE}
+          <CalendarDraftTitle />
         </span>
       )}
     </div>

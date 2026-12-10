@@ -65,6 +65,16 @@ async function openPicker() {
 }
 
 describe("DatePicker", () => {
+  it("shows ISO week numbers beside calendar rows", async () => {
+    render(<ControlledPicker />);
+
+    const { dialog } = await openPicker();
+
+    expect(
+      [...dialog.querySelectorAll<HTMLElement>("[role=rowheader]")].map((cell) => cell.textContent),
+    ).toEqual(["49", "50", "51", "52", "53", "01"]);
+  });
+
   it("uses one tab stop and accepts the selected numeric format", () => {
     const { rerender } = render(<ControlledPicker />);
 

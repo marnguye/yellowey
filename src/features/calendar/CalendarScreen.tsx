@@ -118,8 +118,6 @@ function CalendarScreenContent({
                   onToggleSection: sidebar.toggleSection,
                   onToggleCalendarGroup: sidebar.toggleCalendarGroup,
                   onSelectDate: navigation.setSelectedDate,
-                  onPreviousMonth: () => run("calendar.previousMonth"),
-                  onNextMonth: () => run("calendar.nextMonth"),
                   onCreateEvent: () => run("event.create"),
                   onSelectEvent: actions.showTimelineEvent,
                   onToggleCalendar: (id, visible) => void calendars.update({ id, visible }),

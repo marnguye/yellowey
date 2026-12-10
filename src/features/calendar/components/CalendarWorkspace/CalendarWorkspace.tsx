@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useMemo, type RefObject } from "react";
 
 import type { EventOverlayController } from "../../../events/hooks/useEventOverlay";
 import type { useCalendarEvents } from "../../../events/hooks/useCalendarEvents";
@@ -13,6 +13,7 @@ import { CalendarSchedulePanel } from "../CalendarSchedulePanel/CalendarSchedule
 import { MonthView } from "../MonthView/MonthView";
 import { TimeGrid } from "../TimeGrid/TimeGrid";
 import { CalendarWorkspaceFeedback } from "./CalendarWorkspaceFeedback";
+import { EventHintsContext, getEventHintKey } from "../../context/eventHintsContext";
 
 interface CalendarWorkspaceProps {
   navigation: ReturnType<typeof useCalendarNavigation>;
@@ -50,7 +51,22 @@ export function CalendarWorkspace({
   const { editing, state } = overlay;
   const manipulating = Boolean(manipulation.state);
   const selection = manipulation.state?.selection ?? keyboard.selection;
-  const cursorMinute = vimEnabled && !editing ? keyboard.cursorMinute : null;
+  const cursorMinute =
+    vimEnabled && !editing && !keyboard.eventFocusScope && !keyboard.eventHints.active
+      ? keyboard.cursorMinute
+      : null;
+  const { active, prefix, targets } = keyboard.eventHints;
+
+  const hintContext = useMemo(
+    () => ({
+      active,
+      prefix,
+      labels: new Map(
+        targets.map(({ eventId, date, label }) => [getEventHintKey(eventId, date), label]),
+      ),
+    }),
+    [active, prefix, targets],
+  );
   const gridProps = {
     selectedDate,
     events,
@@ -61,31 +77,41 @@ export function CalendarWorkspace({
 
   return (
     <div className="calendar-surface relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-background short:flex-row">
-      <div ref={gestureRef} className="calendar-gestures flex min-h-0 min-w-0 flex-1 flex-col">
-        {view === "month" ? (
-          <MonthView
-            {...gridProps}
-            selection={selection}
-            cursorEnabled={cursorMinute !== null}
-            onCreateEvent={actions.createAt}
-            onShowMore={() =>
-              compact ? onScheduleOpenChange(true) : keyboard.run("calendar.view.day")
-            }
-          />
-        ) : (
-          <TimeGrid
-            {...gridProps}
-            view={view}
-            anchorDate={anchorDate}
-            slot={editing || selection ? null : touch.slot}
-            selection={selection}
-            cursorMinute={cursorMinute}
-            onCreateEvent={actions.createAt}
-            dragPreview={manipulation.state?.preview ?? reschedule.pending}
-            draggingEventId={manipulation.state?.eventId ?? reschedule.pending?.id ?? null}
-            resizeEventId={touch.resizeEventId}
-          />
-        )}
+      <div
+        ref={gestureRef}
+        tabIndex={-1}
+        className="calendar-gestures flex min-h-0 min-w-0 flex-1 flex-col outline-none"
+      >
+        <EventHintsContext.Provider value={hintContext}>
+          {view === "month" ? (
+            <MonthView
+              {...gridProps}
+              selection={selection}
+              cursorEnabled={cursorMinute !== null}
+              onCreateEvent={actions.createAt}
+              onShowMore={() =>
+                compact ? onScheduleOpenChange(true) : keyboard.run("calendar.view.day")
+              }
+            />
+          ) : (
+            <TimeGrid
+              {...gridProps}
+              view={view}
+              anchorDate={anchorDate}
+              slot={
+                editing || selection || keyboard.eventHints.active || keyboard.eventFocusScope
+                  ? null
+                  : touch.slot
+              }
+              selection={selection}
+              cursorMinute={cursorMinute}
+              onCreateEvent={actions.createAt}
+              dragPreview={manipulation.state?.preview ?? reschedule.pending}
+              draggingEventId={manipulation.state?.eventId ?? reschedule.pending?.id ?? null}
+              resizeEventId={touch.resizeEventId}
+            />
+          )}
+        </EventHintsContext.Provider>
       </div>
 
       {compact && scheduleOpen && (

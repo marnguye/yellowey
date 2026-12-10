@@ -3,14 +3,18 @@ import { useLayoutEffect, useRef } from "react";
 import { SNAP_MINUTES } from "../../utils/timeGridConfig";
 import { getGridIntervalStyle } from "../../utils/timeGridGeometry";
 import type { TimeGridRange } from "../../utils/timeGridGeometry";
+import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
+import { formatClockMinute } from "../../../../shared/formatters";
 
 interface TimeGridCursorProps {
   minute: number;
   range: TimeGridRange;
+  visible: boolean;
 }
 
-export function TimeGridCursor({ minute, range }: TimeGridCursorProps) {
+export function TimeGridCursor({ minute, range, visible }: TimeGridCursorProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const timeFormat = useTimeFormat();
   const style = getGridIntervalStyle(minute, minute + SNAP_MINUTES, range);
 
   useLayoutEffect(() => {
@@ -28,8 +32,11 @@ export function TimeGridCursor({ minute, range }: TimeGridCursorProps) {
       ref={ref}
       className="time-grid__cursor"
       data-keyboard-cursor
+      data-visible={visible}
       aria-hidden="true"
       style={style}
-    />
+    >
+      <span className="time-grid__cursor-label">{formatClockMinute(minute, timeFormat)}</span>
+    </div>
   );
 }

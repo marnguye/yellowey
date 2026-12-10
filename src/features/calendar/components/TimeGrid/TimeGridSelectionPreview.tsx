@@ -2,10 +2,12 @@ import { useLayoutEffect, useRef } from "react";
 import { useContext } from "react";
 
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
-import { formatClockMinute } from "../../../../shared/formatters";
+import { formatClockMinute, formatMinute } from "../../../../shared/formatters";
 import type { TimeFormat } from "../../../../shared/formatters";
-import { DRAFT_TITLE } from "../../utils/calendarSelection";
 import type { CalendarSelectionSegment } from "../../utils/calendarSelection";
+import { isValidSelection } from "../../utils/calendarSelection";
+import type { TimedCalendarSelection } from "../../utils/calendarSelection";
+import { localDateTimeToIso } from "../../../events/utils/eventDate";
 import { clipGridInterval, getGridIntervalStyle } from "../../utils/timeGridGeometry";
 import type { TimeGridRange } from "../../utils/timeGridGeometry";
 import { CalendarDraftTitle } from "../CalendarDraft/CalendarDraftTitle";
@@ -15,6 +17,7 @@ import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
 interface TimeGridSelectionPreviewProps {
   date: string;
   segment: CalendarSelectionSegment;
+  selection: TimedCalendarSelection | null;
   editing: boolean;
   range: TimeGridRange;
 }
@@ -34,9 +37,19 @@ function getLabel(
   return last ? `– ${formatClockMinute(endMinute, format)}` : "";
 }
 
+function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+
+  return [hours > 0 ? `${hours}h` : "", remainder > 0 ? `${remainder}m` : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function TimeGridSelectionPreview({
   date,
   segment,
+  selection,
   editing,
   range,
 }: TimeGridSelectionPreviewProps) {
@@ -49,6 +62,23 @@ export function TimeGridSelectionPreview({
   const style = getGridIntervalStyle(segment.minute, segment.endMinute, range);
 
   const scrollAnchor = editing && segment.first && style !== null;
+
+  const visibleDuration = interval ? interval.endMinute - interval.startMinute : 0;
+  let totalDuration = "";
+
+  if (selection && segment.first && isValidSelection(selection)) {
+    try {
+      const start = localDateTimeToIso(selection.start.date, formatMinute(selection.start.minute));
+      const end = localDateTimeToIso(selection.end.date, formatMinute(selection.end.minute));
+      const elapsedMinutes = (Date.parse(end) - Date.parse(start)) / 60_000;
+
+      if (Number.isFinite(elapsedMinutes) && elapsedMinutes > 0) {
+        totalDuration = formatDuration(elapsedMinutes);
+      }
+    } catch {
+      totalDuration = "";
+    }
+  }
 
   useLayoutEffect(() => {
     if (scrollAnchor && ref.current?.closest("[data-pager-current]")) {
@@ -68,16 +98,21 @@ export function TimeGridSelectionPreview({
       data-date={date}
       data-first={segment.first && !interval.clippedStart}
       data-last={segment.last && !interval.clippedEnd}
+      data-editing={editing}
+      data-compact={visibleDuration < 45}
       aria-hidden="true"
       style={{ ...style, ...calendarColorStyle }}
     >
-      {segment.first && (
+      {editing && segment.first && (
         <span className="truncate font-semibold">
-          {editing ? <CalendarDraftTitle /> : DRAFT_TITLE}
+          <CalendarDraftTitle />
         </span>
       )}
 
       <span className="truncate tabular-nums">{getLabel(segment, timeFormat)}</span>
+      {segment.first && totalDuration && visibleDuration >= 60 && (
+        <span className="truncate tabular-nums text-secondary">{totalDuration}</span>
+      )}
     </div>
   );
 }

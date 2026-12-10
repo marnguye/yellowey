@@ -49,6 +49,7 @@ export function attachGestureListeners(
   window.addEventListener("pointermove", listeners.move, { signal });
   window.addEventListener("pointerup", listeners.up, { signal });
   window.addEventListener("pointercancel", listeners.cancel, { signal });
+  window.addEventListener("lostpointercapture", listeners.cancel, { signal });
   window.addEventListener("blur", listeners.interrupt, { signal });
   window.addEventListener("resize", listeners.interrupt, { signal });
   window.addEventListener("keydown", handleKeyDown, { capture: true, signal });

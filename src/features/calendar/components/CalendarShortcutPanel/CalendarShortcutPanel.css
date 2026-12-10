@@ -116,14 +116,12 @@
   gap: 8px;
   padding-inline: 8px;
 
-  border: 1px solid var(--border);
   border-radius: var(--ds-radius-control);
-  background: var(--background);
+  background: var(--surface-muted);
 }
 
 .shortcut-panel__search-control:focus-within {
-  outline: 1px solid var(--border-strong);
-  outline-offset: -1px;
+  background: var(--focus-background);
 }
 
 .shortcut-panel__search-input {
@@ -187,7 +185,7 @@
 
 @media (forced-colors: active) {
   .shortcut-panel__search-control {
-    border-color: CanvasText;
+    border: 1px solid CanvasText;
   }
 
   .shortcut-panel__search-control:focus-within {

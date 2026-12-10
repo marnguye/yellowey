@@ -21,6 +21,7 @@ export function CalendarScreenStatusbar({
       mode={keyboard.mode}
       pending={keyboard.pending}
       eventFocus={keyboard.eventFocusScope}
+      eventActionsWritable={keyboard.eventActionsWritable}
       commandLine={
         <CommandLine
           definition={CALENDAR_COMMAND_LINE}
@@ -30,6 +31,9 @@ export function CalendarScreenStatusbar({
         />
       }
       onToggleVim={onToggleVim}
+
+      eventHintsActive={keyboard.eventHints.active}
+      eventHintsPrefix={keyboard.eventHints.prefix}
     />
   );
 }

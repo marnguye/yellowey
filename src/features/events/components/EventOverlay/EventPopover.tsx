@@ -55,7 +55,7 @@ export function EventPopover({
         <Popover.Portal>
           <Popover.Content
             {...eventOverlayFocus(restoreRef)}
-            className="ds-popover ds-overlay-enter z-40 flex max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-var(--space-6)))] flex-col overflow-visible border border-border"
+            className="ds-popover ds-overlay-enter z-40 flex max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-var(--space-6)))] flex-col overflow-visible"
             side={placement.side}
             align={placement.align}
             alignOffset={placement.alignOffset}

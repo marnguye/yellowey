@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { CommandRegistry } from "../commands/command.types";
 import { KEY_BINDINGS } from "./keybindings";
@@ -12,6 +12,7 @@ interface UseKeyboardOptions {
   enabled: boolean;
   mode: KeyboardMode;
   bindings?: readonly CalendarKeyBinding[];
+  interceptKeyDown?: (event: KeyboardEvent) => boolean;
 }
 
 export function useKeyboard({
@@ -19,12 +20,25 @@ export function useKeyboard({
   enabled,
   mode,
   bindings = KEY_BINDINGS,
+  interceptKeyDown,
 }: UseKeyboardOptions) {
   const [pending, setPending] = useState({ mode, text: "" });
-  const latest = useRef({ commands, enabled, mode, bindings });
+  const latest = useRef({
+    commands,
+    enabled,
+    mode,
+    bindings,
+    interceptKeyDown,
+  });
 
-  useEffect(() => {
-    latest.current = { commands, enabled, mode, bindings };
+  useLayoutEffect(() => {
+    latest.current = {
+      commands,
+      enabled,
+      mode,
+      bindings,
+      interceptKeyDown,
+    };
   });
 
   useEffect(() => {
@@ -33,6 +47,7 @@ export function useKeyboard({
 
     function reset() {
       state = INITIAL_KEY_STATE;
+
       setPending((current) => (current.text === "" ? current : { ...current, text: "" }));
     }
 
@@ -41,17 +56,32 @@ export function useKeyboard({
       const token = getKeyToken(event);
 
       if (
-        token === null ||
         event.defaultPrevented ||
         event.isComposing ||
         event.keyCode === 229 ||
+        current.mode === "insert" ||
+        current.mode === "command" ||
+        isVimIgnoredTarget(event.target, "") ||
+        (!current.enabled && token !== "Escape")
+      ) {
+        if (state !== INITIAL_KEY_STATE) {
+          reset();
+        }
+
+        return;
+      }
+
+      if (current.enabled && current.interceptKeyDown?.(event)) {
+        reset();
+        return;
+      }
+
+      if (
+        token === null ||
         event.ctrlKey ||
         event.metaKey ||
         event.altKey ||
-        current.mode === "insert" ||
-        current.mode === "command" ||
-        isVimIgnoredTarget(event.target, token) ||
-        (!current.enabled && token !== "Escape")
+        isVimIgnoredTarget(event.target, token)
       ) {
         if (state !== INITIAL_KEY_STATE) {
           reset();
@@ -71,9 +101,15 @@ export function useKeyboard({
         repeat: event.repeat,
         now: performance.now(),
       });
+
       const { outcome } = result;
+
       state = result.state;
-      setPending({ mode: current.mode, text: formatPendingKeys(state) });
+
+      setPending({
+        mode: current.mode,
+        text: formatPendingKeys(state),
+      });
 
       if (outcome.type === "ignore") {
         return;
@@ -103,5 +139,7 @@ export function useKeyboard({
     };
   }, []);
 
-  return { pending: pending.mode === mode ? pending.text : "" };
+  return {
+    pending: pending.mode === mode ? pending.text : "",
+  };
 }

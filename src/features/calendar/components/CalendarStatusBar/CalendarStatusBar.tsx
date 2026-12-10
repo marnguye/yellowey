@@ -13,6 +13,9 @@ interface CalendarStatusBarProps {
   eventFocus: boolean;
   commandLine: ReactNode;
   onToggleVim: () => void;
+  eventHintsActive?: boolean;
+  eventHintsPrefix?: string;
+  eventActionsWritable?: boolean;
 }
 
 export function CalendarStatusBar({
@@ -23,12 +26,17 @@ export function CalendarStatusBar({
   eventFocus,
   commandLine,
   onToggleVim,
+  eventHintsActive = false,
+  eventHintsPrefix = "",
+  eventActionsWritable = true,
 }: CalendarStatusBarProps) {
-  const label = vimEnabled ? MODE_LABELS[mode] : "Vim off";
-  const active = vimEnabled && mode !== "normal";
+  const label = !vimEnabled ? "Vim off" : eventHintsActive ? "FIND EVENT" : MODE_LABELS[mode];
+
+  const active = vimEnabled && (mode !== "normal" || eventHintsActive);
+
   const editing = context === "eventEditor";
 
-  const contextLabel = editing ? "EDITOR" : eventFocus ? "EVENTS" : null;
+  const contextLabel = eventHintsActive ? null : editing ? "EDITOR" : eventFocus ? "EVENTS" : null;
 
   return (
     <>
@@ -61,10 +69,16 @@ export function CalendarStatusBar({
                 aria-hidden="true"
                 data-keyboard-pending
               >
-                {pending}
+                {eventHintsActive ? eventHintsPrefix : pending}
               </span>
 
-              <CalendarStatusBarHints mode={mode} context={context} />
+              <CalendarStatusBarHints
+                mode={mode}
+                context={context}
+                eventFocus={eventFocus}
+                eventHintsActive={eventHintsActive}
+                eventActionsWritable={eventActionsWritable}
+              />
             </>
           )}
         </>

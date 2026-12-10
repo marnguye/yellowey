@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { addMonths, getDateKey } from "../../../../shared/calendarDate";
 
 import type { SidebarLayoutState, SidebarSection } from "../../../../app/layouts/sidebarLayout";
 
@@ -30,8 +31,6 @@ export interface CalendarSidebarProps {
   sections: SidebarLayoutState["sections"];
   onToggleSection: (section: SidebarSection) => void;
   onSelectDate: (date: Date) => void;
-  onPreviousMonth: () => void;
-  onNextMonth: () => void;
   onCreateEvent: () => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
   onToggleCalendar: (id: string, visible: boolean) => void;
@@ -60,8 +59,6 @@ export function CalendarSidebar({
   sections,
   onToggleSection,
   onSelectDate,
-  onPreviousMonth,
-  onNextMonth,
   onCreateEvent,
   onSelectEvent,
   onToggleCalendar,
@@ -76,6 +73,11 @@ export function CalendarSidebar({
     { mode: "edit" | "delete"; calendar: Calendar } | { mode: "create" } | null
   >(null);
   const selectedCalendar = dialog?.mode === "create" ? null : (dialog?.calendar ?? null);
+  const selectedDateKey = getDateKey(selectedDate);
+  const [monthState, setMonthState] = useState({ selectedDateKey, date: selectedDate });
+  const displayedMonth =
+    monthState.selectedDateKey === selectedDateKey ? monthState.date : selectedDate;
+  const setDisplayedMonth = (date: Date) => setMonthState({ selectedDateKey, date });
 
   return (
     <div className="calendar-sidebar">
@@ -100,7 +102,7 @@ export function CalendarSidebar({
 
       <div className="calendar-sidebar__body">
         <CalendarSidebarSection
-          title={monthFormatter.format(selectedDate)}
+          title={monthFormatter.format(displayedMonth)}
           expanded={sections.miniCalendar}
           onToggle={() => onToggleSection("miniCalendar")}
           actions={
@@ -109,19 +111,24 @@ export function CalendarSidebar({
                 icon={ChevronLeft}
                 size="compact"
                 aria-label="Previous month"
-                onClick={onPreviousMonth}
+                onClick={() => setDisplayedMonth(addMonths(displayedMonth, -1))}
               />
 
               <IconButton
                 icon={ChevronRight}
                 size="compact"
                 aria-label="Next month"
-                onClick={onNextMonth}
+                onClick={() => setDisplayedMonth(addMonths(displayedMonth, 1))}
               />
             </>
           }
         >
-          <MiniCalendar selectedDate={selectedDate} onSelectDate={onSelectDate} />
+          <MiniCalendar
+            selectedDate={selectedDate}
+            displayedMonth={displayedMonth}
+            onDisplayedMonthChange={setDisplayedMonth}
+            onSelectDate={onSelectDate}
+          />
         </CalendarSidebarSection>
 
         <CalendarSidebarSection

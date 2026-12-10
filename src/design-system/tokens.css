@@ -12,7 +12,6 @@
   --palette-light-accent: #facc15;
   --palette-light-accent-foreground: #18181b;
   --palette-light-accent-subtle: #fef9c3;
-  --palette-light-focus: #854d0e;
   --palette-light-disabled: #a1a1aa;
   --palette-light-overlay: rgb(0 0 0 / 40%);
   --palette-light-success: #286044;
@@ -49,7 +48,6 @@
   --palette-dark-accent: #facc15;
   --palette-dark-accent-foreground: #18181b;
   --palette-dark-accent-subtle: #383016;
-  --palette-dark-focus: #facc15;
   --palette-dark-disabled: #71717a;
   --palette-dark-overlay: rgb(0 0 0 / 60%);
   --palette-dark-success: #8bc6a0;
@@ -89,7 +87,6 @@
   --interactive-hover: var(--palette-light-surface-hover);
   --interactive-pressed: var(--palette-light-accent-subtle);
   --interactive-disabled: var(--palette-light-disabled);
-  --focus-ring: var(--palette-light-focus);
   --overlay: var(--palette-light-overlay);
   --status-success: var(--palette-light-success);
   --status-success-subtle: var(--palette-light-success-subtle);
@@ -148,6 +145,7 @@
   --switch-track-height: 1.25rem;
   --switch-thumb-size: 0.875rem;
   --switch-thumb-offset: 1rem;
+  --control-unchecked-background: color-mix(in srgb, var(--text-primary) 48%, var(--surface));
   --icon-size-sm: 0.875rem;
   --icon-size-md: 1rem;
   --icon-size-lg: 1.25rem;
@@ -155,9 +153,18 @@
   --ds-font-weight-medium: 500;
   --ds-font-weight-semibold: 600;
 
-  --calendar-event-background-strength: 14%;
-  --calendar-event-hover-strength: 17%;
-  --calendar-event-selected-strength: 20%;
+  --calendar-event-background-strength: 18%;
+  --calendar-event-hover-strength: 24%;
+  --calendar-event-selected-strength: 36%;
+
+  --focus-background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --focus-foreground: var(--text-primary);
+
+  --calendar-cursor-background: color-mix(in srgb, var(--accent) 45%, transparent);
+  --calendar-selection-background: color-mix(in srgb, var(--accent) 48%, var(--surface));
+  --calendar-selection-foreground: var(--text-primary);
+
+  --calendar-draft-strength: 32%;
 }
 
 :root[data-theme="light"] {
@@ -181,7 +188,6 @@
   --interactive-hover: var(--palette-dark-surface-hover);
   --interactive-pressed: var(--palette-dark-accent-subtle);
   --interactive-disabled: var(--palette-dark-disabled);
-  --focus-ring: var(--palette-dark-focus);
   --overlay: var(--palette-dark-overlay);
   --status-success: var(--palette-dark-success);
   --status-success-subtle: var(--palette-dark-success-subtle);
@@ -224,7 +230,6 @@
     --interactive-hover: var(--palette-dark-surface-hover);
     --interactive-pressed: var(--palette-dark-accent-subtle);
     --interactive-disabled: var(--palette-dark-disabled);
-    --focus-ring: var(--palette-dark-focus);
     --overlay: var(--palette-dark-overlay);
     --status-success: var(--palette-dark-success);
     --status-success-subtle: var(--palette-dark-success-subtle);

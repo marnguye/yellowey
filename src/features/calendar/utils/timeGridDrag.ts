@@ -11,9 +11,19 @@ export function getDropCell(
   root: HTMLElement,
   position: CalendarPointerPosition,
 ): HTMLElement | null {
-  const cell = document
-    .elementFromPoint?.(position.x, position.y)
-    ?.closest<HTMLElement>(DROP_SELECTOR);
+  const hit = document.elementFromPoint?.(position.x, position.y);
+  let cell = hit?.closest<HTMLElement>(DROP_SELECTOR);
+
+  if (!cell && hit?.closest(".month-view__event-layer, .time-grid__all-day-events")) {
+    const week = hit.closest<HTMLElement>(".month-view__week, .time-grid__all-day");
+    cell =
+      Array.from(
+        week?.querySelectorAll<HTMLElement>('.month-view__day[data-gesture="day"]') ?? [],
+      ).find((day) => {
+        const bounds = day.getBoundingClientRect();
+        return position.x >= bounds.left && position.x < bounds.right;
+      }) ?? null;
+  }
 
   return cell && root.contains(cell) && cell.closest("[data-pager-current]") ? cell : null;
 }

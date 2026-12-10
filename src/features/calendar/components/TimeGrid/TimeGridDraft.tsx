@@ -16,7 +16,13 @@ export function TimeGridDraft({ date, selection, range }: TimeGridDraftProps) {
 
   return (
     segment && (
-      <TimeGridSelectionPreview date={date} segment={segment} editing={!selection} range={range} />
+      <TimeGridSelectionPreview
+        date={date}
+        segment={segment}
+        selection={active?.kind === "timed" ? active : null}
+        editing={!selection}
+        range={range}
+      />
     )
   );
 }

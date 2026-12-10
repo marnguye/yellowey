@@ -6,10 +6,12 @@ import type { EventOverlayController } from "../../events/hooks/useEventOverlay"
 import { createEventDraft } from "../../events/utils/eventForm";
 import type { EventFocusController } from "../hooks/useEventFocus";
 import type { useEventReschedule } from "../hooks/useEventReschedule";
+import { DEFAULT_CALENDAR_ID } from "../../calendars/calendarColor";
 
 interface EventCommandContext {
   overlay: EventOverlayController;
   selectedEvent: CalendarEvent | null;
+  writableCalendarIds: ReadonlySet<string>;
   selectedDate: Date;
   minute: number;
   duration: number;
@@ -18,6 +20,8 @@ interface EventCommandContext {
   copy: (event: CalendarEvent) => void;
   reschedule: ReturnType<typeof useEventReschedule>;
   focus: EventFocusController;
+  openEventHints: () => boolean;
+  eventHintsEnabled: boolean;
 }
 
 function getAnchor(event: CalendarEvent) {
@@ -30,6 +34,7 @@ function getAnchor(event: CalendarEvent) {
 export function createEventCommands({
   overlay,
   selectedEvent,
+  writableCalendarIds,
   selectedDate,
   minute,
   duration,
@@ -38,10 +43,17 @@ export function createEventCommands({
   copy,
   reschedule,
   focus,
+  openEventHints,
+  eventHintsEnabled,
 }: EventCommandContext): CommandRegistry {
   const { state } = overlay;
   const actionable =
-    state.mode === "details" || (state.mode === "closed" && selectedEvent !== null);
+    !busy &&
+    ((state.mode === "details" && !state.deleteConfirmation) ||
+      (state.mode === "closed" && selectedEvent !== null));
+  const selectedEventWritable =
+    selectedEvent !== null &&
+    writableCalendarIds.has(selectedEvent.calendarId ?? DEFAULT_CALENDAR_ID);
   const createAtCursor = () => overlay.create(createEventDraft(selectedDate, minute, duration));
 
   return {
@@ -54,7 +66,7 @@ export function createEventCommands({
     },
     "event.edit": {
       label: "Edit selected event",
-      enabled: actionable,
+      enabled: actionable && selectedEventWritable,
       execute: () =>
         state.mode === "details"
           ? overlay.edit()
@@ -62,7 +74,7 @@ export function createEventCommands({
     },
     "event.delete": {
       label: "Request deletion of selected event",
-      enabled: actionable,
+      enabled: actionable && selectedEventWritable,
       execute: () =>
         state.mode === "details"
           ? overlay.requestDelete()
@@ -84,9 +96,11 @@ export function createEventCommands({
       execute: () => void reschedule.undo(),
     },
     "event.focus": {
-      label: "Enter or leave event focus",
-      enabled: !busy && (focus.scope || focus.hasEvents),
-      execute: focus.toggleScope,
+      label: "Find event",
+      enabled: eventHintsEnabled && focus.hasEvents,
+      execute: () => {
+        openEventHints();
+      },
     },
     "event.next": { label: "Next event", enabled: focus.scope, execute: focus.next },
     "event.previous": { label: "Previous event", enabled: focus.scope, execute: focus.previous },

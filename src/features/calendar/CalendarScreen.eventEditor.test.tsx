@@ -1169,6 +1169,69 @@ it("shows a live draft block while creating and removes it on cancel", () => {
   expect(draft()).toBeNull();
 });
 
+it("keeps a Month View all-day draft in the event flow and reserves its row", async () => {
+  const repository = createMemoryEventRepository();
+  const date = getDateKey(getToday());
+
+  for (let index = 0; index < 4; index += 1) {
+    await repository.create({
+      title: `Event ${index}`,
+      startsAt: localDateTimeToIso(date, `${String(9 + index).padStart(2, "0")}:00`),
+      endsAt: localDateTimeToIso(date, `${String(10 + index).padStart(2, "0")}:00`),
+    });
+  }
+
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={repository} />
+    </PreferencesProvider>,
+  );
+
+  fireEvent.keyDown(window, { key: "m" });
+  await waitFor(() =>
+    expect(
+      document.querySelectorAll(`[data-pager-current] .month-view__event-layer .month-view__event`),
+    ).toHaveLength(3),
+  );
+  fireEvent.keyDown(window, { key: "V", shiftKey: true });
+  fireEvent.keyDown(window, { key: "a" });
+
+  const day = document.querySelector<HTMLElement>(
+    `[data-pager-current] .month-view__day[data-date="${date}"]`,
+  );
+  const draft = document.querySelector("[data-pager-current] .month-view__draft");
+  const events = document.querySelectorAll(
+    "[data-pager-current] .month-view__event-layer .month-view__event",
+  );
+
+  expect(draft).toBeTruthy();
+  expect(draft?.parentElement).toBe(
+    draft?.closest(".month-view__week")?.querySelector(".month-view__draft-layer"),
+  );
+  expect(events).toHaveLength(2);
+  expect(within(day!).getByRole("button", { name: new RegExp("2 more events") })).toBeTruthy();
+});
+
+it("hides the Escape hint while a Vim sequence owns Escape", () => {
+  render(
+    <PreferencesProvider>
+      <CalendarScreen repository={createMemoryEventRepository()} />
+    </PreferencesProvider>,
+  );
+
+  fireEvent.keyDown(window, { key: "a" });
+  pressEscape();
+
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  expect(cancel.querySelector("kbd")).toBeTruthy();
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "g" });
+  expect(cancel.querySelector("kbd")).toBeNull();
+
+  pressEscape();
+  expect(cancel.querySelector("kbd")).toBeTruthy();
+});
+
 it("opens details from the Timeline, edits in the same overlay and restores focus", async () => {
   const { row } = await renderWithEvent();
 

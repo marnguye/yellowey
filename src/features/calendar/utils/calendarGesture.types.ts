@@ -17,4 +17,13 @@ export type CalendarDragPhase = "start" | "move" | "end" | "cancel";
 
 export type CalendarDragHandler = (phase: CalendarDragPhase, session: CalendarDragSession) => void;
 
+export interface CalendarGestureHandlers {
+  onSwipe: (direction: -1 | 1, count?: number) => void;
+  navigationEnabled?: boolean;
+  onNavigationStart?: () => void;
+  onTap: (target: HTMLElement, clientY: number) => void;
+  onLongPress: (target: HTMLElement, clientY: number, clientX: number) => void;
+  onDrag?: CalendarDragHandler;
+}
+
 export type CalendarGesturePhase = "pending" | "armed" | "swiping" | "manipulating";

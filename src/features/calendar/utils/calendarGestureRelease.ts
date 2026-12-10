@@ -4,7 +4,7 @@ import type { createCalendarPagerController } from "./calendarPagerController";
 import type { createClickSuppressor } from "./calendarClickSuppressor";
 
 interface ReleaseHandlers {
-  onSwipe: (direction: -1 | 1) => void;
+  onSwipe: (direction: -1 | 1, count?: number) => void;
   onTap: (target: HTMLElement, clientY: number) => void;
   onLongPress: (target: HTMLElement, clientY: number, clientX: number) => void;
 }
@@ -19,7 +19,8 @@ export function settleGesture(
   const { target, position, phase, origin, pointerType } = gesture;
 
   if (phase === "swiping") {
-    clicks.suppress();
+    if (pointerType === "pan") clicks.suppressAuxClick();
+    else clicks.suppress();
     pager.release(position.x - origin.x, getGestureVelocity(gesture, time), handlers.onSwipe);
     return;
   }

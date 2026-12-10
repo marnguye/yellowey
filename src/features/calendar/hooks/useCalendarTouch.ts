@@ -11,7 +11,9 @@ import { useCalendarGestures } from "./useCalendarGestures";
 
 interface UseCalendarTouchOptions {
   gestureRef: RefObject<HTMLDivElement | null>;
-  onSwipe: (direction: -1 | 1) => void;
+  navigationEnabled: boolean;
+  onNavigationStart: () => void;
+  onSwipe: (direction: -1 | 1, count?: number) => void;
   onSelectDay: (date: Date) => void;
   onCreate: (date: Date, startMinute?: number) => void;
   onDrag?: CalendarDragHandler;
@@ -19,6 +21,8 @@ interface UseCalendarTouchOptions {
 
 export function useCalendarTouch({
   gestureRef,
+  navigationEnabled,
+  onNavigationStart,
   onSwipe,
   onSelectDay,
   onCreate,
@@ -30,10 +34,12 @@ export function useCalendarTouch({
   const [menu, setMenu] = useState<CalendarEventMenuTarget | null>(null);
 
   useCalendarGestures(gestureRef, {
-    onSwipe: (direction) => {
+    navigationEnabled,
+    onNavigationStart,
+    onSwipe: (direction, count) => {
       setSlot(null);
       setResizeEventId(null);
-      onSwipe(direction);
+      onSwipe(direction, count);
     },
 
     onTap: (target, clientY) => {

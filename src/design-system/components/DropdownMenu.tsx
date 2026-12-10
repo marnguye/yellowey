@@ -44,7 +44,7 @@ export function DropdownMenu(props: DropdownMenuProps) {
       </DropdownMenuPrimitive.Trigger>
       <DropdownMenuPrimitive.Portal>
         <DropdownMenuPrimitive.Content
-          className="z-30 min-w-40 rounded-panel border border-border bg-surface p-1 text-sm text-primary"
+          className="z-30 min-w-40 rounded-panel bg-surface p-1 text-sm text-primary"
           sideOffset={4}
         >
           {items.map((item) => (

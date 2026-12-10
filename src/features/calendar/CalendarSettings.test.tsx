@@ -255,12 +255,12 @@ describe("preferences in the interface", () => {
           .querySelectorAll("[aria-hidden] span"),
       ).map((node) => node.textContent);
 
-    expect(headers().slice(0, 2)).toEqual(["Mon", "Tue"]);
+    expect(headers().slice(1, 3)).toEqual(["Mon", "Tue"]);
 
     press(",", { ctrlKey: true });
     await choose("First day of week", "Sunday");
 
-    expect(headers().slice(0, 2)).toEqual(["Sun", "Mon"]);
+    expect(headers().slice(1, 3)).toEqual(["Sun", "Mon"]);
     expect(stored().firstDayOfWeek).toBe("sunday");
   });
 

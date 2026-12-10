@@ -45,7 +45,24 @@ export function EventDetails({ event, calendars, onClose, ...actions }: EventDet
             {event.title}
           </h2>
 
-          <IconButton icon={X} size="compact" aria-label="Close event details" onClick={onClose} />
+          <div className="flex shrink-0 items-center gap-1">
+            {!actions.confirmDelete && (
+              <kbd
+                className="font-mono text-xs font-normal text-tertiary pointer-coarse:hidden"
+                aria-hidden="true"
+              >
+                Esc
+              </kbd>
+            )}
+
+            <IconButton
+              icon={X}
+              size="compact"
+              aria-label="Close event details"
+              aria-keyshortcuts={actions.confirmDelete ? undefined : "Escape"}
+              onClick={onClose}
+            />
+          </div>
         </div>
 
         <EventDetailsTime event={event} />

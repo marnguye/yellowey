@@ -1,30 +1,31 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useState } from "react";
+import type { RefObject } from "react";
 
-import type { CommandId, CommandRegistry } from "../../../app/commands/command.types";
+import type { CommandRegistry } from "../../../app/commands/command.types";
 import type { SidebarPanel } from "../../../app/layouts/useSidebarLayout";
 import { usePreferences } from "../../../app/preferences/PreferencesProvider";
-import { useKeyboard } from "../../../app/keyboard/useKeyboard";
 import type { KeyboardContext, KeyboardMode } from "../../../app/keyboard/keyboardEngine";
 import { getDateKey } from "../../../shared/calendarDate";
+import { useApplicationOperationLock } from "../../../shared/useApplicationOperationLock";
 import type { CalendarEvent } from "../../events/event.types";
 import type { EventOverlayController } from "../../events/hooks/useEventOverlay";
 import { pasteEventDraft } from "../../events/utils/eventClipboard";
-import type { CommandLineAction } from "../utils/calendarCommandLine";
 import { createEscapeCommand, createInterfaceCommands } from "../utils/calendarInterfaceCommands";
 import { createEventCommands } from "../utils/calendarEventCommands";
-import { useCalendarCursor } from "./useCalendarCursor";
+import { CalendarVisibleHoursContext } from "../context/calendarVisibleHoursContext";
 import type { useCalendarNavigation } from "./useCalendarNavigation";
 import { useEventClipboard } from "./useEventClipboard";
-import { useEventFocus } from "./useEventFocus";
+import { useCalendarEventHints } from "./useCalendarEventHints";
+import { useCalendarInteractionState } from "./useCalendarInteractionState";
+import { useCalendarCommandDispatch } from "./useCalendarCommandDispatch";
 import type { useEventReschedule } from "./useEventReschedule";
-import { getVisualSelection, useVisualSelection } from "./useVisualSelection";
-import { CalendarVisibleHoursContext } from "../context/calendarVisibleHoursContext";
-import { useApplicationOperationLock } from "../../../shared/useApplicationOperationLock";
 
 interface CalendarCommandsOptions {
+  rootRef: RefObject<HTMLDivElement | null>;
   navigation: ReturnType<typeof useCalendarNavigation>;
   overlay: EventOverlayController;
   events: readonly CalendarEvent[];
+  writableCalendarIds: ReadonlySet<string>;
   reschedule: ReturnType<typeof useEventReschedule>;
   toggleSidebar: () => void;
   sidebarAvailable: boolean;
@@ -37,9 +38,11 @@ interface CalendarCommandsOptions {
 }
 
 export function useCalendarCommands({
+  rootRef,
   navigation,
   overlay,
   events,
+  writableCalendarIds,
   reschedule,
   toggleSidebar,
   sidebarAvailable,
@@ -53,60 +56,28 @@ export function useCalendarCommands({
   const installationLocked = useApplicationOperationLock();
   const { vimEnabled, eventDuration, visibleHours } = usePreferences().preferences;
   const { expand } = useContext(CalendarVisibleHoursContext);
-  const { selectedDate, view, selectVisibleDate } = navigation;
+  const { selectedDate } = navigation;
   const { state, editing } = overlay;
-
   const [commandLineOpen, setCommandLineOpen] = useState(false);
-
   if (!vimEnabled && commandLineOpen) {
     setCommandLineOpen(false);
   }
 
   const clipboard = useEventClipboard();
-  const visual = useVisualSelection(view, editing || manipulating || !vimEnabled);
-  const lineWise = visual.mode === "visualLine";
-
-  const cursor = useCalendarCursor({
-    selectedDate,
-    view,
-    lineWise,
-    selectVisibleDate,
-  });
-
   const dateKey = getDateKey(selectedDate);
-
-  const cursorPoint = useMemo(
-    () => ({ date: dateKey, minute: cursor.minute }),
-    [dateKey, cursor.minute],
-  );
-
-  const focus = useEventFocus({
+  const interaction = useCalendarInteractionState({
+    navigation,
     events,
-    cursor: { date: selectedDate, minute: cursor.minute },
-    onReveal: (target) => {
-      if (
-        !visibleHours.fullDay &&
-        (target.minute < visibleHours.startHour * 60 || target.minute >= visibleHours.endHour * 60)
-      ) {
-        expand();
-      }
-
-      selectVisibleDate(target.date);
-      cursor.setMinute(target.minute);
-    },
+    editing,
+    manipulating,
+    vimEnabled,
+    fullDay: visibleHours.fullDay,
+    startHour: visibleHours.startHour,
+    endHour: visibleHours.endHour,
+    onExpandVisibleHours: expand,
   });
-
-  if (!vimEnabled && focus.scope) {
-    focus.leaveScope();
-  }
-
-  const selection = useMemo(
-    () => getVisualSelection(visual.active, view, cursorPoint),
-    [visual.active, view, cursorPoint],
-  );
-
+  const { cursor, cursorPoint, focus, selection, visual } = interaction;
   const overlayEventId = state.mode === "details" || state.mode === "edit" ? state.eventId : null;
-
   const selectedEventId = overlayEventId ?? focus.focusedId;
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
 
@@ -115,21 +86,39 @@ export function useCalendarCommands({
     : commandLineOpen
       ? "command"
       : (visual.mode ?? "normal");
+
   const context: KeyboardContext = editing ? "eventEditor" : "calendar";
+  const eventHints = useCalendarEventHints({
+    rootRef,
+    navigation,
+    events,
+    focus,
+    cursorMinute: cursor.minute,
+    visibleHours,
+    vimEnabled,
+    normalMode: mode === "normal",
+    overlayClosed: state.mode === "closed",
+    manipulating,
+    sidebarResizing,
+    installationLocked,
+    searchOpen,
+    panelOpen,
+    reschedule,
+    onExpandVisibleHours: expand,
+  });
 
   const pastedDraft = clipboard.item
     ? pasteEventDraft(clipboard.item, dateKey, cursor.minute)
     : null;
-
   const sidebarBusy = manipulating || sidebarResizing || Boolean(reschedule.pending);
   const sidebarEnabled = sidebarAvailable && !sidebarBusy;
-
   const commands: CommandRegistry = {
     ...navigation.commands,
     ...cursor.commands,
     ...createEventCommands({
       overlay,
       selectedEvent,
+      writableCalendarIds,
       selectedDate,
       minute: cursor.minute,
       duration: eventDuration,
@@ -138,6 +127,8 @@ export function useCalendarCommands({
       copy: clipboard.copy,
       reschedule,
       focus,
+      openEventHints: eventHints.open,
+      eventHintsEnabled: eventHints.enabled,
     }),
     ...createEscapeCommand({
       overlay,
@@ -149,7 +140,6 @@ export function useCalendarCommands({
       panelOpen,
       closeCommandLine: () => setCommandLineOpen(false),
       clearVisual: visual.clear,
-      leaveFocusScope: focus.leaveScope,
       clearFocusedEvent: focus.clear,
       closePanel: onClosePanel,
     }),
@@ -167,37 +157,18 @@ export function useCalendarCommands({
       onOpenPanel,
     }),
   };
-
-  const { clear: clearSelection } = visual;
-
-  useEffect(() => {
-    window.addEventListener("pointerdown", clearSelection, true);
-
-    return () => window.removeEventListener("pointerdown", clearSelection, true);
-  }, [clearSelection]);
-
-  const { pending } = useKeyboard({
+  const { pending, run, executeCommandLine } = useCalendarCommandDispatch({
     commands,
-    enabled: vimEnabled && !editing && !manipulating && !installationLocked && !searchOpen,
+    vimEnabled,
+    editing,
+    manipulating,
+    installationLocked,
+    searchOpen,
     mode,
+    eventHints,
+    setCommandLineOpen,
+    navigation,
   });
-
-  function run(id: CommandId) {
-    const command = commands[id];
-    if (!installationLocked && command && command.enabled !== false) command.execute();
-  }
-
-  function executeCommandLine(action: CommandLineAction) {
-    setCommandLineOpen(false);
-
-    if (action.type === "goto") {
-      selectVisibleDate(action.date);
-      return;
-    }
-
-    run(action.id);
-  }
-
   return {
     commands,
     installationLocked,
@@ -213,6 +184,8 @@ export function useCalendarCommands({
     selection,
     selectedEventId,
     eventFocusScope: focus.scope,
+    eventActionsWritable: commands["event.edit"]?.enabled !== false,
+    eventHints,
     cursorMinute: cursor.minute,
     setCursorMinute: cursor.setMinute,
     selectEvent: focus.select,

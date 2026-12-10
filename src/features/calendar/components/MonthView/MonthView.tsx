@@ -56,25 +56,27 @@ export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: M
       className="month-view flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-background"
       aria-label="Month calendar"
     >
-      <div
-        className="grid shrink-0 select-none grid-cols-7 py-1 text-center text-xs font-medium text-secondary"
-        aria-hidden="true"
-      >
-        {getWeekdays(weekStart).map((day) => (
-          <span key={day.long}>{day.short}</span>
-        ))}
-      </div>
-
       <div ref={gridRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
         <CalendarPager pages={pages} className="month-view__pager flex flex-1 flex-col">
           {(page) => (
-            <MonthViewPage
-              {...dayProps}
-              events={events}
-              selectedDate={page.selected}
-              onSelectDate={onSelectDate}
-              onKeyDown={handleKeyDown}
-            />
+            <div className="month-view__page">
+              <div
+                className="month-view__weekdays grid shrink-0 select-none py-1 text-center text-xs font-medium text-secondary"
+                aria-hidden="true"
+              >
+                {getWeekdays(weekStart).map((day) => (
+                  <span key={day.long}>{day.short}</span>
+                ))}
+              </div>
+
+              <MonthViewPage
+                {...dayProps}
+                events={events}
+                selectedDate={page.selected}
+                onSelectDate={onSelectDate}
+                onKeyDown={handleKeyDown}
+              />
+            </div>
           )}
         </CalendarPager>
       </div>

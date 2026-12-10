@@ -10,7 +10,7 @@ import type { TimeGridView } from "../../calendar.types";
 import { useCurrentTime } from "../../hooks/useCurrentTime";
 import type { CalendarSelection, TimedCalendarSelection } from "../../utils/calendarSelection";
 import { getDayCount, getPeriodPages, getVisibleDays } from "../../utils/calendarPeriod";
-import { HOUR_HEIGHT } from "../../utils/timeGridConfig";
+import { getTimeGridHourHeight } from "../../utils/timeGridZoom";
 import { getMinuteOfDay } from "../../utils/timeGridLayout";
 import { CalendarPager } from "../CalendarPager/CalendarPager";
 import { TimeGridBodyPage } from "./TimeGridBodyPage";
@@ -67,10 +67,13 @@ export function TimeGrid({
 
   useEffect(() => {
     const container = scrollRef.current;
+    const grid = container?.closest<HTMLElement>(".time-grid");
 
-    if (!container) {
+    if (!container || !grid) {
       return;
     }
+
+    const hourHeight = getTimeGridHourHeight(grid);
 
     const previousStartHour = previousStartHourRef.current;
     previousStartHourRef.current = range.startHour;
@@ -79,7 +82,7 @@ export function TimeGrid({
       if (previousStartHour !== range.startHour) {
         container.scrollTop = Math.max(
           0,
-          container.scrollTop + (previousStartHour - range.startHour) * HOUR_HEIGHT,
+          container.scrollTop + (previousStartHour - range.startHour) * hourHeight,
         );
       }
 
@@ -95,7 +98,7 @@ export function TimeGrid({
 
     const hour = visible ? getMinuteOfDay(current) / 60 - 1 : 8;
 
-    container.scrollTop = HOUR_HEIGHT * Math.max(0, hour - range.startHour);
+    container.scrollTop = hourHeight * Math.max(0, hour - range.startHour);
   }, [view, anchorDate, weekStart, range.startHour]);
 
   useLayoutEffect(() => {

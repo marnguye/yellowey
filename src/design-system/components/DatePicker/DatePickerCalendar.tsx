@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { useRef } from "react";
 
 import type { WeekStart } from "../../../shared/calendarDate";
 import {
@@ -12,6 +13,9 @@ import { getDateForKey } from "../../../shared/dateKeys";
 import { formatFullCalendarDate } from "../../../shared/formatters";
 import type { DateFormat } from "../../../shared/dateFormat";
 import { getWeekdays } from "../../../shared/weekdays";
+import { addDays } from "../../../shared/calendarDate";
+import { getIsoWeek } from "../../../shared/isoWeek";
+import { useMonthNavigationGesture } from "./useMonthNavigationGesture";
 import { isWithinRange, parseDate } from "./datePickerDates";
 import type { DateRange } from "./datePickerDates";
 import type { DatePickerState } from "./useDatePicker";
@@ -38,6 +42,8 @@ export function DatePickerCalendar({
   dateFormat,
   weekStart = 1,
 }: DatePickerCalendarProps) {
+  const calendarRef = useRef<HTMLDivElement>(null);
+  useMonthNavigationGesture(calendarRef, (direction) => picker.stepMonth(direction));
   const selected = parseDate(value);
   const today = getToday();
   const days = getMonthDays(picker.focusedDate, weekStart);
@@ -62,8 +68,14 @@ export function DatePickerCalendar({
   }
 
   return (
-    <div className="grid text-center" role="grid" aria-labelledby={labelledBy}>
-      <div className="grid grid-cols-7" role="row">
+    <div
+      ref={calendarRef}
+      className="ds-date-picker__calendar grid text-center"
+      role="grid"
+      aria-labelledby={labelledBy}
+    >
+      <div className="ds-date-picker__weekdays grid" role="row">
+        <div role="columnheader" aria-label="ISO week" />
         {getWeekdays(weekStart).map((weekday) => (
           <div
             key={weekday.long}
@@ -77,7 +89,14 @@ export function DatePickerCalendar({
       </div>
 
       {Array.from({ length: 6 }, (_, week) => days.slice(week * 7, week * 7 + 7)).map((week) => (
-        <div className="grid grid-cols-7" role="row" key={getDateKey(week[0])}>
+        <div className="ds-date-picker__week grid" role="row" key={getDateKey(week[0])}>
+          <div
+            className="ds-date-picker__week-number"
+            role="rowheader"
+            aria-label={`ISO week ${getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week}`}
+          >
+            {String(getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week).padStart(2, "0")}
+          </div>
           {week.map((date) => {
             const isSelected = selected ? isSameDay(date, selected) : false;
             const focused = isSameDay(date, picker.focusedDate);

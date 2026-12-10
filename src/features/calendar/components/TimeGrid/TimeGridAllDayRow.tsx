@@ -8,9 +8,11 @@ import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getEventsForDay } from "../../../events/utils/eventRange";
 import { getDateKey } from "../../../../shared/calendarDate";
+import { useWeekStart } from "../../../../app/preferences/useWeekStart";
 import type { CalendarSelection } from "../../utils/calendarSelection";
 import { CalendarDraftChip } from "../CalendarDraft/CalendarDraftChip";
 import { useCalendarDraft } from "../CalendarDraft/calendarDraftContext";
+import { EventHint } from "../EventHint/EventHint";
 
 interface TimeGridAllDayRowProps {
   days: Date[];
@@ -28,6 +30,7 @@ export function TimeGridAllDayRow({
   onSelectEvent,
 }: TimeGridAllDayRowProps) {
   const dateFormat = useDateFormat();
+  const weekStart = useWeekStart();
   const active = useCalendarDraft(selection);
   const allDay = useMemo(
     () => days.map((date) => getEventsForDay(events, date).filter((event) => event.allDay)),
@@ -47,7 +50,12 @@ export function TimeGridAllDayRow({
           aria-label={`All-day events for ${formatFullCalendarDate(date, dateFormat)}`}
         >
           {active?.kind === "all-day" && (
-            <CalendarDraftChip selection={active} date={getDateKey(date)} editing={!selection} />
+            <CalendarDraftChip
+              selection={active}
+              date={getDateKey(date)}
+              editing={!selection}
+              rowStart={date.getDay() === weekStart}
+            />
           )}
           {allDay[index].map((event) => (
             <button
@@ -57,7 +65,7 @@ export function TimeGridAllDayRow({
               data-date={getDateKey(date)}
               data-draggable="true"
               type="button"
-              className="time-grid__event time-grid__all-day-event ds-event cursor-pointer border-0 px-1.5 py-1 text-left text-xs leading-tight"
+              className="time-grid__event time-grid__all-day-event ds-event relative cursor-pointer border-0 px-1.5 py-1 text-left text-xs leading-tight"
               data-selected={event.id === selectedEventId}
               aria-pressed={event.id === selectedEventId}
               aria-label={`All day ${event.title}`}
@@ -74,6 +82,8 @@ export function TimeGridAllDayRow({
               <span className="block overflow-hidden text-ellipsis whitespace-nowrap font-medium">
                 {event.title}
               </span>
+
+              <EventHint eventId={event.id} date={getDateKey(date)} />
             </button>
           ))}
         </div>

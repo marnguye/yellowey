@@ -88,7 +88,7 @@ export function SyncConflictsPanel({ repository, accountId, onBack }: SyncConfli
       <div
         ref={listRef}
         tabIndex={-1}
-        className="settings-panel__body min-w-0 focus-visible:outline-2 focus-visible:outline-focus"
+        className="settings-panel__body min-w-0 focus-visible:bg-focus-background"
       >
         {loading && conflicts.length === 0 && (
           <p role="status" className="text-xs text-secondary">
@@ -108,7 +108,7 @@ export function SyncConflictsPanel({ repository, accountId, onBack }: SyncConfli
             {index > 0 && <Separator className="my-2" />}
             <button
               type="button"
-              className="w-full min-w-0 rounded-control p-2 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus"
+              className="w-full min-w-0 rounded-control p-2 text-left hover:bg-surface-hover focus-visible:bg-focus-background"
               onClick={() => void inspect(conflict)}
             >
               <span className="block truncate text-sm font-medium">{conflict.summary.title}</span>

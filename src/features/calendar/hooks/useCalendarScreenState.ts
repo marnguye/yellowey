@@ -30,6 +30,8 @@ import { useEventReschedule } from "./useEventReschedule";
 import { useCalendarUpdateSafety } from "./useCalendarUpdateSafety";
 import { useCalendarApplicationCommands } from "./useCalendarApplicationCommands";
 import { selectionToDraft } from "../utils/calendarSelection";
+import { useCalendarZoom } from "./useCalendarZoom";
+import { DEFAULT_CALENDAR_ZOOM_MODE } from "../utils/calendarZoomConfig";
 
 export function useCalendarScreenState(
   repository: EventRepository,
@@ -68,9 +70,15 @@ export function useCalendarScreenState(
   const sidebarBusy = manipulating || sidebar.resizing || Boolean(reschedule.pending);
   const panelOpen = sidebar.panel !== "calendar" && (compact || !sidebar.layout.collapsed);
   const keyboard = useCalendarCommands({
+    rootRef: gestureRef,
     navigation,
     overlay,
     events: visibleEvents,
+    writableCalendarIds: new Set(
+      calendars.calendars
+        .filter((calendar) => calendar.accessLevel === "owner" || calendar.accessLevel === "writer")
+        .map((calendar) => calendar.id),
+    ),
     reschedule,
     toggleSidebar: sidebar.toggle,
     sidebarAvailable: !compact,
@@ -92,16 +100,39 @@ export function useCalendarScreenState(
     keyboard.mode !== "normal";
   if (searchBlocked && searchOpen) setSearchOpen(false);
   const actions = useCalendarEventActions({ navigation, keyboard, overlay, manipulating });
+  const navigationEnabled =
+    overlay.state.mode === "closed" &&
+    !manipulating &&
+    !sidebar.resizing &&
+    !reschedule.pending &&
+    !keyboard.installationLocked &&
+    !searchOpen &&
+    !panelOpen &&
+    !keyboard.commandLine.open;
   const touch = useCalendarTouch({
     gestureRef,
-    onSwipe: (direction) =>
-      run(direction === 1 ? "calendar.nextPeriod" : "calendar.previousPeriod"),
+    navigationEnabled,
+    onNavigationStart: keyboard.eventHints.cancel,
+    onSwipe: (direction, count = 1) => {
+      keyboard.eventHints.cancel();
+      navigation.movePage(direction, count);
+    },
     onSelectDay: (date) => {
       selectVisibleDate(date);
       setScheduleOpen(true);
     },
     onCreate: actions.createAt,
     onDrag: dragEnabled ? manipulation.onDrag : undefined,
+  });
+  useCalendarZoom({
+    rootRef: gestureRef,
+    enabled: navigationEnabled && !touch.slot && !touch.resizeEventId,
+    mode: DEFAULT_CALENDAR_ZOOM_MODE,
+    view,
+    selectedDate,
+    setSelectedDate: navigation.setSelectedDate,
+    setView: navigation.setView,
+    onTransitionStart: keyboard.eventHints.cancel,
   });
   const application = useCalendarApplicationCommands((id) => {
     if (id === "search.open") {
@@ -164,7 +195,8 @@ export function useCalendarScreenState(
       (keyboard.context === "eventEditor" ||
         keyboard.mode !== "normal" ||
         keyboard.pending !== "" ||
-        keyboard.eventFocusScope),
+        keyboard.eventFocusScope ||
+        keyboard.eventHints.active),
     searchOpen,
     setSearchOpen,
     searchBlocked,

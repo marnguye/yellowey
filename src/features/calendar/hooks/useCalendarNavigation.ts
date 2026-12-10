@@ -118,6 +118,7 @@ export function useCalendarNavigation(initialView: CalendarView = "month") {
     selectedDate,
     anchorDate,
     setSelectedDate,
+    movePage,
     selectVisibleDate,
     view,
     setView,
