@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Improved:** Reproducible CI preflight and release build validation.
+
 ## 0.1.9
 
 - **Added:** MIT license and bundled third-party license notices.

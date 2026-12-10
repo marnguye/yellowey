@@ -13,9 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    runs-on: macos-latest
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
 
+  checks:
+    name: checks
+    runs-on: xcode-27
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -23,25 +35,22 @@ jobs:
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 24
+          node-version: 24.24.0
           package-manager-cache: false
 
-      - name: Install pnpm
-        run: npm install --global pnpm@12.25.1
+      - name: Enable pinned pnpm
+        run: corepack enable && pnpm --version
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Run isolated shared preflight
+        env:
+          CI: "true"
+          TZ: UTC
+        run: ./deploy check
 
-      - name: Install pinned license tools
-        run: |
-          cargo install cargo-deny --version 0.20.2 --locked
-          cargo install cargo-about --version 0.9.3 --locked
-
-      - name: Fetch locked Rust dependencies
-        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
-
-      - name: Run project checks
-        run: pnpm check
-
-      - name: Generate and validate bundled license resources
-        run: pnpm licenses:generate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: webkit-failure-${{ github.run_id }}
+          path: .ci-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

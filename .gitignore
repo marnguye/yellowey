@@ -58,6 +58,9 @@ logs/
 
 # Distribution artifacts
 /artifacts/
+/.ci-artifacts/
+/test-results/
+/playwright-report/
 *.ipa
 *.xcarchive/
 
