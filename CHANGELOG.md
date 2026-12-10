@@ -3,13 +3,12 @@
 ## Unreleased
 
 - **Improved:** Reproducible CI preflight and release build validation.
-- **Added:** Horizontal calendar navigation using trackpad gestures, mouse panning, wheel input, and touch swipes.
-- **Added:** ISO week numbers in calendars and date pickers.
+- **Added:** Continuous horizontal calendar navigation with optional period snapping.
+- **Added:** Configurable time-grid or semantic pinch zoom and ISO week-number display.
 - **Added:** Swipe and wheel month navigation in mini calendars.
-- **Added:** Pinch navigation between calendar views.
 - **Added:** Vim-style keyboard hints for selecting visible calendar events.
 - **Improved:** Contextual calendar shortcuts, event focus navigation, and event editor and delete confirmation keyboard shortcuts.
-- **Improved:** Calendar selection appearance, keyboard focus styling, and continuous multi-day event bars in Month View.
+- **Improved:** Continuous multi-day and all-day event bars, viewport tracking, and responsive timed events.
 
 ## 0.1.9
 
