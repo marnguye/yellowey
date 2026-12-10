@@ -5,6 +5,7 @@ import type { createClickSuppressor } from "./calendarClickSuppressor";
 
 interface ReleaseHandlers {
   onSwipe: (direction: -1 | 1, count?: number) => void;
+  snap?: boolean;
   onTap: (target: HTMLElement, clientY: number) => void;
   onLongPress: (target: HTMLElement, clientY: number, clientX: number) => void;
 }
@@ -21,7 +22,12 @@ export function settleGesture(
   if (phase === "swiping") {
     if (pointerType === "pan") clicks.suppressAuxClick();
     else clicks.suppress();
-    pager.release(position.x - origin.x, getGestureVelocity(gesture, time), handlers.onSwipe);
+    pager.release(
+      position.x - origin.x,
+      getGestureVelocity(gesture, time),
+      handlers.onSwipe,
+      handlers.snap ?? false,
+    );
     return;
   }
 

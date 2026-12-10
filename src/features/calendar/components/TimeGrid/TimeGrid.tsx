@@ -32,6 +32,7 @@ interface TimeGridProps extends Partial<TimeGridInteraction> {
   onSelectDate: (date: Date) => void;
   onCreateEvent: (date: Date, startMinute: number) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
+  onShowMore: (date: Date) => void;
   selectedEventId: string | null;
 }
 
@@ -46,6 +47,7 @@ export function TimeGrid({
   onSelectDate,
   onCreateEvent,
   onSelectEvent,
+  onShowMore,
   selectedEventId,
   dragPreview = null,
   draggingEventId = null,
@@ -77,8 +79,14 @@ export function TimeGrid({
 
     const previousStartHour = previousStartHourRef.current;
     previousStartHourRef.current = range.startHour;
+    const gestureRoot = container.closest<HTMLElement>(".calendar-gestures");
+    const savedScroll = Number(gestureRoot?.dataset.timeGridScrollTop);
+    if (Number.isFinite(savedScroll)) {
+      container.scrollTop = savedScroll;
+      delete gestureRoot?.dataset.timeGridScrollTop;
+    }
 
-    if (scrolledViewRef.current === view) {
+    if (scrolledViewRef.current !== null) {
       if (previousStartHour !== range.startHour) {
         container.scrollTop = Math.max(
           0,
@@ -86,7 +94,10 @@ export function TimeGrid({
         );
       }
 
-      return;
+      scrolledViewRef.current = view;
+      return () => {
+        if (gestureRoot) gestureRoot.dataset.timeGridScrollTop = String(container.scrollTop);
+      };
     }
 
     scrolledViewRef.current = view;
@@ -98,7 +109,12 @@ export function TimeGrid({
 
     const hour = visible ? getMinuteOfDay(current) / 60 - 1 : 8;
 
-    container.scrollTop = hourHeight * Math.max(0, hour - range.startHour);
+    if (!Number.isFinite(savedScroll)) {
+      container.scrollTop = hourHeight * Math.max(0, hour - range.startHour);
+    }
+    return () => {
+      if (gestureRoot) gestureRoot.dataset.timeGridScrollTop = String(container.scrollTop);
+    };
   }, [view, anchorDate, weekStart, range.startHour]);
 
   useLayoutEffect(() => {
@@ -109,7 +125,7 @@ export function TimeGrid({
     if (scrollRef.current && previous && height !== previous) {
       scrollRef.current.scrollTop += height - previous;
     }
-  }, [periodKey, events]);
+  }, [periodKey, events, view]);
 
   return (
     <section
@@ -130,7 +146,7 @@ export function TimeGrid({
         <div className="time-grid__content min-h-full min-w-0">
           <div ref={headerRef} className="time-grid__header sticky top-0 z-[4] bg-background">
             <div />
-            <CalendarPager pages={pages}>
+            <CalendarPager pages={pages} className="time-grid__header-pager">
               {(page) => (
                 <TimeGridHeaderPage
                   anchor={page.anchor}
@@ -142,6 +158,7 @@ export function TimeGrid({
                   selectedEventId={selectedEventId}
                   onSelectDate={onSelectDate}
                   onSelectEvent={onSelectEvent}
+                  onShowMore={onShowMore}
                 />
               )}
             </CalendarPager>
@@ -162,7 +179,7 @@ export function TimeGrid({
               )}
             </div>
 
-            <CalendarPager pages={pages}>
+            <CalendarPager pages={pages} className="time-grid__body-pager">
               {(page) => (
                 <TimeGridBodyPage
                   anchor={page.anchor}

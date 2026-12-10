@@ -28,6 +28,7 @@ interface DatePickerCalendarProps {
   locale: string;
   dateFormat: DateFormat;
   weekStart?: WeekStart;
+  showWeekNumbers?: boolean;
 }
 
 const DAY_CLASS =
@@ -41,6 +42,7 @@ export function DatePickerCalendar({
   locale,
   dateFormat,
   weekStart = 1,
+  showWeekNumbers = true,
 }: DatePickerCalendarProps) {
   const calendarRef = useRef<HTMLDivElement>(null);
   useMonthNavigationGesture(calendarRef, (direction) => picker.stepMonth(direction));
@@ -71,11 +73,12 @@ export function DatePickerCalendar({
     <div
       ref={calendarRef}
       className="ds-date-picker__calendar grid text-center"
+      data-week-numbers={showWeekNumbers}
       role="grid"
       aria-labelledby={labelledBy}
     >
       <div className="ds-date-picker__weekdays grid" role="row">
-        <div role="columnheader" aria-label="ISO week" />
+        {showWeekNumbers && <div role="columnheader" aria-label="ISO week" />}
         {getWeekdays(weekStart).map((weekday) => (
           <div
             key={weekday.long}
@@ -90,13 +93,15 @@ export function DatePickerCalendar({
 
       {Array.from({ length: 6 }, (_, week) => days.slice(week * 7, week * 7 + 7)).map((week) => (
         <div className="ds-date-picker__week grid" role="row" key={getDateKey(week[0])}>
-          <div
-            className="ds-date-picker__week-number"
-            role="rowheader"
-            aria-label={`ISO week ${getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week}`}
-          >
-            {String(getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week).padStart(2, "0")}
-          </div>
+          {showWeekNumbers && (
+            <div
+              className="ds-date-picker__week-number"
+              role="rowheader"
+              aria-label={`ISO week ${getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week}`}
+            >
+              {String(getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week).padStart(2, "0")}
+            </div>
+          )}
           {week.map((date) => {
             const isSelected = selected ? isSameDay(date, selected) : false;
             const focused = isSameDay(date, picker.focusedDate);

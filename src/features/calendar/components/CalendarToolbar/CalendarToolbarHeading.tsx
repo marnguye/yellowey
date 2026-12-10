@@ -6,10 +6,13 @@ import type { CalendarView } from "../../calendar.types";
 import { getCalendarPeriodLabel } from "../../utils/calendarPeriod";
 import { getVisibleDays } from "../../utils/calendarPeriod";
 import { getIsoWeek } from "../../../../shared/isoWeek";
+import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
+import type { CalendarVisibleRange } from "../../utils/calendarViewport";
 
 interface CalendarToolbarHeadingProps {
   selectedDate: Date;
   periodDate: Date;
+  visibleRange: CalendarVisibleRange | null;
   view: CalendarView;
   onSelectDate: (date: Date) => void;
 }
@@ -17,13 +20,32 @@ interface CalendarToolbarHeadingProps {
 export function CalendarToolbarHeading({
   selectedDate,
   periodDate,
+  visibleRange,
   view,
   onSelectDate,
 }: CalendarToolbarHeadingProps) {
   const weekStart = useWeekStart();
+  const { showWeekNumbers } = usePreferences().preferences;
   const dateFormat = useDateFormat();
-  const label = getCalendarPeriodLabel(periodDate, view, weekStart);
-  const weeks = view === "month" ? [] : getVisibleDays(periodDate, view, weekStart);
+  const label =
+    view === "month" && visibleRange
+      ? getCalendarPeriodLabel(visibleRange.referenceDate, "month", weekStart)
+      : visibleRange
+        ? new Intl.DateTimeFormat("en", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }).formatRange(
+            new Date(`${visibleRange.startDate}T00:00`),
+            new Date(`${visibleRange.endDate}T00:00`),
+          )
+        : getCalendarPeriodLabel(periodDate, view, weekStart);
+  const weeks =
+    view === "month"
+      ? []
+      : visibleRange
+        ? [new Date(`${visibleRange.startDate}T00:00`), new Date(`${visibleRange.endDate}T00:00`)]
+        : getVisibleDays(periodDate, view, weekStart);
   const firstWeek = weeks.length ? getIsoWeek(weeks[0]) : null;
   const lastWeek = weeks.length ? getIsoWeek(weeks[weeks.length - 1]) : null;
   const weekLabel =
@@ -41,13 +63,14 @@ export function CalendarToolbarHeading({
       <DatePicker
         variant="heading"
         weekStart={weekStart}
+        showWeekNumbers={showWeekNumbers}
         dateFormat={dateFormat}
         label={`${label}, go to date`}
         displayValue={label}
         value={getDateKey(selectedDate)}
         onChange={(value) => onSelectDate(calendarDateToLocalDate(value))}
       />
-      {view !== "month" && (
+      {view !== "month" && showWeekNumbers && (
         <span className="shrink-0 text-xs tabular-nums text-tertiary">{weekLabel}</span>
       )}
     </h1>

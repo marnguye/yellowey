@@ -7,6 +7,7 @@ interface MonthViewWeekEventsProps {
   events: readonly MonthWeekEvent[];
   selectedEventId: string | null;
   onSelectEvent: (event: MonthWeekEvent["event"], date: Date, edit?: boolean) => void;
+  className?: string;
 }
 
 export function MonthViewWeekEvents({
@@ -14,9 +15,10 @@ export function MonthViewWeekEvents({
   events,
   selectedEventId,
   onSelectEvent,
+  className = "month-view__event-layer",
 }: MonthViewWeekEventsProps) {
   return (
-    <div className="month-view__event-layer" aria-label="Events this week">
+    <div className={className} aria-label="Events this week">
       {events.map(({ event, startColumn, endColumn, lane }) => (
         <MonthViewEvent
           key={event.id}
@@ -24,8 +26,8 @@ export function MonthViewWeekEvents({
           date={days[startColumn]}
           rangeStart={getDateKey(days[startColumn])}
           rangeEnd={getDateKey(days[endColumn - 1])}
-          startColumn={startColumn + 1}
-          endColumn={endColumn + 1}
+          startColumn={startColumn}
+          endColumn={endColumn}
           lane={lane}
           selected={event.id === selectedEventId}
           onSelect={onSelectEvent}

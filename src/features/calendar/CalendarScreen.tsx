@@ -56,6 +56,7 @@ function CalendarScreenContent({
     navigation,
     selectedDate,
     anchorDate,
+    visibleRange,
     view,
     selectVisibleDate,
     sidebar,
@@ -144,7 +145,8 @@ function CalendarScreenContent({
           toolbar={
             <CalendarToolbar
               selectedDate={selectedDate}
-              periodDate={view === "month" ? selectedDate : anchorDate}
+              periodDate={visibleRange?.referenceDate ?? anchorDate}
+              visibleRange={visibleRange}
               view={view}
               scheduleOpen={scheduleOpen}
               vimEnabled={vimEnabled}

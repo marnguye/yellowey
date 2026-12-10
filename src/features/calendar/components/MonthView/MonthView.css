@@ -4,18 +4,6 @@
   grid-template-rows: repeat(var(--month-week-count), minmax(var(--month-row-min-height), 1fr));
 }
 
-.month-view__grid[data-weeks="4"] {
-  --month-week-count: 4;
-}
-
-.month-view__grid[data-weeks="5"] {
-  --month-week-count: 5;
-}
-
-.month-view__grid[data-weeks="6"] {
-  --month-week-count: 6;
-}
-
 .month-view__page {
   display: flex;
   flex: 1;
@@ -57,7 +45,7 @@
   --month-row-min-height: 120px;
 }
 
-.month-view__grid[data-weeks] {
+.month-view__grid {
   grid-template-rows: repeat(var(--month-week-count), minmax(var(--month-row-min-height), 1fr));
 }
 

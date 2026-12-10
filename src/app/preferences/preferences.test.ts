@@ -28,6 +28,9 @@ it("uses the current application behavior as defaults", () => {
       endHour: 24,
     },
     automaticPatchUpdates: true,
+    calendarZoomMode: "time-grid",
+    showWeekNumbers: true,
+    calendarScrollSnap: false,
   });
 });
 
@@ -132,4 +135,24 @@ it("rejects invalid automatic patch update preferences", () => {
       automaticPatchUpdates: "false",
     }).automaticPatchUpdates,
   ).toBe(true);
+});
+
+it("defaults calendar navigation preferences for old records and rejects malformed values", () => {
+  expect(parsePreferences({ version: PREFERENCES_VERSION })).toMatchObject({
+    calendarZoomMode: "time-grid",
+    showWeekNumbers: true,
+    calendarScrollSnap: false,
+  });
+  expect(
+    parsePreferences({
+      version: PREFERENCES_VERSION,
+      calendarZoomMode: "scale",
+      showWeekNumbers: "yes",
+      calendarScrollSnap: 1,
+    }),
+  ).toMatchObject({
+    calendarZoomMode: "time-grid",
+    showWeekNumbers: true,
+    calendarScrollSnap: false,
+  });
 });

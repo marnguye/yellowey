@@ -23,6 +23,7 @@ interface DatePickerContentProps {
   locale: string;
   dateFormat: DateFormat;
   weekStart?: WeekStart;
+  showWeekNumbers?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
@@ -35,6 +36,7 @@ export function DatePickerContent({
   locale,
   dateFormat,
   weekStart,
+  showWeekNumbers = true,
   inputRef,
 }: DatePickerContentProps) {
   const headingId = useId();
@@ -94,6 +96,7 @@ export function DatePickerContent({
             locale={locale}
             dateFormat={dateFormat}
             weekStart={weekStart}
+            showWeekNumbers={showWeekNumbers}
           />
         )}
         {panel === "months" && (

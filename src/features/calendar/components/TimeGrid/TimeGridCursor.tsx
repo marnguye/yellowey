@@ -18,7 +18,7 @@ export function TimeGridCursor({ minute, range, visible }: TimeGridCursorProps) 
   const style = getGridIntervalStyle(minute, minute + SNAP_MINUTES, range);
 
   useLayoutEffect(() => {
-    if (ref.current?.closest("[data-pager-current]")) {
+    if (ref.current?.closest('[data-pager-visible="true"], [data-pager-current]')) {
       ref.current.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
   }, [minute, range.startMinute, range.endMinute]);

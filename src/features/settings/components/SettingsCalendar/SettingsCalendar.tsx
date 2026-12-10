@@ -1,5 +1,5 @@
 import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
-import { Select } from "../../../../design-system/components";
+import { Select, Switch } from "../../../../design-system/components";
 import { SettingsField } from "../SettingsField";
 import { SettingsSection } from "../SettingsSection";
 import {
@@ -35,6 +35,34 @@ export function SettingsCalendar() {
           value={preferences.firstDayOfWeek}
           options={FIRST_DAY_OPTIONS}
           onChange={(firstDayOfWeek) => update({ firstDayOfWeek })}
+        />
+      </SettingsField>
+      <SettingsField label="Pinch gesture">
+        <Select
+          label="Pinch gesture"
+          size="compact"
+          value={preferences.calendarZoomMode}
+          options={[
+            { value: "time-grid", label: "Time grid zoom" },
+            { value: "semantic", label: "Switch calendar views" },
+          ]}
+          onChange={(calendarZoomMode) => update({ calendarZoomMode })}
+        />
+      </SettingsField>
+      <p className="text-xs text-secondary">Choose how pinching changes the calendar.</p>
+      <SettingsField label="Snap to period">
+        <Switch
+          aria-label="Snap to period"
+          checked={preferences.calendarScrollSnap}
+          onCheckedChange={(calendarScrollSnap) => update({ calendarScrollSnap })}
+        />
+      </SettingsField>
+      <p className="text-xs text-secondary">Align the calendar to a full period after scrolling.</p>
+      <SettingsField label="Week numbers">
+        <Switch
+          aria-label="Show ISO week numbers"
+          checked={preferences.showWeekNumbers}
+          onCheckedChange={(showWeekNumbers) => update({ showWeekNumbers })}
         />
       </SettingsField>
       <SettingsField label="Date format">

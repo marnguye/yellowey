@@ -70,6 +70,23 @@ const nav = () => screen.getByRole("navigation", { name: "Sidebar navigation" })
 const status = () => screen.getByRole("button", { name: "Vim keyboard mode" }).textContent;
 
 describe("sidebar panels", () => {
+  it("persists calendar pinch, snapping and week-number settings immediately", async () => {
+    await setup();
+    fireEvent.click(within(nav()).getByRole("button", { name: "Settings" }));
+
+    await choose("Pinch gesture", "Switch calendar views");
+    fireEvent.click(screen.getByRole("switch", { name: "Snap to period" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show ISO week numbers" }));
+
+    expect(stored()).toMatchObject({
+      calendarZoomMode: "semantic",
+      calendarScrollSnap: true,
+      showWeekNumbers: false,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Back to calendar" }));
+    expect(document.querySelectorAll(".month-view__week-number")).toHaveLength(0);
+  });
+
   it("replaces the sidebar contents without a dialog and keeps the calendar visible", async () => {
     await setup();
 
@@ -252,15 +269,15 @@ describe("preferences in the interface", () => {
       Array.from(
         screen
           .getByRole("region", { name: "Month calendar" })
-          .querySelectorAll("[aria-hidden] span"),
+          .querySelectorAll("[data-pager-current] .month-view__weekdays span"),
       ).map((node) => node.textContent);
 
-    expect(headers().slice(1, 3)).toEqual(["Mon", "Tue"]);
+    expect(headers()).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
 
     press(",", { ctrlKey: true });
     await choose("First day of week", "Sunday");
 
-    expect(headers().slice(1, 3)).toEqual(["Sun", "Mon"]);
+    expect(headers()).toEqual(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
     expect(stored().firstDayOfWeek).toBe("sunday");
   });
 

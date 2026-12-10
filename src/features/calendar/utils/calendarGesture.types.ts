@@ -20,6 +20,7 @@ export type CalendarDragHandler = (phase: CalendarDragPhase, session: CalendarDr
 export interface CalendarGestureHandlers {
   onSwipe: (direction: -1 | 1, count?: number) => void;
   navigationEnabled?: boolean;
+  snap?: boolean;
   onNavigationStart?: () => void;
   onTap: (target: HTMLElement, clientY: number) => void;
   onLongPress: (target: HTMLElement, clientY: number, clientX: number) => void;

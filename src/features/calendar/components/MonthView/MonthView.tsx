@@ -13,6 +13,7 @@ import "./MonthView.css";
 
 interface MonthViewProps {
   selectedDate: Date;
+  anchorDate?: Date;
   events: readonly CalendarEvent[];
   selectedEventId: string | null;
   selection: CalendarSelection | null;
@@ -23,10 +24,16 @@ interface MonthViewProps {
   onShowMore: () => void;
 }
 
-export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: MonthViewProps) {
+export function MonthView({
+  selectedDate,
+  anchorDate = selectedDate,
+  events,
+  onSelectDate,
+  ...dayProps
+}: MonthViewProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const weekStart = useWeekStart();
-  const pages = getPeriodPages(selectedDate, selectedDate, "month", weekStart);
+  const pages = getPeriodPages(selectedDate, anchorDate, "month", weekStart);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, date: Date) {
     if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -45,7 +52,7 @@ export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: M
     requestAnimationFrame(() => {
       gridRef.current
         ?.querySelector<HTMLButtonElement>(
-          '[data-pager-current] [data-focus-fallback][aria-pressed="true"]',
+          ':is([data-pager-visible="true"], [data-pager-current]) [data-focus-fallback][aria-pressed="true"]',
         )
         ?.focus({ preventScroll: true });
     });
@@ -72,6 +79,7 @@ export function MonthView({ selectedDate, events, onSelectDate, ...dayProps }: M
               <MonthViewPage
                 {...dayProps}
                 events={events}
+                anchorDate={page.anchor}
                 selectedDate={page.selected}
                 onSelectDate={onSelectDate}
                 onKeyDown={handleKeyDown}

@@ -97,8 +97,13 @@ describe("pager periods", () => {
       const pages = getPeriodPages(date, date, view);
 
       expect(pages.map((page) => page.offset)).toEqual([-1, 0, 1]);
-      expect(pages[0].selected).toEqual(movePeriod(date, view, -1));
-      expect(pages[2].selected).toEqual(movePeriod(date, view, 1));
+      expect(pages.map((page) => getDateKey(page.selected))).toEqual([
+        getDateKey(date),
+        getDateKey(date),
+        getDateKey(date),
+      ]);
+      expect(pages[0].anchor).toEqual(movePeriod(date, view, -1));
+      expect(pages[2].anchor).toEqual(movePeriod(date, view, 1));
       expect(new Set(pages.map((page) => page.key)).size).toBe(3);
     },
   );
@@ -118,9 +123,12 @@ describe("calendar pager", () => {
     await renderDay();
     fireEvent.keyDown(window, { key: "w" });
 
-    for (const row of [".time-grid__header-days", ".time-grid__all-day", ".time-grid__days"]) {
+    for (const row of [".time-grid__header-days", ".time-grid__days"]) {
       expect(document.querySelector(`[data-pager-current] ${row}`)?.children).toHaveLength(7);
     }
+    expect(
+      document.querySelectorAll('[data-pager-current] .time-grid__all-day [data-gesture="allday"]'),
+    ).toHaveLength(7);
   });
 
   it("mounts three pages and holds the neighbour's real events before navigating", async () => {

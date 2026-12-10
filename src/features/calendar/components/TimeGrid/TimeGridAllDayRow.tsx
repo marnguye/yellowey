@@ -1,18 +1,18 @@
 import { useContext, useMemo } from "react";
 
-import { CalendarColorContext } from "../../../calendars/calendarColorContext";
-import { DEFAULT_CALENDAR_ID, getCalendarColorStyle } from "../../../calendars/calendarColor";
-
-import { formatFullCalendarDate } from "../../../../shared/formatters";
-import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import type { CalendarEvent } from "../../../events/event.types";
 import { getEventsForDay } from "../../../events/utils/eventRange";
 import { getDateKey } from "../../../../shared/calendarDate";
-import { useWeekStart } from "../../../../app/preferences/useWeekStart";
+import { formatFullCalendarDate } from "../../../../shared/formatters";
+import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import type { CalendarSelection } from "../../utils/calendarSelection";
-import { CalendarDraftChip } from "../CalendarDraft/CalendarDraftChip";
+import { getAllDaySegment } from "../../utils/calendarSelection";
 import { useCalendarDraft } from "../CalendarDraft/calendarDraftContext";
-import { EventHint } from "../EventHint/EventHint";
+import { getMonthWeekLayout } from "../../utils/monthWeekLayout";
+import { MonthViewWeekEvents } from "../MonthView/MonthViewWeekEvents";
+import { EventEditorContext } from "../../../events/components/EventOverlay/eventEditorContext";
+import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
+import { CalendarDraftTitle } from "../CalendarDraft/CalendarDraftTitle";
 
 interface TimeGridAllDayRowProps {
   days: Date[];
@@ -20,6 +20,7 @@ interface TimeGridAllDayRowProps {
   selection: CalendarSelection | null;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
+  onShowMore: (date: Date) => void;
 }
 
 export function TimeGridAllDayRow({
@@ -28,18 +29,37 @@ export function TimeGridAllDayRow({
   selection,
   selectedEventId,
   onSelectEvent,
+  onShowMore,
 }: TimeGridAllDayRowProps) {
   const dateFormat = useDateFormat();
-  const weekStart = useWeekStart();
   const active = useCalendarDraft(selection);
+  const editor = useContext(EventEditorContext);
+  const draftColor = useCalendarColorStyle(editor?.values?.calendarId);
   const allDay = useMemo(
-    () => days.map((date) => getEventsForDay(events, date).filter((event) => event.allDay)),
+    () =>
+      days.map((date) => ({
+        date,
+        events: getEventsForDay(events, date).filter((event) => event.allDay),
+      })),
     [days, events],
   );
-  const colors = useContext(CalendarColorContext);
+  const layout = getMonthWeekLayout(allDay, active?.kind === "all-day" ? active : null);
+  const draftSegments =
+    active?.kind === "all-day"
+      ? days.flatMap((date, index) => {
+          const segment = getAllDaySegment(active, getDateKey(date));
+          return segment ? [{ index, segment }] : [];
+        })
+      : [];
+  const draftFirst = draftSegments[0];
+  const draftLast = draftSegments[draftSegments.length - 1];
 
   return (
-    <div className="time-grid__all-day" aria-label="All-day events">
+    <div
+      className="time-grid__all-day"
+      data-overflow={layout.hiddenCounts.some(Boolean)}
+      aria-label="All-day events"
+    >
       {days.map((date, index) => (
         <div
           key={getDateKey(date)}
@@ -49,45 +69,44 @@ export function TimeGridAllDayRow({
           data-date={getDateKey(date)}
           aria-label={`All-day events for ${formatFullCalendarDate(date, dateFormat)}`}
         >
-          {active?.kind === "all-day" && (
-            <CalendarDraftChip
-              selection={active}
-              date={getDateKey(date)}
-              editing={!selection}
-              rowStart={date.getDay() === weekStart}
-            />
-          )}
-          {allDay[index].map((event) => (
+          {layout.hiddenCounts[index] > 0 && (
             <button
-              key={event.id}
-              data-event-id={event.id}
-              data-gesture="event"
-              data-date={getDateKey(date)}
-              data-draggable="true"
               type="button"
-              className="time-grid__event time-grid__all-day-event ds-event relative cursor-pointer border-0 px-1.5 py-1 text-left text-xs leading-tight"
-              data-selected={event.id === selectedEventId}
-              aria-pressed={event.id === selectedEventId}
-              aria-label={`All day ${event.title}`}
-              onClick={(clickEvent) => {
-                clickEvent.stopPropagation();
-                onSelectEvent(event, date);
-              }}
-              onDoubleClick={(clickEvent) => {
-                clickEvent.stopPropagation();
-                onSelectEvent(event, date, true);
-              }}
-              style={getCalendarColorStyle(colors.get(event.calendarId ?? DEFAULT_CALENDAR_ID))}
+              className="time-grid__all-day-more"
+              aria-label={`${layout.hiddenCounts[index]} more events on ${formatFullCalendarDate(date, dateFormat)}`}
+              onClick={() => onShowMore(date)}
             >
-              <span className="block overflow-hidden text-ellipsis whitespace-nowrap font-medium">
-                {event.title}
-              </span>
-
-              <EventHint eventId={event.id} date={getDateKey(date)} />
+              +{layout.hiddenCounts[index]} more
             </button>
-          ))}
+          )}
         </div>
       ))}
+      <MonthViewWeekEvents
+        days={days}
+        events={layout.events}
+        selectedEventId={selectedEventId}
+        onSelectEvent={onSelectEvent}
+        className="time-grid__all-day-events"
+      />
+      {draftFirst && draftLast && (
+        <div className="time-grid__all-day-draft" aria-hidden="true">
+          <div
+            className="calendar-draft-chip"
+            data-event-draft={!selection || undefined}
+            data-first={draftFirst.segment.first}
+            data-last={draftLast.segment.last}
+            data-date={getDateKey(days[draftFirst.index])}
+            data-end-date={getDateKey(days[draftLast.index])}
+            style={{
+              ...draftColor,
+              gridColumn: `${draftFirst.index + 1} / ${draftLast.index + 2}`,
+              gridRow: layout.draftLane === null ? 1 : layout.draftLane + 1,
+            }}
+          >
+            {!selection && <CalendarDraftTitle />}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

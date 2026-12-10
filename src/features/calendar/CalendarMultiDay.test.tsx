@@ -235,10 +235,10 @@ describe("all-day creation", () => {
       "true",
     );
     expect(
-      [...document.querySelectorAll(".calendar-draft-chip")].map((element) =>
-        element.getAttribute("data-date"),
-      ),
-    ).toEqual(["2026-12-08", "2026-12-09", "2026-12-10"]);
+      [
+        ...document.querySelectorAll<HTMLElement>(".time-grid__all-day-draft .calendar-draft-chip"),
+      ].map((element) => [element.dataset.date, element.dataset.endDate, element.style.gridColumn]),
+    ).toEqual([["2026-12-08", "2026-12-10", "2 / 5"]]);
 
     await submit("Conference");
 
@@ -266,8 +266,8 @@ describe("all-day creation", () => {
         segment.style.gridColumn,
       ]),
     ).toEqual([
-      ["2026-12-09", "2026-12-13", "4 / 9"],
-      ["2026-12-14", "2026-12-14", "2 / 3"],
+      ["2026-12-09", "2026-12-13", "3 / 8"],
+      ["2026-12-14", "2026-12-14", "1 / 2"],
     ]);
 
     await submit("Holiday");

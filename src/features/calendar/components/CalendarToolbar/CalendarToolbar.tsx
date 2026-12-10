@@ -5,10 +5,12 @@ import type { CalendarView } from "../../calendar.types";
 import { CalendarToolbarHeading } from "./CalendarToolbarHeading";
 import { CalendarToolbarNavigation } from "./CalendarToolbarNavigation";
 import { CalendarToolbarViewSelect } from "./CalendarToolbarViewSelect";
+import type { CalendarVisibleRange } from "../../utils/calendarViewport";
 
 interface CalendarToolbarProps {
   selectedDate: Date;
   periodDate: Date;
+  visibleRange: CalendarVisibleRange | null;
   view: CalendarView;
   vimEnabled: boolean;
   scheduleOpen: boolean;
@@ -30,6 +32,7 @@ interface CalendarToolbarProps {
 export function CalendarToolbar({
   selectedDate,
   periodDate,
+  visibleRange,
   view,
   vimEnabled,
   scheduleOpen,
@@ -66,6 +69,7 @@ export function CalendarToolbar({
         <CalendarToolbarHeading
           selectedDate={selectedDate}
           periodDate={periodDate}
+          visibleRange={visibleRange}
           view={view}
           onSelectDate={onSelectDate}
         />

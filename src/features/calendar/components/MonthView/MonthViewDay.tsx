@@ -15,6 +15,7 @@ import type { CalendarSelection } from "../../utils/calendarSelection";
 interface MonthViewDayProps {
   date: Date;
   selectedDate: Date;
+  displayMonth: Date;
   events: readonly CalendarEvent[];
   hiddenCount: number;
   style?: CSSProperties;
@@ -31,6 +32,7 @@ interface MonthViewDayProps {
 export function MonthViewDay({
   date,
   selectedDate,
+  displayMonth,
   events,
   hiddenCount,
   style,
@@ -44,7 +46,7 @@ export function MonthViewDay({
   const dateFormat = useDateFormat();
   const selected = isSameDay(date, selectedDate);
   const today = isSameDay(date, getToday());
-  const outside = !isSameMonth(date, selectedDate);
+  const outside = !isSameMonth(date, displayMonth);
   const key = getDateKey(date);
   const remaining = hiddenCount;
 

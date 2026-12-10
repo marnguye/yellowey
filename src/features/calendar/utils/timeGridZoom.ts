@@ -55,19 +55,17 @@ export function applyTimeGridZoom(
 
   const anchorHours = anchorOffset / (HOUR_HEIGHT * previous);
 
+  scroll.style.setProperty("overflow-anchor", "none");
   grid.style.setProperty("--time-grid-zoom", String(next));
-
-  const nextBodyTop = body.getBoundingClientRect().top;
-
-  scroll.scrollTop += nextBodyTop + anchorHours * HOUR_HEIGHT * next - anchorY;
+  scroll.scrollTop += anchorHours * HOUR_HEIGHT * (next - previous);
 
   return next;
 }
 
 export function getTimeGridMinimumZoom(target: TimeGridZoomTarget): number {
-  const scale = readTimeGridZoom(target.grid);
-
-  const baseHeight = target.body.getBoundingClientRect().height / scale;
+  const day = target.body.querySelector<HTMLElement>(".time-grid__day");
+  const visibleHours = day?.querySelectorAll(".time-grid__slot").length ?? 0;
+  const baseHeight = visibleHours * HOUR_HEIGHT;
 
   if (!Number.isFinite(baseHeight) || baseHeight <= 0) {
     return TIME_GRID_ZOOM.min;
@@ -83,5 +81,7 @@ export function getTimeGridMinimumZoom(target: TimeGridZoomTarget): number {
 
   const availableHeight = Math.max(0, target.scroll.clientHeight - headerHeight - paddingBottom);
 
-  return Math.min(TIME_GRID_ZOOM.max, Math.max(TIME_GRID_ZOOM.min, availableHeight / baseHeight));
+  const fitScale = availableHeight / baseHeight;
+
+  return Math.max(TIME_GRID_ZOOM.min, Math.min(TIME_GRID_ZOOM.max, fitScale));
 }

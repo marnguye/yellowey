@@ -8,7 +8,7 @@ import { getCalendarFocalDate } from "../utils/calendarZoomGeometry";
 import { createCalendarPinchSession } from "../utils/calendarPinchSession";
 import { attachCalendarPinchListeners } from "../utils/calendarPinchListeners";
 import { getSemanticZoomView } from "../utils/semanticZoom";
-import { getTimeGridZoomTarget } from "../utils/timeGridZoom";
+import { applyTimeGridZoom, getTimeGridZoomTarget } from "../utils/timeGridZoom";
 
 export interface CalendarZoomOptions {
   rootRef: RefObject<HTMLElement | null>;
@@ -38,7 +38,24 @@ export function useCalendarZoom(options: CalendarZoomOptions) {
 
     const target = getTimeGridZoomTarget(root);
 
-    target?.grid.style.setProperty("--time-grid-zoom", String(scaleRef.current));
+    if (!target) return;
+    applyTimeGridZoom(
+      target,
+      scaleRef.current,
+      target.scroll.getBoundingClientRect().top + target.scroll.clientHeight / 2,
+    );
+
+    const observer = new ResizeObserver(() => {
+      applyTimeGridZoom(
+        target,
+        scaleRef.current,
+        target.scroll.getBoundingClientRect().top + target.scroll.clientHeight / 2,
+      );
+    });
+    observer.observe(target.scroll);
+    if (target.header) observer.observe(target.header);
+    observer.observe(target.body);
+    return () => observer.disconnect();
   }, [rootRef, view]);
 
   useEffect(() => {
@@ -62,8 +79,8 @@ export function useCalendarZoom(options: CalendarZoomOptions) {
           root,
           mode: optionsRef.current.mode,
 
-          onScaleChange: (scale) => {
-            scaleRef.current = scale;
+          onScaleChange: (_scale, preferredScale) => {
+            scaleRef.current = preferredScale;
           },
 
           onSemanticZoom: (direction, point) => {

@@ -45,7 +45,7 @@ export function MonthViewDraft({ days, selection, editing, lane }: MonthViewDraf
       aria-hidden="true"
       style={{
         ...calendarColorStyle,
-        gridColumn: `${first.index + 2} / ${last.index + 3}`,
+        gridColumn: `${first.index + 1} / ${last.index + 2}`,
         gridRow: lane + 1,
       }}
     >

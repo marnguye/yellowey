@@ -86,6 +86,7 @@ export function CalendarWorkspace({
           {view === "month" ? (
             <MonthView
               {...gridProps}
+              anchorDate={anchorDate}
               selection={selection}
               cursorEnabled={cursorMinute !== null}
               onCreateEvent={actions.createAt}
@@ -106,6 +107,10 @@ export function CalendarWorkspace({
               selection={selection}
               cursorMinute={cursorMinute}
               onCreateEvent={actions.createAt}
+              onShowMore={(date) => {
+                selectVisibleDate(date);
+                onScheduleOpenChange(true);
+              }}
               dragPreview={manipulation.state?.preview ?? reschedule.pending}
               draggingEventId={manipulation.state?.eventId ?? reschedule.pending?.id ?? null}
               resizeEventId={touch.resizeEventId}

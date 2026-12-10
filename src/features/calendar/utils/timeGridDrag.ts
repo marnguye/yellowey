@@ -18,14 +18,18 @@ export function getDropCell(
     const week = hit.closest<HTMLElement>(".month-view__week, .time-grid__all-day");
     cell =
       Array.from(
-        week?.querySelectorAll<HTMLElement>('.month-view__day[data-gesture="day"]') ?? [],
+        week?.querySelectorAll<HTMLElement>('[data-gesture="day"], [data-gesture="allday"]') ?? [],
       ).find((day) => {
         const bounds = day.getBoundingClientRect();
         return position.x >= bounds.left && position.x < bounds.right;
       }) ?? null;
   }
 
-  return cell && root.contains(cell) && cell.closest("[data-pager-current]") ? cell : null;
+  return cell &&
+    root.contains(cell) &&
+    cell.closest('[data-pager-visible="true"], [data-pager-current]')
+    ? cell
+    : null;
 }
 
 function getColumnGridMinute(column: HTMLElement, clientY: number): number {
@@ -53,7 +57,7 @@ export function getDropTarget(
 
 export function getColumnMinute(root: HTMLElement, date: string, clientY: number): number | null {
   const column = root.querySelector<HTMLElement>(
-    `[data-pager-current] [data-gesture="slot"][data-date="${date}"]`,
+    `:is([data-pager-visible="true"], [data-pager-current]) [data-gesture="slot"][data-date="${date}"]`,
   );
 
   return column ? getColumnGridMinute(column, clientY) : null;

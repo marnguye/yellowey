@@ -11,9 +11,6 @@ import { usePanelFocusRestore } from "../../../app/layouts/usePanelFocusRestore"
 import { usePreferences } from "../../../app/preferences/PreferencesProvider";
 import { getStartupView } from "../../../app/preferences/preferences";
 import { calendarDateToLocalDate } from "../../../shared/calendarDate";
-import { formatSearchEventDate } from "../utils/formatSearchEventDate";
-import { getEventStart } from "../../events/utils/eventRange";
-import { useGlobalSearch } from "../../../app/search/hooks/useGlobalSearch";
 import { useCompactLayout } from "../../../shared/useCompactLayout";
 import { useCalendarEvents } from "../../events/hooks/useCalendarEvents";
 import { useEventOverlay } from "../../events/hooks/useEventOverlay";
@@ -28,10 +25,10 @@ import { useCalendarNavigation } from "./useCalendarNavigation";
 import { useCalendarTouch } from "./useCalendarTouch";
 import { useEventReschedule } from "./useEventReschedule";
 import { useCalendarUpdateSafety } from "./useCalendarUpdateSafety";
-import { useCalendarApplicationCommands } from "./useCalendarApplicationCommands";
 import { selectionToDraft } from "../utils/calendarSelection";
 import { useCalendarZoom } from "./useCalendarZoom";
-import { DEFAULT_CALENDAR_ZOOM_MODE } from "../utils/calendarZoomConfig";
+import { useCalendarViewport } from "./useCalendarViewport";
+import { useCalendarScreenSearch } from "./useCalendarScreenSearch";
 
 export function useCalendarScreenState(
   repository: EventRepository,
@@ -44,7 +41,8 @@ export function useCalendarScreenState(
   const [searchOpen, setSearchOpen] = useState(false);
   const gestureRef = useRef<HTMLDivElement>(null);
   const navigation = useCalendarNavigation(getStartupView(preferences));
-  const { selectedDate, anchorDate, view, selectVisibleDate } = navigation;
+  const { selectedDate, anchorDate, visibleRange, view, selectVisibleDate } = navigation;
+  useCalendarViewport({ rootRef: gestureRef, view, setVisibleRange: navigation.setVisibleRange });
   const sidebar = useSidebarLayout(compact);
   const overlay = useEventOverlay();
   const store = useCalendarEvents(repository);
@@ -111,11 +109,13 @@ export function useCalendarScreenState(
     !keyboard.commandLine.open;
   const touch = useCalendarTouch({
     gestureRef,
+    alignmentRevision: navigation.alignmentRevision,
     navigationEnabled,
+    snap: preferences.calendarScrollSnap,
     onNavigationStart: keyboard.eventHints.cancel,
     onSwipe: (direction, count = 1) => {
       keyboard.eventHints.cancel();
-      navigation.movePage(direction, count);
+      navigation.scrollPage(direction, count);
     },
     onSelectDay: (date) => {
       selectVisibleDate(date);
@@ -127,35 +127,24 @@ export function useCalendarScreenState(
   useCalendarZoom({
     rootRef: gestureRef,
     enabled: navigationEnabled && !touch.slot && !touch.resizeEventId,
-    mode: DEFAULT_CALENDAR_ZOOM_MODE,
+    mode: preferences.calendarZoomMode,
     view,
     selectedDate,
     setSelectedDate: navigation.setSelectedDate,
     setView: navigation.setView,
     onTransitionStart: keyboard.eventHints.cancel,
   });
-  const application = useCalendarApplicationCommands((id) => {
-    if (id === "search.open") {
-      if (!searchBlocked) {
-        setSearchOpen(true);
-      }
-
-      return;
-    }
-
-    run(id);
-  });
-  const search = useGlobalSearch({
+  const search = useCalendarScreenSearch({
     open: searchOpen,
-    onOpenChange: setSearchOpen,
-    events: store.events,
-    calendars: calendars.calendars,
-    commands: { ...keyboard.commands, ...application.commands },
+    setOpen: setSearchOpen,
     blocked: searchBlocked,
-    formatEventDate: (event) =>
-      formatSearchEventDate(event, preferences.dateFormat, preferences.timeFormat),
-    onSelectEvent: (event) => actions.showEvent(event, getEventStart(event)),
-    onExecuteCommand: application.dispatch,
+    keyboard,
+    actions,
+    store,
+    calendars,
+    dateFormat: preferences.dateFormat,
+    timeFormat: preferences.timeFormat,
+    run,
   });
   usePanelFocusRestore(sidebar.panel);
   useEffect(() => update({ lastView: view }), [update, view]);
@@ -171,6 +160,7 @@ export function useCalendarScreenState(
     navigation,
     selectedDate,
     anchorDate,
+    visibleRange,
     view,
     selectVisibleDate,
     sidebar,

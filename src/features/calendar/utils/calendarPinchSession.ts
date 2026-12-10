@@ -6,7 +6,7 @@ interface PinchSessionOptions {
   root: HTMLElement;
   mode: CalendarZoomMode;
   onSemanticZoom: (direction: -1 | 1, point: CalendarGesturePoint) => void;
-  onScaleChange: (scale: number) => void;
+  onScaleChange: (scale: number, preferredScale: number) => void;
 }
 
 export function createCalendarPinchSession({
@@ -34,9 +34,10 @@ export function createCalendarPinchSession({
 
     if (!change || !target || !target.grid.isConnected) return;
 
-    const scale = applyTimeGridZoom(target, startScale * change.ratio, change.point.y);
+    const preferredScale = startScale * change.ratio;
+    const scale = applyTimeGridZoom(target, preferredScale, change.point.y);
 
-    onScaleChange(scale);
+    onScaleChange(scale, preferredScale);
   }
 
   function update(ratio: number, point: CalendarGesturePoint) {

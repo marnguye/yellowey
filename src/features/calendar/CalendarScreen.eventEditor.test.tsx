@@ -21,9 +21,10 @@ import {
 } from "./CalendarScreen.testSupport";
 
 it("creates an all-day event, opens it across views, edits it, and confirms deletion", async () => {
+  const repository = createMemoryEventRepository();
   render(
     <PreferencesProvider>
-      <CalendarScreen repository={createMemoryEventRepository()} />
+      <CalendarScreen repository={repository} />
     </PreferencesProvider>,
   );
 
@@ -84,17 +85,13 @@ it("creates an all-day event, opens it across views, edits it, and confirms dele
     }),
   ).toHaveLength(7);
 
-  expect(
-    screen.getAllByRole("button", {
-      name: "All day Planning days",
-    }),
-  ).toHaveLength(3);
+  const persisted = (await repository.list())[0];
+  const spanningBars = document.querySelectorAll<HTMLElement>(`[data-event-id="${persisted.id}"]`);
+  expect(spanningBars).toHaveLength(1);
+  expect(spanningBars[0].dataset.eventStartDate).toBe(persisted.startsAt.slice(0, 10));
+  expect(spanningBars[0].dataset.eventEndDate).toBe(persisted.endsAt.slice(0, 10));
 
-  fireEvent.click(
-    screen.getAllByRole("button", {
-      name: "All day Planning days",
-    })[0],
-  );
+  fireEvent.click(spanningBars[0]);
 
   expect(await findDetails()).toBeTruthy();
 

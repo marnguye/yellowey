@@ -19,6 +19,7 @@ interface TimeGridHeaderPageProps {
   selectedEventId: string | null;
   onSelectDate: (date: Date) => void;
   onSelectEvent: (event: CalendarEvent, date: Date, edit?: boolean) => void;
+  onShowMore: (date: Date) => void;
 }
 
 export function TimeGridHeaderPage({
@@ -31,6 +32,7 @@ export function TimeGridHeaderPage({
   selectedEventId,
   onSelectDate,
   onSelectEvent,
+  onShowMore,
 }: TimeGridHeaderPageProps) {
   const weekStart = useWeekStart();
   const key = getDateKey(anchor);
@@ -53,6 +55,7 @@ export function TimeGridHeaderPage({
         selection={selection}
         selectedEventId={selectedEventId}
         onSelectEvent={onSelectEvent}
+        onShowMore={onShowMore}
       />
     </>
   );

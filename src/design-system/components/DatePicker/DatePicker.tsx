@@ -31,6 +31,7 @@ export interface DatePickerProps {
   inputLocked?: boolean;
   openOnEnter?: boolean;
   preserveDraftOnEscape?: boolean;
+  showWeekNumbers?: boolean;
 }
 
 export function DatePicker({
@@ -51,6 +52,7 @@ export function DatePicker({
   inputLocked = false,
   openOnEnter = false,
   preserveDraftOnEscape = false,
+  showWeekNumbers = true,
 }: DatePickerProps) {
   const range = { min: minDate, max: maxDate };
   const {
@@ -166,6 +168,7 @@ export function DatePicker({
         locale={locale}
         dateFormat={dateFormat}
         weekStart={weekStart}
+        showWeekNumbers={showWeekNumbers}
         inputRef={editable ? inputRef : undefined}
       />
 

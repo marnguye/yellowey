@@ -370,10 +370,13 @@ describe("visual selection", () => {
     expect(screen.getByRole("switch", { name: "All day" }).getAttribute("aria-checked")).toBe(
       "true",
     );
-    expect(
-      document.querySelectorAll("[data-pager-current] .calendar-draft-chip[data-event-draft]")
-        .length,
-    ).toBe(5);
+    const draft = document.querySelector<HTMLElement>(
+      "[data-pager-current] .calendar-draft-chip[data-event-draft]",
+    );
+    expect(draft).toMatchObject({
+      dataset: { date: "2026-12-07", endDate: "2026-12-11" },
+    });
+    expect(draft?.style.gridColumn).toBe("1 / 6");
     expect(document.querySelector(".calendar-draft-chip[data-event-draft]")?.textContent).toContain(
       "New event",
     );
@@ -390,8 +393,8 @@ describe("visual selection", () => {
         (segment) => [segment.dataset.date, segment.dataset.endDate, segment.style.gridColumn],
       ),
     ).toEqual([
-      ["2026-12-07", "2026-12-13", "2 / 9"],
-      ["2026-12-14", "2026-12-14", "2 / 3"],
+      ["2026-12-07", "2026-12-13", "1 / 8"],
+      ["2026-12-14", "2026-12-14", "1 / 2"],
     ]);
     press("a");
 
@@ -698,6 +701,7 @@ describe("calendar wheel navigation", () => {
       if (scroll) scroll.scrollTop = 320;
 
       fireEvent.wheel(root, { deltaX: 120 });
+      await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 150)));
 
       expect(selectedCalendarDate()).toBe(selected);
       expect(root.querySelector<HTMLElement>("[data-pager-track]")?.style.transform).toBe(

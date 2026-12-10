@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import type { RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 
 import { createClickSuppressor } from "../utils/calendarClickSuppressor";
 import type { CalendarDragPhase, CalendarGestureHandlers } from "../utils/calendarGesture.types";
@@ -19,82 +18,113 @@ export { LONG_PRESS_MS };
 export function useCalendarGestures(
   ref: RefObject<HTMLElement | null>,
   handlers: CalendarGestureHandlers,
+  alignmentRevision = 0,
 ) {
   const handlersRef = useRef(handlers);
+  const alignmentRef = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     handlersRef.current = handlers;
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = ref.current;
+    if (!root) return;
 
-    if (!root) {
-      return;
-    }
-
+    const controller = new AbortController();
+    const { signal } = controller;
     const clicks = createClickSuppressor(root);
     const pager = createCalendarPagerController(root);
     const pointers = new Set<number>();
+
     let gesture: Gesture | null = null;
+
+    const canNavigate = () => handlersRef.current.navigationEnabled !== false;
+    const pinching = () => root.dataset.pinchActive === "true";
+
+    const onSwipe = (direction: -1 | 1, count?: number) => {
+      if (canNavigate()) handlersRef.current.onSwipe(direction, count);
+    };
 
     const edge = createEdgePager({
       getBounds: () => root.getBoundingClientRect(),
       page: (direction, done) =>
         pager.slide(direction, handlersRef.current.onSwipe, () => {
           done();
-
-          if (gesture?.phase === "manipulating") {
-            emit(gesture, "move");
-          }
+          if (gesture?.phase === "manipulating") emit(gesture, "move");
         }),
     });
-    const canNavigate = () => handlersRef.current.navigationEnabled !== false;
+
     const wheel = attachCalendarWheelPaging({
       root,
       pager,
-      canNavigate,
+      canNavigate: () => canNavigate() && !pinching(),
       isPointerActive: () => gesture !== null,
       onNavigationStart: () => handlersRef.current.onNavigationStart?.(),
-      onSwipe: (direction, count) => {
-        if (canNavigate()) handlersRef.current.onSwipe(direction, count);
-      },
+      snap: handlersRef.current.snap ?? false,
+      onSwipe,
     });
 
     function emit(current: Gesture, phase: CalendarDragPhase) {
-      if (current.manipulation) {
-        handlersRef.current.onDrag?.(phase, {
-          ...current.manipulation,
-          position: current.position,
-        });
-      }
+      if (!current.manipulation) return;
+
+      handlersRef.current.onDrag?.(phase, {
+        ...current.manipulation,
+        position: current.position,
+      });
     }
 
     function release() {
       const current = gesture;
       gesture = null;
+
       window.clearTimeout(current?.timer);
       current?.target?.removeAttribute("data-armed");
 
       return current;
     }
 
+    function suppress(current: Gesture) {
+      if (current.pointerType === "pan") clicks.suppressAuxClick();
+      else clicks.suppress();
+    }
+
     function cancel() {
       const current = release();
+      if (!current) return;
 
-      if (current?.phase === "swiping") {
-        pager.release(0, 0, handlersRef.current.onSwipe);
-        if (current.pointerType === "pan") clicks.suppressAuxClick();
-        else clicks.suppress();
-      }
-
-      if (current?.phase === "manipulating") {
+      if (current.phase === "swiping") {
+        pager.cancelDrag(handlersRef.current.onSwipe);
+        suppress(current);
+      } else if (current.phase === "manipulating") {
         edge.stop();
         pager.finish();
         emit(current, "cancel");
-        clicks.suppress();
+        suppress(current);
       }
     }
+
+    function interrupt() {
+      pointers.clear();
+      cancel();
+    }
+
+    function alignViewport() {
+      wheel.reset();
+
+      const current = release();
+
+      pointers.clear();
+      edge.stop();
+      pager.reset();
+
+      if (!current) return;
+
+      if (current.phase === "manipulating") emit(current, "cancel");
+      suppress(current);
+    }
+
+    alignmentRef.current = alignViewport;
 
     const pointer = createCalendarGesturePointerHandlers({
       root,
@@ -117,31 +147,28 @@ export function useCalendarGestures(
     function handleUp(event: PointerEvent) {
       pointers.delete(event.pointerId);
 
-      if (!gesture || event.pointerId !== gesture.id) {
-        return;
-      }
+      if (!gesture || event.pointerId !== gesture.id) return;
 
       trackGesture(gesture, event);
 
-      const current = release()!;
+      const current = release();
+      if (!current) return;
 
       if (current.phase === "manipulating") {
         const paging = edge.isPaging();
 
         edge.stop();
-        clicks.suppress();
+        suppress(current);
 
-        if (paging) {
-          pager.finish();
-        }
+        if (paging) pager.finish();
 
         emit(current, paging ? "cancel" : "end");
         return;
       }
 
       if (current.phase === "swiping" && !canNavigate()) {
-        clicks.suppress();
-        pager.release(0, 0, handlersRef.current.onSwipe);
+        suppress(current);
+        pager.cancelDrag(handlersRef.current.onSwipe);
         return;
       }
 
@@ -150,54 +177,32 @@ export function useCalendarGestures(
         return;
       }
 
-      settleGesture(
-        current,
-        event.timeStamp,
-        {
-          ...handlersRef.current,
-          onSwipe: (direction, count) => {
-            if (canNavigate()) handlersRef.current.onSwipe(direction, count);
-          },
-        },
-        pager,
-        clicks,
-      );
+      settleGesture(current, event.timeStamp, { ...handlersRef.current, onSwipe }, pager, clicks);
     }
 
     function handleCancel(event: PointerEvent) {
       pointers.delete(event.pointerId);
-
-      if (gesture?.id === event.pointerId) {
-        cancel();
-      }
+      if (gesture?.id === event.pointerId) cancel();
     }
 
-    function interrupt() {
-      pointers.clear();
-      cancel();
-    }
+    root.addEventListener(
+      "calendar:pinch-start",
+      () => {
+        wheel.cancel();
+        interrupt();
+        clicks.suppress();
+      },
+      { signal },
+    );
 
-    function handlePinchStart() {
-      wheel.cancel();
-      interrupt();
-      clicks.suppress();
-    }
-
-    function handlePinchEnd() {
-      clicks.suppress();
-    }
-
-    root.addEventListener("calendar:pinch-start", handlePinchStart);
-    root.addEventListener("calendar:pinch-end", handlePinchEnd);
+    root.addEventListener("calendar:pinch-end", () => clicks.suppress(), { signal });
 
     const detach = attachGestureListeners(root, {
       down: (event) => {
-        if (root.dataset.pinchActive === "true") return;
-        pointer.down(event);
+        if (!pinching()) pointer.down(event);
       },
       move: (event) => {
-        if (root.dataset.pinchActive === "true") return;
-        pointer.move(event);
+        if (!pinching()) pointer.move(event);
       },
       up: handleUp,
       cancel: handleCancel,
@@ -207,16 +212,23 @@ export function useCalendarGestures(
     });
 
     return () => {
-      root.removeEventListener("calendar:pinch-start", handlePinchStart);
+      alignmentRef.current = null;
 
-      root.removeEventListener("calendar:pinch-end", handlePinchEnd);
-
+      controller.abort();
       detach();
-      cancel();
+      wheel.reset();
       edge.stop();
+
+      const current = release();
+      if (current?.phase === "manipulating") emit(current, "cancel");
+
       wheel.dispose();
-      pager.reset();
+      pager.dispose();
       clicks.clear();
     };
   }, [ref]);
+
+  useLayoutEffect(() => {
+    alignmentRef.current?.();
+  }, [alignmentRevision]);
 }

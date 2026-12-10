@@ -18,6 +18,7 @@ import { addDays } from "../../../../shared/calendarDate";
 import { getIsoWeek } from "../../../../shared/isoWeek";
 import { useMonthNavigationGesture } from "../../../../design-system/components/DatePicker/useMonthNavigationGesture";
 import { addMonths } from "../../../../shared/calendarDate";
+import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
 
 interface MiniCalendarProps {
   selectedDate: Date;
@@ -36,6 +37,7 @@ export function MiniCalendar({
   const keyboardMoveRef = useRef(false);
 
   const weekStart = useWeekStart();
+  const { showWeekNumbers } = usePreferences().preferences;
   const dateFormat = useDateFormat();
   const today = getToday();
   const days = getMonthDays(displayedMonth, weekStart);
@@ -74,9 +76,10 @@ export function MiniCalendar({
     <section className="select-none px-3 py-1" aria-label="Mini calendar">
       <div
         className="mini-calendar__weekdays mb-1 grid gap-0.5 text-center text-xs text-secondary"
+        data-week-numbers={showWeekNumbers}
         aria-hidden="true"
       >
-        <span aria-hidden="true" />
+        {showWeekNumbers && <span aria-hidden="true" />}
         {getWeekdays(weekStart).map((day) => (
           <span key={day.long} className="grid h-6 place-items-center" title={day.long}>
             {day.short.slice(0, 1)}
@@ -87,19 +90,27 @@ export function MiniCalendar({
       <div
         ref={gridRef}
         className="mini-calendar__grid grid gap-0.5"
+        data-week-numbers={showWeekNumbers}
         data-swipe-ignore
         role="group"
         aria-label="Choose a date"
       >
         {Array.from({ length: 6 }, (_, index) => days.slice(index * 7, index * 7 + 7)).flatMap(
           (week) => [
-            <span
-              key={`week-${getDateKey(week[0])}`}
-              className="mini-calendar__week-number"
-              aria-label={`ISO week ${getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week}`}
-            >
-              {String(getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week).padStart(2, "0")}
-            </span>,
+            ...(showWeekNumbers
+              ? [
+                  <span
+                    key={`week-${getDateKey(week[0])}`}
+                    className="mini-calendar__week-number"
+                    aria-label={`ISO week ${getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week}`}
+                  >
+                    {String(getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week).padStart(
+                      2,
+                      "0",
+                    )}
+                  </span>,
+                ]
+              : []),
             ...week.map((date) => {
               const selected = isSameDay(date, selectedDate);
               const currentDay = isSameDay(date, today);

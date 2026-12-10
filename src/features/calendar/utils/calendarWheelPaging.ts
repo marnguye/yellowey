@@ -20,6 +20,7 @@ interface WheelPagingOptions {
   isPointerActive: () => boolean;
   onNavigationStart: () => void;
   onSwipe: (direction: -1 | 1, count?: number) => void;
+  snap?: boolean;
 }
 
 export function normalizeWheelDelta(delta: number, mode: number, pageSize: number): number {
@@ -58,7 +59,12 @@ export function attachCalendarWheelPaging({
   isPointerActive,
   onNavigationStart,
   onSwipe,
-}: WheelPagingOptions): { cancel: () => void; dispose: () => void } {
+  snap = false,
+}: WheelPagingOptions): {
+  cancel: () => void;
+  reset: () => void;
+  dispose: () => void;
+} {
   let gesture: WheelGesture | null = null;
 
   function clearGesture() {
@@ -69,7 +75,11 @@ export function attachCalendarWheelPaging({
   function cancel() {
     const current = gesture;
     clearGesture();
-    if (current?.axis === "horizontal") pager.release(0, 0, onSwipe);
+    if (current?.axis === "horizontal") pager.cancelDrag(onSwipe);
+  }
+
+  function reset() {
+    clearGesture();
   }
 
   function finish() {
@@ -79,11 +89,11 @@ export function attachCalendarWheelPaging({
     if (!current || current.axis !== "horizontal") return;
 
     if (!canNavigate()) {
-      pager.release(0, 0, onSwipe);
+      pager.release(0, 0, onSwipe, snap);
       return;
     }
 
-    pager.release(-current.distance, current.velocity, onSwipe);
+    pager.release(-current.distance, current.velocity, onSwipe, snap);
   }
 
   function handleWheel(event: WheelEvent) {
@@ -143,7 +153,7 @@ export function attachCalendarWheelPaging({
 
     if (current.axis === "horizontal") {
       if (event.cancelable) event.preventDefault();
-      pager.drag(-current.distance);
+      pager.drag(-current.distance, onSwipe);
     }
 
     window.clearTimeout(current.timer);
@@ -158,5 +168,5 @@ export function attachCalendarWheelPaging({
     pager.reset();
   }
 
-  return { cancel, dispose };
+  return { cancel, reset, dispose };
 }

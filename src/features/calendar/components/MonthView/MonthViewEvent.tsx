@@ -62,6 +62,9 @@ export function MonthViewEvent({
       data-date={key}
       data-range-start={rangeStart}
       data-range-end={rangeEnd}
+      data-event-start-date={startKey}
+      data-event-end-date={event.allDay ? getDateKey(end) : endKey}
+      data-event-last-date={endKey}
       data-first={rangeStart === startKey}
       data-last={rangeEnd === endKey || (!event.allDay && endKey < rangeEnd)}
       data-draggable="true"

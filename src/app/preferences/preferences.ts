@@ -19,6 +19,7 @@ export type FirstDayOfWeek = (typeof FIRST_DAYS_OF_WEEK)[number];
 export type TimeFormat = (typeof TIME_FORMATS)[number];
 export type EventDuration = (typeof EVENT_DURATIONS)[number];
 export type StartupView = (typeof STARTUP_VIEWS)[number];
+export type CalendarZoomMode = "semantic" | "time-grid";
 
 export interface Preferences {
   appearance: Appearance;
@@ -31,6 +32,9 @@ export interface Preferences {
   vimEnabled: boolean;
   visibleHours: VisibleHours;
   automaticPatchUpdates: boolean;
+  calendarZoomMode: CalendarZoomMode;
+  showWeekNumbers: boolean;
+  calendarScrollSnap: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -44,6 +48,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   vimEnabled: true,
   visibleHours: DEFAULT_VISIBLE_HOURS,
   automaticPatchUpdates: true,
+  calendarZoomMode: "time-grid",
+  showWeekNumbers: true,
+  calendarScrollSnap: false,
 };
 
 function pick<T>(options: readonly T[], value: unknown, fallback: T): T {
@@ -80,6 +87,10 @@ export function parsePreferences(value: unknown): Preferences {
       typeof data.automaticPatchUpdates === "boolean"
         ? data.automaticPatchUpdates
         : DEFAULT_PREFERENCES.automaticPatchUpdates,
+    calendarZoomMode: pick(["semantic", "time-grid"] as const, data.calendarZoomMode, "time-grid"),
+    showWeekNumbers: typeof data.showWeekNumbers === "boolean" ? data.showWeekNumbers : true,
+    calendarScrollSnap:
+      typeof data.calendarScrollSnap === "boolean" ? data.calendarScrollSnap : false,
   };
 }
 

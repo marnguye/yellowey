@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { TimeGridView } from "../calendar.types";
 import { getDateKey } from "../../../shared/calendarDate";
-import { getCalendarPeriodLabel, getVisibleDays, movePeriod } from "./calendarPeriod";
+import {
+  getCalendarPeriodLabel,
+  getPeriodPages,
+  getVisibleDays,
+  movePeriod,
+} from "./calendarPeriod";
 
 const keys = (anchor: Date, view: TimeGridView) => getVisibleDays(anchor, view).map(getDateKey);
 const views: [TimeGridView, number][] = [
@@ -29,6 +34,23 @@ describe("calendar periods", () => {
 
     expect(keys(wednesday, 3)[0]).toBe("2026-12-09");
     expect(keys(wednesday, "week")[0]).toBe("2026-12-07");
+  });
+
+  it("keeps selection separate from adjacent viewport periods", () => {
+    const selected = new Date(2026, 11, 9);
+    const anchor = new Date(2027, 0, 4);
+    const pages = getPeriodPages(selected, anchor, "week");
+
+    expect(pages.map((page) => getDateKey(page.selected))).toEqual([
+      "2026-12-09",
+      "2026-12-09",
+      "2026-12-09",
+    ]);
+    expect(pages.map((page) => getDateKey(page.anchor))).toEqual([
+      "2026-12-28",
+      "2027-01-04",
+      "2027-01-11",
+    ]);
   });
 
   it("crosses year and leap day boundaries", () => {

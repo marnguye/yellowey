@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+
+import { getCalendarVisibleRange, isSameCalendarVisibleRange } from "./calendarViewport";
+
+function setBounds(element: HTMLElement, left: number, width: number) {
+  element.getBoundingClientRect = () => new DOMRect(left, 0, width, 400);
+}
+
+describe("calendar viewport range", () => {
+  it("includes meaningful partial day columns and selects the center reference date", () => {
+    const root = document.createElement("div");
+    const pager = document.createElement("div");
+    pager.className = "time-grid__body-pager";
+    setBounds(pager, 100, 500);
+    for (const [date, left] of [
+      ["2026-12-07", 20],
+      ["2026-12-08", 100],
+      ["2026-12-09", 200],
+      ["2026-12-10", 300],
+      ["2026-12-11", 400],
+      ["2026-12-12", 500],
+      ["2026-12-13", 600],
+    ] as const) {
+      const day = document.createElement("div");
+      day.className = "time-grid__day";
+      day.dataset.date = date;
+      setBounds(day, left, 100);
+      pager.append(day);
+    }
+    root.append(pager);
+
+    expect(getCalendarVisibleRange(root)).toMatchObject({
+      startDate: "2026-12-07",
+      endDate: "2026-12-12",
+      referenceDate: new Date("2026-12-10T00:00"),
+    });
+  });
+
+  it("does not churn state for the same visible range", () => {
+    const range = {
+      startDate: "2026-12-07",
+      endDate: "2026-12-12",
+      referenceDate: new Date("2026-12-09T00:00"),
+    };
+    expect(
+      isSameCalendarVisibleRange(range, { ...range, referenceDate: new Date(range.referenceDate) }),
+    ).toBe(true);
+    expect(isSameCalendarVisibleRange(range, null)).toBe(false);
+  });
+});

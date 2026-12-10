@@ -1,4 +1,6 @@
-export type CalendarZoomMode = "semantic" | "time-grid";
+import type { CalendarZoomMode } from "../../../app/preferences/preferences";
+
+export type { CalendarZoomMode };
 
 export const DEFAULT_CALENDAR_ZOOM_MODE: CalendarZoomMode = "time-grid";
 

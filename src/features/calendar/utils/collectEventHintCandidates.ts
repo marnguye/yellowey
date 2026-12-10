@@ -101,8 +101,10 @@ function isVisible(element: HTMLElement, root: HTMLElement): boolean {
 }
 
 export function collectEventHintCandidates(root: HTMLElement): EventHintCandidate[] {
-  const pages = root.querySelectorAll<HTMLElement>("[data-pager-current]");
-  const scopes: ParentNode[] = pages.length > 0 ? [...pages] : [root];
+  const pages = root.querySelectorAll<HTMLElement>('[data-pager-visible="true"]');
+  const current = root.querySelectorAll<HTMLElement>("[data-pager-current]");
+  const scopes: ParentNode[] =
+    pages.length > 0 ? [...pages] : current.length > 0 ? [...current] : [root];
 
   const candidates = new Map<string, EventHintCandidate>();
 

@@ -71,7 +71,7 @@ export function getPeriodPages(
   weekStart: WeekStart = 1,
 ) {
   return ([-1, 0, 1] as const).map((offset) => {
-    const selected = offset ? movePeriod(selectedDate, view, offset) : selectedDate;
+    const selected = selectedDate;
     const anchor = offset ? movePeriod(anchorDate, view, offset) : anchorDate;
     const start =
       view === "month"

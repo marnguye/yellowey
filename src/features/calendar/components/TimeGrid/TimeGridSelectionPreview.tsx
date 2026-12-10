@@ -81,7 +81,7 @@ export function TimeGridSelectionPreview({
   }
 
   useLayoutEffect(() => {
-    if (scrollAnchor && ref.current?.closest("[data-pager-current]")) {
+    if (scrollAnchor && ref.current?.closest('[data-pager-visible="true"], [data-pager-current]')) {
       ref.current.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
   }, [scrollAnchor]);

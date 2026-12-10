@@ -7,6 +7,14 @@
   touch-action: pan-y;
 }
 
+.mini-calendar__grid[data-week-numbers="false"] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.mini-calendar__weekdays[data-week-numbers="false"] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
 .mini-calendar__week-number {
   display: grid;
   min-width: 0;

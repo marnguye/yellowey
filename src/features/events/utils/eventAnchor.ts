@@ -1,7 +1,7 @@
 import type { OpenEventOverlayState } from "../eventOverlay.types";
 import { getDateKey } from "../../../shared/calendarDate";
 
-const CURRENT = "[data-pager-current]";
+const CURRENT = ':is([data-pager-visible="true"], [data-pager-current])';
 const POPOVER_ROOM = 376;
 const NARROW_ANCHOR = 160;
 
