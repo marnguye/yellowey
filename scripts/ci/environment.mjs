@@ -1,0 +1,91 @@
+import { run } from "./process.mjs";
+
+export const expectedNode = "v24.24.0";
+export const expectedPnpm = "12.25.1";
+export const expectedRust = "rustc 1.97.1";
+export const cargoTools = { "cargo-deny": "0.20.2", "cargo-about": "0.9.3" };
+
+export async function inspectEnvironment({ native = false, licenseTools = true } = {}) {
+  const checks = [
+    ["node", ["--version"], expectedNode],
+    ["pnpm", ["--version"], expectedPnpm],
+    ["rustc", ["--version"], expectedRust],
+    ["cargo", ["fmt", "--version"], null],
+    ["cargo", ["clippy", "--version"], null],
+    ...(licenseTools
+      ? [
+          ["cargo", ["deny", "--version"], cargoTools["cargo-deny"]],
+          ["cargo", ["about", "--version"], cargoTools["cargo-about"]],
+        ]
+      : []),
+  ];
+  const failures = [];
+
+  for (const [command, args, expected] of checks) {
+    const result = await run(command, args, { inherit: false });
+    const actual = `${result.stdout}${result.stderr}`.trim();
+    if (
+      result.code !== 0 ||
+      (expected && !(command === "rustc" ? actual.startsWith(expected) : actual.endsWith(expected)))
+    ) {
+      failures.push(
+        `${command} ${args.join(" ")}: expected ${expected ?? "installed"}; found ${actual || "missing"}`,
+      );
+    }
+  }
+
+  if (native) {
+    const platform = await run("uname", ["-s"], { inherit: false });
+    if (platform.stdout.trim() !== "Darwin")
+      failures.push("Native build requires macOS and Xcode.");
+    for (const [command, args] of [
+      ["xcodebuild", ["-version"]],
+      ["xcrun", ["--sdk", "macosx", "--show-sdk-version"]],
+    ]) {
+      const result = await run(command, args, { inherit: false });
+      if (result.code !== 0)
+        failures.push(`${command} unavailable; install Xcode and select it with xcode-select.`);
+      if (command === "xcodebuild" && !result.stdout.startsWith("Xcode 27."))
+        failures.push(`Expected Xcode 27; found ${result.stdout.split("\n")[0] || "unavailable"}.`);
+    }
+    const targets = await run("rustup", ["target", "list", "--installed"], { inherit: false });
+    for (const target of ["aarch64-apple-darwin", "x86_64-apple-darwin"]) {
+      if (!targets.stdout.split(/\s+/).includes(target))
+        failures.push(`Missing Rust target ${target}; run rustup target add ${target}.`);
+    }
+  }
+
+  const git = await run("git", ["rev-parse", "--show-toplevel"], { inherit: false });
+  if (git.code !== 0) failures.push("Not inside a Git repository.");
+  const disk = await run("df", ["-Pk", "."], { inherit: false });
+  const availableKb = Number(disk.stdout.trim().split(/\s+/).at(-3));
+  if (Number.isFinite(availableKb) && availableKb < 20_000_000)
+    failures.push("Less than 20 GB free; clear space before validation.");
+
+  return {
+    failures,
+    checks,
+    availableGb: Number.isFinite(availableKb) ? Math.floor(availableKb / 1_000_000) : null,
+  };
+}
+
+export function cleanEnvironment(temp) {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (/SECRET|TOKEN|PASSWORD|PRIVATE_KEY|SIGNING|OAUTH|CREDENTIAL/i.test(key)) delete env[key];
+  }
+  env.CI = "true";
+  env.TZ = "UTC";
+  env.GIT_TERMINAL_PROMPT = "0";
+  env.HOME = `${temp}/home`;
+  env.CARGO_HOME = `${temp}/cargo`;
+  env.PATH = `${env.CARGO_HOME}/bin:${process.env.PATH}`;
+  env.CARGO_TARGET_DIR = `${temp}/cargo-target`;
+  env.PNPM_STORE_DIR = `${temp}/pnpm-store`;
+  env.PLAYWRIGHT_BROWSERS_PATH = `${temp}/browsers`;
+  env.NPM_CONFIG_USERCONFIG = "/dev/null";
+  env.RUSTUP_HOME = process.env.RUSTUP_HOME ?? `${process.env.HOME}/.rustup`;
+  env.YELLOWEY_STATE_DIR =
+    process.env.YELLOWEY_STATE_DIR ?? `${process.env.HOME}/.cache/yellowey/validation`;
+  return env;
+}

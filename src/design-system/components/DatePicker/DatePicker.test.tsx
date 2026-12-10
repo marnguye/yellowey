@@ -1,11 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getDateKey, getToday } from "../../../shared/calendarDate";
 import { DatePicker } from "./DatePicker";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function ControlledPicker({
   initialValue = "2026-12-04",
@@ -211,6 +214,8 @@ describe("DatePicker", () => {
   });
 
   it("disables dates outside its range", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
     render(<ControlledPicker minDate="2026-12-10" maxDate="2026-12-20" />);
     await openPicker();
 
