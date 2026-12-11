@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.10
+
 - **Improved:** Reproducible CI preflight and release build validation.
 - **Added:** Continuous horizontal calendar navigation with optional period snapping.
 - **Added:** Configurable time-grid or semantic pinch zoom and ISO week-number display.

@@ -1,6 +1,6 @@
 [package]
 name = "yellowey"
-version = "0.1.9"
+version = "0.1.10"
 description = "A keyboard-first calendar and personal productivity workspace"
 authors = ["marnguye"]
 license = "MIT"
