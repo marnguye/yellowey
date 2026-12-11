@@ -53,7 +53,7 @@ Compact is `width <= 768px` or `height <= 500px`. It appears in the `compact` va
 
 ## Calendar views and gestures
 
-Views are `day`, `2`-`6`, `week` and `month`. Keys `d`, `g2`-`g6`, `w`, `m` select them; digits are counts. Custom ranges start at the anchor date, weeks start on Monday. Day, custom ranges, Week and Month page horizontally with the neighbouring period following the finger. A flick (0.4 px/ms over at least 32px) or a drag past 35% of the width (at most 240px) changes period; a reversal or shorter drag returns. Settling takes 160–260ms with `cubic-bezier(0.2, 0.8, 0.2, 1)`; reduced motion switches immediately. Mouse and trackpad do not page; use the toolbar or keyboard.
+Views are `day`, `2`-`6`, `week` and `month`. Keys `d`, `g2`-`g6`, `w`, `m` select them; digits are counts. Custom ranges start at the anchor date; Week follows the configured week start. Main calendar pointer, wheel and touch gestures preserve horizontal displacement after release. Crossing a full page updates the navigation period and rebases the three-page window. Toolbar and keyboard period commands remain discrete.
 
 - Desktop: drag an event by any segment to move it, drag the top edge of its first segment or the bottom edge of its last to resize, drag empty time across days to create. Drag in the all-day row or in Month to create a date range.
 - Touch: hold an event for Edit, Resize and Delete; hold and move to drag it; hold empty time, the all-day row or a Month day, then move, to create a range. Resize shows touch-sized handles until the next tap or swipe.

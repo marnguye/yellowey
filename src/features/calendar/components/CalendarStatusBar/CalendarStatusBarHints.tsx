@@ -4,10 +4,39 @@ import type { KeyboardContext, KeyboardMode } from "../../../../app/keyboard/key
 interface CalendarStatusBarHintsProps {
   mode: KeyboardMode;
   context: KeyboardContext;
+  eventFocus?: boolean;
+  eventHintsActive?: boolean;
+  eventActionsWritable?: boolean;
 }
 
-export function CalendarStatusBarHints({ mode, context }: CalendarStatusBarHintsProps) {
-  const hints = getStatusBarHints(mode, context);
+export function CalendarStatusBarHints({
+  mode,
+  context,
+  eventFocus = false,
+  eventHintsActive = false,
+  eventActionsWritable = true,
+}: CalendarStatusBarHintsProps) {
+  const hints = eventHintsActive
+    ? [
+        { keys: "Type", description: "label" },
+        { keys: "Esc", description: "Cancel" },
+      ]
+    : eventFocus && context === "calendar" && mode === "normal"
+      ? [
+          { keys: "Tab", description: "Next" },
+          { keys: "⇧ Tab", description: "Previous" },
+          { keys: "↵", description: "Details" },
+          ...(eventActionsWritable
+            ? [
+                { keys: "e", description: "Edit" },
+                { keys: "x", description: "Delete" },
+              ]
+            : []),
+          { keys: "y", description: "Copy" },
+          { keys: "f", description: "Find" },
+          { keys: "Esc", description: "Exit" },
+        ]
+      : getStatusBarHints(mode, context);
 
   if (hints.length === 0) {
     return null;

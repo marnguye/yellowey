@@ -26,7 +26,6 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-subtle: var(--accent-subtle);
   --color-disabled: var(--interactive-disabled);
-  --color-focus: var(--focus-ring);
   --color-overlay: var(--overlay);
   --color-success: var(--status-success);
   --color-success-subtle: var(--status-success-subtle);
@@ -49,6 +48,8 @@
   --color-event-gray: var(--event-gray);
   --color-event-gray-text: var(--event-gray-text);
   --color-time-grid-now: var(--time-grid-now-color);
+  --color-focus-background: var(--focus-background);
+  --color-focus-foreground: var(--focus-foreground);
   --spacing: var(--space-1);
   --spacing-control-compact: var(--control-compact);
   --spacing-control-regular: var(--control-regular);
@@ -60,6 +61,7 @@
   --spacing-switch-track-height: var(--switch-track-height);
   --spacing-switch-thumb-size: var(--switch-thumb-size);
   --spacing-switch-thumb-offset: var(--switch-thumb-offset);
+  --color-control-unchecked: var(--control-unchecked-background);
   --text-xs: var(--font-size-xs);
   --text-xs--line-height: var(--line-height-normal);
   --text-sm: var(--font-size-sm);
@@ -100,6 +102,13 @@
   body {
     overflow: hidden;
     overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :where(input, textarea, [contenteditable]:not([contenteditable="false"]), [data-selectable]) {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   #root {
@@ -129,9 +138,19 @@
     color: var(--text-primary);
   }
 
-  *:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
+  :where(
+    button,
+    a,
+    input,
+    textarea,
+    select,
+    [role="button"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="combobox"]
+  ):focus-visible {
+    outline: none;
+    background-color: var(--focus-background);
   }
 }
 
@@ -156,13 +175,8 @@
   }
 
   .ds-field:focus-visible {
-    outline: 2px solid transparent;
-    outline-offset: -2px;
-    background-color: color-mix(in srgb, var(--text-primary) 5%, var(--background));
-  }
-
-  .ds-field:focus-visible:not(input, textarea) {
-    outline-color: var(--focus-ring);
+    outline: none;
+    background-color: var(--focus-background);
   }
 
   .ds-field[data-state="open"] {
@@ -250,7 +264,6 @@
       var(--background)
     );
     color: var(--text-primary);
-    box-shadow: inset 2px 0 0 var(--calendar-color, #64748b);
   }
 
   @media (hover: hover) {
@@ -271,10 +284,16 @@
     );
   }
 
-  .ds-event:focus-visible,
-  .ds-event[data-selected="true"] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+  .ds-event:focus-visible {
+    background-color: color-mix(
+      in srgb,
+      var(--calendar-color, #64748b) var(--calendar-event-selected-strength),
+      var(--background)
+    );
+  }
+
+  .ds-event[data-selected="true"]:focus-visible {
+    filter: contrast(1.15);
   }
 
   .ds-overlay-enter {
@@ -312,8 +331,6 @@
 
 .calendar-gestures[data-manipulating] {
   cursor: grabbing;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 .calendar-gestures[data-drop-invalid] {
@@ -326,16 +343,58 @@
 
 @media (pointer: coarse) {
   .calendar-surface {
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
+    --webkit-touch-callout: none;
   }
 }
 
 @media (forced-colors: active) {
+  :where(
+    button,
+    a,
+    input,
+    textarea,
+    select,
+    [role="button"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="combobox"]
+  ):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
   .ds-popover,
-  .ds-event {
+  .ds-event,
+  [role="menu"],
+  [role="dialog"],
+  [role="tooltip"] {
     border: 1px solid CanvasText;
+  }
+
+  [role="checkbox"] {
+    border: 1px solid ButtonText;
+  }
+
+  [role="checkbox"][data-state="checked"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  [role="switch"] > span {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+  }
+
+  [role="switch"][data-state="checked"] > span {
+    background: Highlight;
+  }
+
+  [role="switch"] > span > span {
+    background: ButtonText;
+  }
+
+  [role="switch"][data-state="checked"] > span > span {
+    background: HighlightText;
   }
 
   .ds-menu-item[data-highlighted],
@@ -356,5 +415,33 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+.ds-date-picker__weekdays,
+.ds-date-picker__week {
+  grid-template-columns: 28px repeat(7, minmax(0, 1fr));
+}
+
+.ds-date-picker__calendar {
+  touch-action: pan-y;
+}
+
+.ds-date-picker__week-number {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-date-picker__calendar[data-week-numbers="false"]
+  :is(.ds-date-picker__weekdays, .ds-date-picker__week) {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+@media (pointer: coarse) {
+  .ds-date-picker__calendar {
+    min-width: 252px;
   }
 }

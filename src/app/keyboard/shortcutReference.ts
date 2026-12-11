@@ -93,6 +93,7 @@ export function getStatusBarHints(
       return [
         { keys: "h j k l", description: "Move" },
         { keys: "a", description: "New" },
+        { keys: "f", description: "Find event" },
         { keys: ":", description: "Command" },
         { keys: "?", description: "Help" },
       ];

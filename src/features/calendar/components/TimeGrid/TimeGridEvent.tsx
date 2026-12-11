@@ -6,6 +6,7 @@ import { clipGridInterval, getGridIntervalStyle } from "../../utils/timeGridGeom
 import type { TimeGridRange } from "../../utils/timeGridGeometry";
 import type { PositionedEvent } from "../../utils/timeGridLayout";
 import { useCalendarColorStyle } from "../../../calendars/calendarColorContext";
+import { EventHint } from "../EventHint/EventHint";
 
 interface TimeGridEventProps {
   item: PositionedEvent;
@@ -81,6 +82,8 @@ export function TimeGridEvent({
       <span className="time-grid__event-time overflow-hidden text-ellipsis whitespace-nowrap tabular-nums text-secondary">
         {startLabel} – {endLabel}
       </span>
+
+      <EventHint eventId={event.id} date={getDateKey(date)} />
     </button>
   );
 }

@@ -86,7 +86,7 @@ export function TimeGridDayColumn({
       {slotSegment && slotStyle && (
         <button
           type="button"
-          className="absolute inset-x-0.5 z-[2] cursor-pointer overflow-hidden rounded-sm border border-transparent bg-accent px-1 text-left text-xs font-semibold text-accent-foreground"
+          className="absolute inset-x-0.5 z-[2] cursor-pointer overflow-hidden rounded-sm border border-transparent bg-accent px-1 text-left text-xs font-semibold text-accent-foreground focus-visible:brightness-90"
           style={slotStyle}
           aria-label={`New event on ${formatFullCalendarDate(date, dateFormat)} at ${formatClockMinute(slotSegment.minute, timeFormat)}`}
           onClick={() => onCreateEvent(date, slotSegment.minute)}
@@ -121,7 +121,9 @@ export function TimeGridDayColumn({
 
       <TimeGridDraft date={dateKey} selection={selection} range={range} />
 
-      {selected && cursorMinute !== null && <TimeGridCursor minute={cursorMinute} range={range} />}
+      {selected && cursorMinute !== null && (
+        <TimeGridCursor minute={cursorMinute} range={range} visible={!selection} />
+      )}
 
       {dragPreview && <TimeGridDragPreview event={dragPreview} date={date} range={range} />}
 

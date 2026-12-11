@@ -125,6 +125,22 @@ describe("timed multi-day creation", () => {
     });
   });
 
+  it("shows visual selection times and total duration before editing", async () => {
+    await renderView("w");
+    mockGeometry();
+
+    drag(column("2026-12-07"), 600, column("2026-12-09"), 840, false);
+
+    const preview = document.querySelector<HTMLElement>(
+      '[data-pager-current] .time-grid__selection[data-first="true"]',
+    );
+    expect(preview?.textContent).toContain("10:00 –");
+    expect(preview?.textContent).toContain("52h 15m");
+    expect(preview?.textContent).not.toContain("New event");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+  });
+
   it("produces the same range when dragging backwards", async () => {
     const { repository } = await renderView("w");
     mockGeometry();
@@ -219,10 +235,10 @@ describe("all-day creation", () => {
       "true",
     );
     expect(
-      [...document.querySelectorAll(".calendar-draft-chip")].map((element) =>
-        element.getAttribute("data-date"),
-      ),
-    ).toEqual(["2026-12-08", "2026-12-09", "2026-12-10"]);
+      [
+        ...document.querySelectorAll<HTMLElement>(".time-grid__all-day-draft .calendar-draft-chip"),
+      ].map((element) => [element.dataset.date, element.dataset.endDate, element.style.gridColumn]),
+    ).toEqual([["2026-12-08", "2026-12-10", "2 / 5"]]);
 
     await submit("Conference");
 
@@ -243,7 +259,16 @@ describe("all-day creation", () => {
       0,
     );
 
-    expect(document.querySelectorAll(".calendar-draft-chip")).toHaveLength(6);
+    expect(
+      [...document.querySelectorAll<HTMLElement>(".month-view__draft")].map((segment) => [
+        segment.dataset.date,
+        segment.dataset.endDate,
+        segment.style.gridColumn,
+      ]),
+    ).toEqual([
+      ["2026-12-09", "2026-12-13", "3 / 8"],
+      ["2026-12-14", "2026-12-14", "1 / 2"],
+    ]);
 
     await submit("Holiday");
 

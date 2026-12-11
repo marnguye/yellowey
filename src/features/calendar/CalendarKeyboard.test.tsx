@@ -11,6 +11,8 @@ import {
   PREFERENCES_VERSION,
 } from "../../app/preferences/preferences";
 import { CalendarScreen } from "./CalendarScreen";
+import { createMemoryCalendarRepository } from "../calendars/memoryCalendarRepository";
+import type { CalendarRepository } from "../calendars/calendarRepository";
 
 beforeEach(() => {
   localStorage.clear();
@@ -42,7 +44,11 @@ const review: CreateEventInput = {
   endsAt: localDateTimeToIso("2026-12-08", "11:30"),
 };
 
-async function setup(events: CreateEventInput[] = [], view = "w") {
+async function setup(
+  events: CreateEventInput[] = [],
+  view = "w",
+  calendarRepository?: CalendarRepository,
+) {
   const repository = createMemoryEventRepository();
 
   for (const input of events) {
@@ -54,7 +60,7 @@ async function setup(events: CreateEventInput[] = [], view = "w") {
 
   render(
     <PreferencesProvider>
-      <CalendarScreen repository={repository} />
+      <CalendarScreen repository={repository} calendarRepository={calendarRepository} />
     </PreferencesProvider>,
   );
   await flush();
@@ -73,6 +79,22 @@ function press(keys: string, target: Element | Window = window) {
   }
 }
 
+function showHintGeometry() {
+  const root = document.querySelector<HTMLElement>(".calendar-gestures")!;
+  const visible = new DOMRect(0, 0, 900, 700);
+
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 900 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 700 });
+
+  for (const element of [root, ...root.querySelectorAll<HTMLElement>("*")]) {
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue(visible);
+  }
+
+  for (const event of root.querySelectorAll<HTMLElement>('button[data-gesture="event"]')) {
+    vi.spyOn(event, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 140, 28));
+  }
+}
+
 function readStoredVisibleHours(value: string | null): unknown {
   if (!value) {
     return null;
@@ -83,6 +105,10 @@ function readStoredVisibleHours(value: string | null): unknown {
 
 const selectedDay = () =>
   document.querySelector<HTMLElement>('[data-pager-current] .time-grid__day[data-selected="true"]')
+    ?.dataset.date;
+
+const selectedCalendarDate = () =>
+  document.querySelector<HTMLElement>('[data-pager-current] [data-selected="true"][data-date]')
     ?.dataset.date;
 
 const cursorMinute = () => {
@@ -103,6 +129,16 @@ const draftColumns = () =>
   );
 
 describe("cursor motions", () => {
+  it("formats cursor time from the 12-hour preference", async () => {
+    localStorage.setItem(
+      PREFERENCES_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_PREFERENCES, version: PREFERENCES_VERSION, timeFormat: "12h" }),
+    );
+    await setup();
+
+    expect(document.querySelector(".time-grid__cursor")?.textContent).toBe("9:00 AM");
+  });
+
   it("moves by days with counts and across a year boundary", async () => {
     await setup();
     press(":");
@@ -123,6 +159,7 @@ describe("cursor motions", () => {
     scroll.scrollTop = 320;
 
     expect(cursorMinute()).toBe(540);
+    expect(document.querySelector(".time-grid__cursor")?.textContent).toBe("09:00");
     press("4j");
     expect(cursorMinute()).toBe(600);
     press("k");
@@ -256,11 +293,33 @@ describe("modes and safety", () => {
 });
 
 describe("visual selection", () => {
+  it("keeps a 15-minute selection compact and shows both endpoints", async () => {
+    await setup();
+    press("v");
+
+    const preview = document.querySelector<HTMLElement>(
+      '[data-pager-current] .time-grid__selection[data-first="true"]',
+    );
+
+    expect(preview?.getAttribute("data-compact")).toBe("true");
+    expect(preview?.textContent).toContain("09:00 – 09:15");
+    expect(preview?.textContent).not.toContain("New event");
+    press("Escape");
+  });
+
   it("builds a timed range forward across days and opens the editor with it", async () => {
     const { create } = await setup();
 
     press("v2l7j");
     expect(draftColumns()).toEqual(["2026-12-07", "2026-12-08", "2026-12-09"]);
+    const preview = document.querySelector<HTMLElement>(
+      '[data-pager-current] .time-grid__selection[data-first="true"]',
+    );
+    expect(preview?.textContent).toContain("50h");
+    expect(preview?.textContent).not.toContain("New event");
+    expect(document.querySelector(".time-grid__cursor")?.getAttribute("data-visible")).toBe(
+      "false",
+    );
     expect(create).not.toHaveBeenCalled();
 
     press("a");
@@ -268,6 +327,10 @@ describe("visual selection", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Starts time").value).toBe("09:00");
     expect(screen.getByLabelText<HTMLInputElement>("Ends time").value).toBe("11:00");
     expect(screen.getByLabelText("Event title")).toBe(document.activeElement);
+    expect(
+      document.querySelector("[data-pager-current] .time-grid__selection[data-event-draft]")
+        ?.textContent,
+    ).toContain("New event");
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -301,15 +364,22 @@ describe("visual selection", () => {
     const { create } = await setup();
 
     press("V4l");
+    expect(document.querySelector(".calendar-draft-chip")?.textContent).not.toContain("New event");
     press("a");
 
     expect(screen.getByRole("switch", { name: "All day" }).getAttribute("aria-checked")).toBe(
       "true",
     );
-    expect(
-      document.querySelectorAll("[data-pager-current] .calendar-draft-chip[data-event-draft]")
-        .length,
-    ).toBe(5);
+    const draft = document.querySelector<HTMLElement>(
+      "[data-pager-current] .calendar-draft-chip[data-event-draft]",
+    );
+    expect(draft).toMatchObject({
+      dataset: { date: "2026-12-07", endDate: "2026-12-11" },
+    });
+    expect(draft?.style.gridColumn).toBe("1 / 6");
+    expect(document.querySelector(".calendar-draft-chip[data-event-draft]")?.textContent).toContain(
+      "New event",
+    );
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -317,7 +387,15 @@ describe("visual selection", () => {
     await setup([], "m");
 
     press("vj");
-    expect(document.querySelectorAll("[data-pager-current] .calendar-draft-chip").length).toBe(8);
+    expect(document.querySelectorAll("[data-pager-current] .month-view__draft").length).toBe(2);
+    expect(
+      [...document.querySelectorAll<HTMLElement>("[data-pager-current] .month-view__draft")].map(
+        (segment) => [segment.dataset.date, segment.dataset.endDate, segment.style.gridColumn],
+      ),
+    ).toEqual([
+      ["2026-12-07", "2026-12-13", "1 / 8"],
+      ["2026-12-14", "2026-12-14", "1 / 2"],
+    ]);
     press("a");
 
     expect(screen.getByRole("switch", { name: "All day" }).getAttribute("aria-checked")).toBe(
@@ -374,7 +452,7 @@ describe("event navigation, clipboard and undo", () => {
     endsAt: localDateTimeToIso("2026-12-09", "09:30"),
   };
 
-  it("reveals a hidden event during keyboard event focus without changing preferences", async () => {
+  it("does not offer an event hidden outside the current viewport", async () => {
     localStorage.setItem(
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({
@@ -395,36 +473,29 @@ describe("event navigation, clipboard and undo", () => {
     expect(document.querySelector('[data-pager-current] [data-gesture="event"]')).toBeNull();
     const scroll = document.querySelector<HTMLElement>(".time-grid__scroll")!;
     scroll.scrollTop = 600;
+    showHintGeometry();
     press("f");
 
-    expect(scroll.scrollTop).toBe(1112);
-    expect(screen.getByRole("button", { name: "Restore hours" })).toBeTruthy();
-    expect(selectedDay()).toBe("2026-12-08");
-    expect(
-      document.querySelector('[data-pager-current] [data-gesture="event"][data-selected="true"]')
-        ?.textContent,
-    ).toContain("Review");
-    expect(
-      document.querySelector<HTMLElement>('[data-pager-current] [data-gesture="slot"]')?.dataset
-        .gridStart,
-    ).toBe("0");
+    expect(screen.queryByRole("button", { name: "Restore hours" })).toBeNull();
+    expect(document.querySelector("[data-event-hint]")).toBeNull();
+    expect(scroll.scrollTop).toBe(600);
     expect(readStoredVisibleHours(localStorage.getItem(PREFERENCES_STORAGE_KEY))).toEqual(
       readStoredVisibleHours(savedPreferences),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Restore hours" }));
-
-    expect(scroll.scrollTop).toBe(600);
     expect(localStorage.getItem(PREFERENCES_STORAGE_KEY)).not.toBeNull();
   });
 
-  it("moves between events chronologically only inside event focus", async () => {
+  it("finds visible events and moves chronologically only inside event focus", async () => {
     await setup([second, review]);
+    showHintGeometry();
 
     expect(document.querySelectorAll('[data-pager-current] [data-gesture="event"]')).toHaveLength(
       2,
     );
     press("f");
+    expect(document.querySelectorAll("[data-event-hint]")).toHaveLength(2);
+    press("a");
     expect(status()).toBe("NORMAL · EVENTS");
     expect(selectedDay()).toBe("2026-12-08");
     expect(
@@ -441,10 +512,118 @@ describe("event navigation, clipboard and undo", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("collects all-day and timed events across the separate Time Grid pagers", async () => {
+    const allDay: CreateEventInput = {
+      title: "Holiday",
+      allDay: true,
+      startsAt: "2026-12-08",
+      endsAt: "2026-12-09",
+    };
+    await setup([allDay, review]);
+    showHintGeometry();
+
+    press("f");
+
+    expect(document.querySelectorAll("[data-event-hint]")).toHaveLength(2);
+    expect(
+      document.querySelector('[data-event-hint="a"]')?.closest("[data-event-id]")?.textContent,
+    ).toContain("Holiday");
+  });
+
+  it("consumes invalid hint input, supports backspace, and cancels without stale focus", async () => {
+    await setup([review, second]);
+    showHintGeometry();
+
+    press("f");
+    press("h");
+    expect(status()).toBe("FIND EVENT");
+    expect(document.querySelectorAll("[data-event-hint]")).toHaveLength(2);
+    expect(selectedDay()).toBe("2026-12-07");
+
+    press("Escape");
+    expect(document.querySelector("[data-event-hint]")).toBeNull();
+    press("f");
+    press("a");
+    expect(status()).toBe("NORMAL · EVENTS");
+    press("Escape");
+    expect(status()).toBe("NORMAL");
+    expect(
+      document.querySelector('[data-pager-current] [data-selected="true"][data-gesture="event"]'),
+    ).toBeNull();
+  });
+
+  it("backs out of a partial multi-character label without selecting an event", async () => {
+    const many = Array.from({ length: 27 }, (_, index) => ({
+      ...review,
+      title: `Event ${index}`,
+    }));
+    await setup(many);
+    showHintGeometry();
+
+    press("f");
+    expect(document.querySelectorAll("[data-event-hint]")).toHaveLength(27);
+    press("a");
+    expect(document.querySelector("[data-keyboard-pending]")?.textContent).toBe("a");
+    fireEvent.keyDown(window, { key: "Backspace" });
+    expect(document.querySelector("[data-keyboard-pending]")?.textContent).toBe("");
+    press("a");
+    expect(status()).toBe("FIND EVENT");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.querySelector("[data-event-hint]")).toBeNull();
+  });
+
+  it("keeps read-only selected events openable but not editable or deletable", async () => {
+    const repository = createMemoryCalendarRepository();
+    const calendarRepository: CalendarRepository = {
+      ...repository,
+      list: async () => [
+        ...(await repository.list()),
+        {
+          id: "shared-calendar",
+          name: "Shared",
+          color: "#64748b",
+          source: "google",
+          accessLevel: "reader",
+          visible: true,
+          isDefault: false,
+          accountId: "account",
+          accountEmail: "calendar@example.com",
+        },
+      ],
+    };
+    await setup([{ ...review, calendarId: "shared-calendar" }], "w", calendarRepository);
+    showHintGeometry();
+
+    press("fa");
+    press("e");
+    expect(screen.queryByLabelText("Event title")).toBeNull();
+    press("x");
+    expect(screen.queryByText(/Delete “Review”\?/)).toBeNull();
+    expect(status()).toBe("NORMAL · EVENTS");
+    press("Enter");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("keeps fifty independent hint and focus sessions interactive", async () => {
+    await setup([review]);
+    showHintGeometry();
+
+    for (let cycle = 0; cycle < 50; cycle += 1) {
+      press("f");
+      expect(document.querySelector('[data-event-hint="a"]')).not.toBeNull();
+      press("a");
+      expect(status()).toBe("NORMAL · EVENTS");
+      press("Escape");
+      expect(status()).toBe("NORMAL");
+    }
+  }, 10_000);
+
   it("opens details with Enter, edits with e and confirms deletion with x", async () => {
     const { repository } = await setup([review]);
 
+    showHintGeometry();
     press("f");
+    press("a");
     press("Enter");
     expect(screen.getByRole("dialog")).toBeTruthy();
     press("Escape");
@@ -463,7 +642,9 @@ describe("event navigation, clipboard and undo", () => {
   it("moves selection to a surviving event after deletion", async () => {
     await setup([review, second]);
 
+    showHintGeometry();
     press("f");
+    press("a");
     press("x");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await flush();
@@ -477,7 +658,8 @@ describe("event navigation, clipboard and undo", () => {
   it("copies an event and pastes an unsaved draft at the cursor", async () => {
     const { repository, create } = await setup([review]);
 
-    press("fy");
+    showHintGeometry();
+    press("fay");
     press("Escape");
     press("2l");
     press("p");
@@ -506,6 +688,28 @@ describe("event navigation, clipboard and undo", () => {
     expect(create).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
+});
+
+describe("calendar wheel navigation", () => {
+  it.each(["d", "g3", "w", "m"])(
+    "keeps %s view between periods after a short wheel",
+    async (view) => {
+      await setup([], view);
+      const root = document.querySelector<HTMLElement>(".calendar-gestures")!;
+      const scroll = document.querySelector<HTMLElement>(".time-grid__scroll");
+      const selected = selectedCalendarDate();
+      if (scroll) scroll.scrollTop = 320;
+
+      fireEvent.wheel(root, { deltaX: 120 });
+      await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 150)));
+
+      expect(selectedCalendarDate()).toBe(selected);
+      expect(root.querySelector<HTMLElement>("[data-pager-track]")?.style.transform).toBe(
+        "translate3d(-120px, 0px, 0px)",
+      );
+      if (scroll) expect(scroll.scrollTop).toBe(320);
+    },
+  );
 });
 
 describe("command line and help", () => {

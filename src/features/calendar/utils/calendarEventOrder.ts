@@ -47,21 +47,3 @@ export function getAdjacentEvent(
 
   return order[(index + direction + order.length) % order.length];
 }
-
-export function getEventAtOrAfter(
-  order: readonly CalendarEvent[],
-  cursor: CalendarCursor,
-): CalendarEvent | null {
-  const day = new Date(cursor.date);
-  day.setHours(0, 0, 0, 0);
-  const point = new Date(day);
-  point.setHours(0, cursor.minute, 0, 0);
-
-  return (
-    order.find(
-      (event) => toMs(event, event.startsAt) >= (event.allDay ? day.getTime() : point.getTime()),
-    ) ??
-    order[order.length - 1] ??
-    null
-  );
-}

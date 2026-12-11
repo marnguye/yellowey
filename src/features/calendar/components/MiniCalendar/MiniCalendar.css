@@ -1,3 +1,36 @@
+.mini-calendar__weekdays,
+.mini-calendar__grid {
+  grid-template-columns: 24px repeat(7, minmax(0, 1fr));
+}
+
+.mini-calendar__grid {
+  touch-action: pan-y;
+}
+
+.mini-calendar__grid[data-week-numbers="false"] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.mini-calendar__weekdays[data-week-numbers="false"] {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.mini-calendar__week-number {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .mini-calendar__weekdays,
+  .mini-calendar__grid {
+    min-width: 252px;
+  }
+}
+
 .mini-calendar__day {
   position: relative;
   display: grid;
@@ -34,9 +67,4 @@
   background: var(--accent);
   color: var(--accent-foreground);
   font-weight: var(--ds-font-weight-semibold);
-}
-
-.mini-calendar__day:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }

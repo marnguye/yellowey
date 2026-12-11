@@ -11,7 +11,11 @@ import { useCalendarGestures } from "./useCalendarGestures";
 
 interface UseCalendarTouchOptions {
   gestureRef: RefObject<HTMLDivElement | null>;
-  onSwipe: (direction: -1 | 1) => void;
+  alignmentRevision: number;
+  navigationEnabled: boolean;
+  snap: boolean;
+  onNavigationStart: () => void;
+  onSwipe: (direction: -1 | 1, count?: number) => void;
   onSelectDay: (date: Date) => void;
   onCreate: (date: Date, startMinute?: number) => void;
   onDrag?: CalendarDragHandler;
@@ -19,6 +23,10 @@ interface UseCalendarTouchOptions {
 
 export function useCalendarTouch({
   gestureRef,
+  alignmentRevision,
+  navigationEnabled,
+  snap,
+  onNavigationStart,
   onSwipe,
   onSelectDay,
   onCreate,
@@ -29,68 +37,75 @@ export function useCalendarTouch({
 
   const [menu, setMenu] = useState<CalendarEventMenuTarget | null>(null);
 
-  useCalendarGestures(gestureRef, {
-    onSwipe: (direction) => {
-      setSlot(null);
-      setResizeEventId(null);
-      onSwipe(direction);
-    },
-
-    onTap: (target, clientY) => {
-      const { date, gesture } = target.dataset;
-
-      if (!date) {
-        return;
-      }
-
-      if (resizeEventId) {
+  useCalendarGestures(
+    gestureRef,
+    {
+      navigationEnabled,
+      snap,
+      onNavigationStart,
+      onSwipe: (direction, count) => {
+        setSlot(null);
         setResizeEventId(null);
-        return;
-      }
+        onSwipe(direction, count);
+      },
 
-      if (gesture === "day") {
-        onSelectDay(calendarDateToLocalDate(date));
-      } else if (gesture === "slot") {
-        setSlot(getSlotSelection(date, getSlotMinute(target, clientY)));
-      }
-    },
+      onTap: (target, clientY) => {
+        const { date, gesture } = target.dataset;
 
-    onLongPress: (target, clientY, clientX) => {
-      const { date, gesture, eventId } = target.dataset;
-
-      if (!date) {
-        return;
-      }
-
-      const day = calendarDateToLocalDate(date);
-
-      if (gesture === "event" && eventId) {
-        setMenu({
-          eventId,
-          date: day,
-          x: clientX,
-          y: clientY,
-        });
-
-        return;
-      }
-
-      setSlot(null);
-
-      onCreate(day, gesture === "slot" ? getSlotMinute(target, clientY) : undefined);
-    },
-
-    onDrag: onDrag
-      ? (phase, session) => {
-          if (phase === "start") {
-            setSlot(null);
-            setMenu(null);
-          }
-
-          onDrag(phase, session);
+        if (!date) {
+          return;
         }
-      : undefined,
-  });
+
+        if (resizeEventId) {
+          setResizeEventId(null);
+          return;
+        }
+
+        if (gesture === "day") {
+          onSelectDay(calendarDateToLocalDate(date));
+        } else if (gesture === "slot") {
+          setSlot(getSlotSelection(date, getSlotMinute(target, clientY)));
+        }
+      },
+
+      onLongPress: (target, clientY, clientX) => {
+        const { date, gesture, eventId } = target.dataset;
+
+        if (!date) {
+          return;
+        }
+
+        const day = calendarDateToLocalDate(date);
+
+        if (gesture === "event" && eventId) {
+          setMenu({
+            eventId,
+            date: day,
+            x: clientX,
+            y: clientY,
+          });
+
+          return;
+        }
+
+        setSlot(null);
+
+        onCreate(day, gesture === "slot" ? getSlotMinute(target, clientY) : undefined);
+      },
+
+      onDrag: onDrag
+        ? (phase, session) => {
+            if (phase === "start") {
+              setSlot(null);
+              setMenu(null);
+            }
+
+            onDrag(phase, session);
+          }
+        : undefined,
+    },
+    alignmentRevision,
+  );
 
   return {
     slot,

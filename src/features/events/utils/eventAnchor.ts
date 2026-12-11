@@ -1,7 +1,7 @@
 import type { OpenEventOverlayState } from "../eventOverlay.types";
 import { getDateKey } from "../../../shared/calendarDate";
 
-const CURRENT = "[data-pager-current]";
+const CURRENT = ':is([data-pager-visible="true"], [data-pager-current])';
 const POPOVER_ROOM = 376;
 const NARROW_ANCHOR = 160;
 
@@ -27,6 +27,21 @@ function anchorSelectors(state: OpenEventOverlayState): string[] {
 }
 
 export function findEventAnchor(state: OpenEventOverlayState): HTMLElement | null {
+  if (state.mode !== "create" && state.anchor.source === "calendar") {
+    const id = state.eventId.replace(/["\\]/g, "\\$&");
+    const segment = [
+      ...document.querySelectorAll<HTMLElement>(
+        `${CURRENT} button[data-event-id="${id}"][data-range-start][data-range-end]`,
+      ),
+    ].find(
+      (element) =>
+        element.dataset.rangeStart! <= state.anchor.date &&
+        state.anchor.date <= element.dataset.rangeEnd!,
+    );
+
+    if (segment) return segment;
+  }
+
   for (const selector of anchorSelectors(state)) {
     const element = document.querySelector<HTMLElement>(selector);
 

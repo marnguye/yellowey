@@ -1,36 +1,57 @@
 .calendar-draft-chip {
-  position: absolute;
-  inset-inline: 2px;
-  bottom: 2px;
-  z-index: 3;
   display: flex;
+  min-width: 0;
   min-height: 20px;
   align-items: center;
   overflow: hidden;
-  border: 1px dashed var(--focus-ring);
-  background: color-mix(
-    in srgb,
-    var(--calendar-color, #64748b) var(--calendar-event-background-strength),
-    var(--background)
-  );
-  color: var(--text-primary);
+  background: var(--calendar-selection-background);
+  color: var(--calendar-selection-foreground);
   padding-inline: 5px;
   font-size: 0.75rem;
   line-height: 1.2;
   pointer-events: none;
 }
 
+.calendar-draft-chip[data-event-draft="true"] {
+  background: color-mix(
+    in srgb,
+    var(--calendar-color, #64748b) var(--calendar-draft-strength),
+    var(--background)
+  );
+  color: var(--text-primary);
+}
+
 .time-grid__all-day-day > .calendar-draft-chip {
-  top: 2px;
+  flex: none;
+  align-self: stretch;
+}
+
+.time-grid__all-day-day > .calendar-draft-chip[data-first="false"] {
+  margin-inline-start: -2px;
+  padding-inline-start: 7px;
+}
+
+.time-grid__all-day-day > .calendar-draft-chip[data-last="false"] {
+  margin-inline-end: -2px;
+  padding-inline-end: 7px;
 }
 
 .calendar-draft-chip[data-first="false"] {
-  border-left-style: none;
-  margin-left: 0;
-  inset-inline-start: 0;
+  margin-inline-start: calc(var(--month-cell-padding, 0px) * -1);
+  padding-inline-start: calc(5px + var(--month-cell-padding, 0px));
 }
 
 .calendar-draft-chip[data-last="false"] {
-  border-right-style: none;
-  inset-inline-end: 0;
+  margin-inline-end: calc(var(--month-cell-padding, 0px) * -1);
+  padding-inline-end: calc(5px + var(--month-cell-padding, 0px));
+}
+
+.calendar-draft-chip[data-first="true"] {
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+}
+
+.calendar-draft-chip[data-last="true"] {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
 }

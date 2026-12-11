@@ -21,12 +21,13 @@ export function createGesture(
   event: PointerEvent,
   target: HTMLElement | null,
   manipulation: CalendarDragSession | null,
+  pointerType = event.pointerType,
 ): CalendarGesture {
   const position = { x: event.clientX, y: event.clientY };
 
   return {
     id: event.pointerId,
-    pointerType: event.pointerType,
+    pointerType,
     origin: position,
     position,
     trail: [{ x: position.x, time: event.timeStamp }],

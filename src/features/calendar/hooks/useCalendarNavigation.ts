@@ -13,6 +13,8 @@ import {
 } from "../../../shared/calendarDate";
 import { getVisibleDays, movePeriod } from "../utils/calendarPeriod";
 import { CALENDAR_VIEWS, getViewCommand } from "../utils/calendarViews";
+import type { CalendarVisibleRange } from "../utils/calendarViewport";
+import { isSameCalendarVisibleRange } from "../utils/calendarViewport";
 
 export function useCalendarNavigation(initialView: CalendarView = "month") {
   const weekStart = useWeekStart();
@@ -22,17 +24,40 @@ export function useCalendarNavigation(initialView: CalendarView = "month") {
     return { selectedDate: today, anchorDate: today };
   });
   const [view, setViewState] = useState<CalendarView>(initialView);
+  const [visibleRange, setVisibleRangeState] = useState<CalendarVisibleRange | null>(null);
+  const [alignmentRevision, setAlignmentRevision] = useState(0);
 
-  const setSelectedDate = useCallback((next: Date | ((date: Date) => Date)) => {
-    setDates((current) => {
-      const date = typeof next === "function" ? next(current.selectedDate) : next;
-
-      return { selectedDate: date, anchorDate: date };
-    });
+  const requestAlignment = useCallback(() => {
+    setAlignmentRevision((current) => current + 1);
   }, []);
 
+  const setVisibleRange = useCallback((range: CalendarVisibleRange | null) => {
+    setVisibleRangeState((current) =>
+      isSameCalendarVisibleRange(current, range) ? current : range,
+    );
+  }, []);
+
+  const setSelectedDate = useCallback(
+    (next: Date | ((date: Date) => Date)) => {
+      setVisibleRangeState(null);
+
+      setDates((current) => {
+        const date = typeof next === "function" ? next(current.selectedDate) : next;
+
+        return {
+          selectedDate: date,
+          anchorDate: date,
+        };
+      });
+
+      requestAlignment();
+    },
+    [requestAlignment],
+  );
+
   const movePage = useCallback(
-    (direction: -1 | 1, count = 1) =>
+    (direction: -1 | 1, count = 1) => {
+      setVisibleRangeState(null);
       setDates((current) => {
         let selectedDate = current.selectedDate;
         let anchorDate = current.anchorDate;
@@ -43,6 +68,20 @@ export function useCalendarNavigation(initialView: CalendarView = "month") {
         }
 
         return { selectedDate, anchorDate };
+      });
+      requestAlignment();
+    },
+    [view, requestAlignment],
+  );
+
+  const scrollPage = useCallback(
+    (direction: -1 | 1, count = 1) =>
+      setDates((current) => {
+        let anchorDate = current.anchorDate;
+        for (let step = 0; step < count; step += 1) {
+          anchorDate = movePeriod(anchorDate, view, direction);
+        }
+        return { ...current, anchorDate };
       }),
     [view],
   );
@@ -62,10 +101,33 @@ export function useCalendarNavigation(initialView: CalendarView = "month") {
     [view, weekStart],
   );
 
-  const setView = useCallback((next: CalendarView) => {
-    setViewState(next);
-    setDates((current) => ({ ...current, anchorDate: current.selectedDate }));
-  }, []);
+  const setView = useCallback(
+    (next: CalendarView) => {
+      const range = visibleRange;
+
+      setViewState(next);
+      setVisibleRangeState(null);
+
+      setDates((current) => {
+        const selectedKey = getDateKey(current.selectedDate);
+
+        const selectedIsVisible =
+          range !== null && selectedKey >= range.startDate && selectedKey <= range.endDate;
+
+        const target = selectedIsVisible
+          ? current.selectedDate
+          : (range?.referenceDate ?? current.anchorDate);
+
+        return {
+          selectedDate: target,
+          anchorDate: target,
+        };
+      });
+
+      requestAlignment();
+    },
+    [visibleRange, requestAlignment],
+  );
 
   const commands = useMemo<CommandRegistry>(
     () => ({
@@ -117,10 +179,15 @@ export function useCalendarNavigation(initialView: CalendarView = "month") {
   return {
     selectedDate,
     anchorDate,
+    visibleRange,
+    setVisibleRange,
     setSelectedDate,
+    movePage,
+    scrollPage,
     selectVisibleDate,
     view,
     setView,
+    alignmentRevision,
     commands,
   };
 }

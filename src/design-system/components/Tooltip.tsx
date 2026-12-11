@@ -7,14 +7,14 @@ export function Tooltip({ children, content }: { children: ReactNode; content: s
       <TooltipPrimitive.Root>
         <TooltipPrimitive.Trigger
           type="button"
-          className="inline-grid size-control-regular min-w-control-regular place-items-center rounded-control border border-transparent bg-transparent p-0 text-secondary cursor-pointer hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-control-touch pointer-coarse:min-w-control-touch"
+          className="inline-grid size-control-regular min-w-control-regular place-items-center rounded-control border-0 bg-transparent p-0 text-secondary cursor-pointer hover:bg-surface-hover hover:text-primary focus-visible:bg-focus-background pointer-coarse:size-control-touch pointer-coarse:min-w-control-touch"
           aria-label={content}
         >
           {children}
         </TooltipPrimitive.Trigger>
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content
-            className="z-30 max-w-64 rounded-panel border border-border bg-surface px-3 py-2 text-sm leading-normal text-primary"
+            className="z-30 max-w-64 rounded-panel bg-surface px-3 py-2 text-sm leading-normal text-primary"
             sideOffset={6}
           >
             {content}

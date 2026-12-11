@@ -11,11 +11,25 @@ export function getDropCell(
   root: HTMLElement,
   position: CalendarPointerPosition,
 ): HTMLElement | null {
-  const cell = document
-    .elementFromPoint?.(position.x, position.y)
-    ?.closest<HTMLElement>(DROP_SELECTOR);
+  const hit = document.elementFromPoint?.(position.x, position.y);
+  let cell = hit?.closest<HTMLElement>(DROP_SELECTOR);
 
-  return cell && root.contains(cell) && cell.closest("[data-pager-current]") ? cell : null;
+  if (!cell && hit?.closest(".month-view__event-layer, .time-grid__all-day-events")) {
+    const week = hit.closest<HTMLElement>(".month-view__week, .time-grid__all-day");
+    cell =
+      Array.from(
+        week?.querySelectorAll<HTMLElement>('[data-gesture="day"], [data-gesture="allday"]') ?? [],
+      ).find((day) => {
+        const bounds = day.getBoundingClientRect();
+        return position.x >= bounds.left && position.x < bounds.right;
+      }) ?? null;
+  }
+
+  return cell &&
+    root.contains(cell) &&
+    cell.closest('[data-pager-visible="true"], [data-pager-current]')
+    ? cell
+    : null;
 }
 
 function getColumnGridMinute(column: HTMLElement, clientY: number): number {
@@ -43,7 +57,7 @@ export function getDropTarget(
 
 export function getColumnMinute(root: HTMLElement, date: string, clientY: number): number | null {
   const column = root.querySelector<HTMLElement>(
-    `[data-pager-current] [data-gesture="slot"][data-date="${date}"]`,
+    `:is([data-pager-visible="true"], [data-pager-current]) [data-gesture="slot"][data-date="${date}"]`,
   );
 
   return column ? getColumnGridMinute(column, clientY) : null;

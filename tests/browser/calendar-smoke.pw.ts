@@ -40,19 +40,24 @@ test("startup, calendar view navigation, event create/details/cancel and month g
   await page.keyboard.press("a");
   await page.getByLabel("Event title").fill("Browser fixture");
   await page.getByRole("button", { name: "Create event" }).click();
-  const day = page.locator('[data-gesture="day"][data-date="2026-01-05"]');
-  const event = day.getByRole("button", { name: /Browser fixture/ });
+  const day = page.locator('[data-pager-current] [data-gesture="day"][data-date="2026-01-05"]');
+  const event = page
+    .locator("[data-pager-current] .month-view__event")
+    .filter({ hasText: "Browser fixture" });
+  await expect(event).toHaveCount(1);
   await expect(event).toBeVisible();
+  await expect(event).toHaveAttribute("data-event-start-date", "2026-01-05");
+  await expect(event).toHaveAttribute("data-event-end-date", "2026-01-05");
   const [dayBox, eventBox] = await Promise.all([day.boundingBox(), event.boundingBox()]);
   expect(dayBox).not.toBeNull();
   expect(eventBox).not.toBeNull();
   expect(eventBox!.x).toBeGreaterThanOrEqual(dayBox!.x);
   expect(eventBox!.x + eventBox!.width).toBeLessThanOrEqual(dayBox!.x + dayBox!.width);
 
-  const header = page
-    .locator('[aria-label="Month calendar"] > div[aria-hidden="true"] span')
-    .nth(0);
-  const firstDay = page.locator('[data-gesture="day"][data-date="2026-01-05"]');
+  const header = page.locator("[data-pager-current] .month-view__weekdays span").nth(0);
+  const firstDay = page.locator(
+    '[data-pager-current] [data-gesture="day"][data-date="2026-01-05"]',
+  );
   const [headerBox, firstDayBox] = await Promise.all([
     header.boundingBox(),
     firstDay.boundingBox(),
@@ -68,4 +73,109 @@ test("startup, calendar view navigation, event create/details/cancel and month g
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "Browser fixture" })).toBeHidden();
+});
+
+test("month navigation stays covered and bounded through sustained direction changes", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.clock.install({ time: new Date("2026-01-05T12:00:00") });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "yellowey.preferences.v1",
+      JSON.stringify({
+        version: 1,
+        appearance: "light",
+        startupView: "month",
+        lastView: "month",
+        firstDayOfWeek: "monday",
+        timeFormat: "24h",
+        dateFormat: "DD.MM.YYYY",
+        eventDuration: 60,
+        vimEnabled: true,
+        visibleHours: { start: 8, end: 18 },
+        automaticPatchUpdates: false,
+      }),
+    );
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Month calendar" })).toBeVisible();
+  const initialSelection = await page
+    .locator('section[aria-label="Mini calendar"] button[aria-pressed="true"]')
+    .getAttribute("aria-label");
+
+  for (const direction of [-1, 1]) {
+    const result = await page.evaluate(async (delta) => {
+      const rootElement = document.querySelector<HTMLElement>(".calendar-gestures")!;
+      const pager = rootElement.querySelector<HTMLElement>(".month-view__pager")!;
+      const bounds = pager.getBoundingClientRect();
+      const y = bounds.top + bounds.height / 2;
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const covered = () => {
+        const intervals = [...pager.querySelectorAll<HTMLElement>(".month-view__day")]
+          .map((day) => day.getBoundingClientRect())
+          .filter(
+            (rect) =>
+              rect.top <= y &&
+              rect.bottom >= y &&
+              rect.right > bounds.left &&
+              rect.left < bounds.right,
+          )
+          .map(
+            (rect) =>
+              [Math.max(bounds.left, rect.left), Math.min(bounds.right, rect.right)] as const,
+          )
+          .sort((a, b) => a[0] - b[0]);
+        let edge = bounds.left;
+        for (const [left, right] of intervals) {
+          if (left > edge + 2) return false;
+          edge = Math.max(edge, right);
+        }
+        return edge >= bounds.right - 2;
+      };
+      for (let index = 0; index < 20; index += 1) {
+        rootElement.dispatchEvent(
+          new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: delta * 1000 }),
+        );
+        await frame();
+        if (!covered()) return { covered: false, index };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 180));
+      return {
+        covered: covered(),
+        pageCount: pager.querySelectorAll("[data-pager-page]").length,
+        dayCount: pager.querySelectorAll("[data-pager-page] .month-view__day").length,
+        title: document.querySelector(".calendar-toolbar__leading h1")?.textContent,
+        activeMonth: (() => {
+          const center = bounds.left + bounds.width / 2;
+          const day = [
+            ...pager.querySelectorAll<HTMLElement>("[data-pager-visible='true'] .month-view__day"),
+          ]
+            .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+            .filter(({ rect }) => rect.left <= center && rect.right > center)
+            .sort(
+              (a, b) =>
+                Math.abs(a.rect.left + a.rect.width / 2 - center) -
+                Math.abs(b.rect.left + b.rect.width / 2 - center),
+            )[0]?.element;
+          const date = day?.dataset.date;
+          return date
+            ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(
+                new Date(`${date}T00:00`),
+              )
+            : null;
+        })(),
+      };
+    }, direction);
+    expect(result.covered).toBe(true);
+    expect(result.pageCount).toBe(3);
+    expect(result.dayCount).toBe(126);
+    expect(result.title?.trim()).toContain(result.activeMonth);
+    expect(
+      await page
+        .locator('section[aria-label="Mini calendar"] button[aria-pressed="true"]')
+        .getAttribute("aria-label"),
+    ).toBe(initialSelection);
+  }
 });

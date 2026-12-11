@@ -1,5 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const configuredPort = Number(process.env.PLAYWRIGHT_PORT ?? 1420);
+const port =
+  Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
+    ? configuredPort
+    : 1420;
+
 export default defineConfig({
   testDir: "./tests/browser",
   testMatch: "**/*.pw.ts",
@@ -10,14 +16,14 @@ export default defineConfig({
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "test-results",
   use: {
     ...devices["Desktop Safari"],
-    baseURL: "http://127.0.0.1:1420",
+    baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [{ name: "webkit", use: { browserName: "webkit" } }],
   webServer: {
-    command: "pnpm dev --host 127.0.0.1 --port 1420",
-    url: "http://127.0.0.1:1420",
+    command: `pnpm dev --host 127.0.0.1 --port ${port}${port === 1420 ? "" : " --bypass-lock"}`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
   },

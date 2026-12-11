@@ -29,7 +29,6 @@ export function createEscapeCommand({
   panelOpen,
   closeCommandLine,
   clearVisual,
-  leaveFocusScope,
   clearFocusedEvent,
   closePanel,
 }: {
@@ -42,7 +41,6 @@ export function createEscapeCommand({
   panelOpen: boolean;
   closeCommandLine: () => void;
   clearVisual: () => void;
-  leaveFocusScope: () => void;
   clearFocusedEvent: () => void;
   closePanel: () => void;
 }): CommandRegistry {
@@ -61,7 +59,7 @@ export function createEscapeCommand({
         if (overlay.state.mode !== "closed") return overlay.escape();
         if (commandLineOpen) return closeCommandLine();
         if (visualMode) return clearVisual();
-        if (focusScope) return leaveFocusScope();
+        if (focusScope) return clearFocusedEvent();
         if (focusedId !== null) return clearFocusedEvent();
         if (panelOpen) closePanel();
       },

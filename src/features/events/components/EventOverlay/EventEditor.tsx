@@ -89,23 +89,40 @@ function EventEditorForm({ editor, keyboard, onCancel }: EventEditorFormProps) {
   const canSubmit = Boolean(values.title.trim()) && !saving;
   const inputLocked = vimEnabled && keyboard.mode !== "insert";
 
-  function handleSubmitShortcut(event: KeyboardEvent<HTMLFormElement>) {
+  function handleSubmitShortcut(event: KeyboardEvent<HTMLFormElement>): boolean {
     if (
       event.defaultPrevented ||
       event.nativeEvent.isComposing ||
-      event.repeat ||
+      event.nativeEvent.keyCode === 229 ||
       event.key !== "Enter" ||
-      (!event.metaKey && !event.ctrlKey)
+      event.metaKey === event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
     ) {
-      return;
+      return false;
+    }
+
+    const form = event.currentTarget;
+    const target = event.target;
+
+    if (
+      !(target instanceof HTMLElement) ||
+      !form.contains(target) ||
+      target.closest('[aria-expanded="true"]') ||
+      form.querySelector('[aria-expanded="true"]') ||
+      keyboard.mode === "command"
+    ) {
+      return false;
     }
 
     event.preventDefault();
     event.stopPropagation();
 
-    if (!saving) {
-      event.currentTarget.requestSubmit();
+    if (!saving && !event.repeat) {
+      form.requestSubmit();
     }
+
+    return true;
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -133,8 +150,12 @@ function EventEditorForm({ editor, keyboard, onCancel }: EventEditorFormProps) {
       data-keyboard-mode={keyboard.mode}
       onSubmit={handleSubmit}
       onKeyDown={(event) => {
+        if (handleSubmitShortcut(event)) {
+          keyboard.sequence.reset();
+          return;
+        }
+
         editorKeyboard.handleKeyDown(event);
-        handleSubmitShortcut(event);
       }}
     >
       <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pt-3">
@@ -149,6 +170,7 @@ function EventEditorForm({ editor, keyboard, onCancel }: EventEditorFormProps) {
           onChange={editor.updateField}
           onToggleAllDay={toggleAllDay}
           onStartChange={editor.updateStart}
+          showVimHints={vimEnabled && keyboard.mode === "normal"}
         />
       </div>
 
@@ -166,6 +188,7 @@ function EventEditorForm({ editor, keyboard, onCancel }: EventEditorFormProps) {
           mode={editor.mode}
           saving={saving}
           canSubmit={canSubmit}
+          escapeCloses={!vimEnabled || (keyboard.mode === "normal" && !keyboard.sequence.pending)}
           onCancel={onCancel}
         />
       )}

@@ -1,5 +1,6 @@
 import type { CalendarDragSession, CalendarPointerPosition } from "./calendarGesture.types";
 import { CALENDAR_GESTURE as config, GESTURE_IGNORED_SELECTOR } from "./calendarGestureConfig";
+import { addCalendarDays, calendarDaysBetween } from "../../events/utils/eventDate";
 
 export function isReservedStart(source: Element, event: PointerEvent): boolean {
   const atEdge =
@@ -37,7 +38,19 @@ export function getManipulation(
     return null;
   }
 
-  const session = { eventId, sourceDate: date, origin, position: origin };
+  const rangeStart = target?.dataset.rangeStart;
+  const rangeEnd = target?.dataset.rangeEnd;
+  const bounds = target?.getBoundingClientRect();
+  const dayCount = rangeStart && rangeEnd ? calendarDaysBetween(rangeStart, rangeEnd) + 1 : 0;
+  const column =
+    bounds && dayCount > 1
+      ? Math.max(
+          0,
+          Math.min(dayCount - 1, Math.floor(((origin.x - bounds.left) / bounds.width) * dayCount)),
+        )
+      : 0;
+  const sourceDate = rangeStart && dayCount > 1 ? addCalendarDays(rangeStart, column) : date;
+  const session = { eventId, sourceDate, origin, position: origin };
 
   if (gesture === "resize") {
     return { ...session, kind: edge === "start" ? "resize-start" : "resize-end" };

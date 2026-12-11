@@ -56,6 +56,7 @@ function CalendarScreenContent({
     navigation,
     selectedDate,
     anchorDate,
+    visibleRange,
     view,
     selectVisibleDate,
     sidebar,
@@ -118,8 +119,6 @@ function CalendarScreenContent({
                   onToggleSection: sidebar.toggleSection,
                   onToggleCalendarGroup: sidebar.toggleCalendarGroup,
                   onSelectDate: navigation.setSelectedDate,
-                  onPreviousMonth: () => run("calendar.previousMonth"),
-                  onNextMonth: () => run("calendar.nextMonth"),
                   onCreateEvent: () => run("event.create"),
                   onSelectEvent: actions.showTimelineEvent,
                   onToggleCalendar: (id, visible) => void calendars.update({ id, visible }),
@@ -146,7 +145,8 @@ function CalendarScreenContent({
           toolbar={
             <CalendarToolbar
               selectedDate={selectedDate}
-              periodDate={view === "month" ? selectedDate : anchorDate}
+              periodDate={visibleRange?.referenceDate ?? anchorDate}
+              visibleRange={visibleRange}
               view={view}
               scheduleOpen={scheduleOpen}
               vimEnabled={vimEnabled}

@@ -5,12 +5,10 @@ import { AlignLeft, CalendarDays, Clock, MapPin } from "lucide-react";
 import { useTimeFormat } from "../../../../app/preferences/useTimeFormat";
 import { useDateFormat } from "../../../../app/preferences/useDateFormat";
 import { useWeekStart } from "../../../../app/preferences/useWeekStart";
-import { DatePicker, Select, Switch, TimePicker } from "../../../../design-system/components";
+import { DatePicker, Switch, TimePicker } from "../../../../design-system/components";
 import type { Calendar } from "../../../calendars/calendar.types";
-import { getCalendarColorStyle } from "../../../calendars/calendarColor";
-import { groupCalendars } from "../../../calendars/groupCalendars";
 import { getInputLockProps } from "../../../../design-system/utils/inputLock";
-
+import { EventEditorCalendarField } from "./EventEditorCalendarField";
 import type { EventFormValues } from "../../utils/eventForm";
 
 import { EVENT_LIMITS } from "../../utils/eventValidation";
@@ -28,6 +26,7 @@ interface EventEditorFieldsProps {
   onToggleAllDay: () => void;
   onStartChange: (date: string, time: string) => void;
   inputLocked?: boolean;
+  showVimHints?: boolean;
 }
 
 const TEXT_FIELD_CLASS =
@@ -44,26 +43,11 @@ export function EventEditorFields({
   onToggleAllDay,
   onStartChange,
   inputLocked = false,
+  showVimHints = false,
 }: EventEditorFieldsProps) {
   const timeFormat = useTimeFormat();
   const dateFormat = useDateFormat();
   const weekStart = useWeekStart();
-  const calendarGroups = groupCalendars(calendars).map((group) => ({
-    label: group.label,
-    options: group.calendars.map((calendar) => ({
-      value: calendar.id,
-      label: calendar.name,
-      disabled: !["owner", "writer"].includes(calendar.accessLevel),
-      indicator: (
-        <span
-          className="size-2.5 shrink-0 rounded-full bg-[var(--calendar-color)]"
-          style={getCalendarColorStyle(calendar.color)}
-          aria-hidden="true"
-        />
-      ),
-    })),
-  }));
-  const calendarOptions = calendarGroups.flatMap((group) => group.options);
 
   return (
     <fieldset
@@ -88,14 +72,11 @@ export function EventEditorFields({
 
       <EventPropertyRow icon={CalendarDays}>
         <div data-editor-field="calendar" className="min-w-0 flex-1">
-          <Select
-            label="Calendar"
+          <EventEditorCalendarField
+            calendars={calendars}
             value={values.calendarId}
-            options={calendarOptions}
-            groups={calendarGroups}
-            onChange={(calendarId) => onChange("calendarId", calendarId)}
             disabled={disabled || calendarDisabled}
-            className="w-full"
+            onChange={(calendarId) => onChange("calendarId", calendarId)}
           />
         </div>
       </EventPropertyRow>
@@ -175,7 +156,19 @@ export function EventEditorFields({
       )}
 
       <div className="flex min-h-control-regular items-center justify-between gap-3 pl-6 text-sm pointer-coarse:min-h-control-touch">
-        <span>All day</span>
+        <div className="flex items-center gap-2">
+          <span>All day</span>
+
+          {showVimHints && (
+            <kbd
+              className="font-mono text-xs text-tertiary pointer-coarse:hidden"
+              title="Normal mode: ga"
+              aria-hidden="true"
+            >
+              ga
+            </kbd>
+          )}
+        </div>
 
         <Switch
           data-editor-field="allDay"

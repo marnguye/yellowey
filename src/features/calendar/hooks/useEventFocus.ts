@@ -2,20 +2,14 @@ import { useMemo, useState } from "react";
 
 import type { CalendarEvent } from "../../events/event.types";
 import type { CalendarCursor } from "../utils/calendarCursor";
-import {
-  getAdjacentEvent,
-  getEventAtOrAfter,
-  getEventCursor,
-  sortEvents,
-} from "../utils/calendarEventOrder";
+import { getAdjacentEvent, getEventCursor, sortEvents } from "../utils/calendarEventOrder";
 
 interface EventFocusOptions {
   events: readonly CalendarEvent[];
-  cursor: CalendarCursor;
   onReveal: (cursor: CalendarCursor) => void;
 }
 
-export function useEventFocus({ events, cursor, onReveal }: EventFocusOptions) {
+export function useEventFocus({ events, onReveal }: EventFocusOptions) {
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [scope, setScope] = useState(false);
   const order = useMemo(() => sortEvents(events), [events]);
@@ -44,6 +38,12 @@ export function useEventFocus({ events, cursor, onReveal }: EventFocusOptions) {
     onReveal(getEventCursor(event));
   }
 
+  function activate(event: CalendarEvent, target: CalendarCursor = getEventCursor(event)) {
+    setFocusedId(event.id);
+    setScope(true);
+    onReveal(target);
+  }
+
   function step(direction: 1 | -1) {
     const next = getAdjacentEvent(order, focusedId, direction);
 
@@ -52,31 +52,15 @@ export function useEventFocus({ events, cursor, onReveal }: EventFocusOptions) {
     }
   }
 
-  function toggleScope() {
-    if (scope) {
-      setScope(false);
-      return;
-    }
-
-    const first = focusedId
-      ? order.find((event) => event.id === focusedId)
-      : getEventAtOrAfter(order, cursor);
-
-    if (first) {
-      setScope(true);
-      focus(first);
-    }
-  }
-
   return {
     focusedId: exists ? focusedId : null,
     scope,
     event: order.find((event) => event.id === focusedId) ?? null,
     hasEvents: order.length > 0,
+    activate,
     select: setFocusedId,
     next: () => step(1),
     previous: () => step(-1),
-    toggleScope,
     leaveScope: () => setScope(false),
     clear: () => {
       setFocusedId(null);

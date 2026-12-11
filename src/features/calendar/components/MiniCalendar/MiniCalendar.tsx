@@ -14,20 +14,36 @@ import {
   isSameDay,
   isSameMonth,
 } from "../../../../shared/calendarDate";
+import { addDays } from "../../../../shared/calendarDate";
+import { getIsoWeek } from "../../../../shared/isoWeek";
+import { useMonthNavigationGesture } from "../../../../design-system/components/DatePicker/useMonthNavigationGesture";
+import { addMonths } from "../../../../shared/calendarDate";
+import { usePreferences } from "../../../../app/preferences/PreferencesProvider";
 
 interface MiniCalendarProps {
   selectedDate: Date;
+  displayedMonth: Date;
+  onDisplayedMonthChange: (date: Date) => void;
   onSelectDate: (date: Date) => void;
 }
 
-export function MiniCalendar({ selectedDate, onSelectDate }: MiniCalendarProps) {
+export function MiniCalendar({
+  selectedDate,
+  displayedMonth,
+  onDisplayedMonthChange,
+  onSelectDate,
+}: MiniCalendarProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const keyboardMoveRef = useRef(false);
 
   const weekStart = useWeekStart();
+  const { showWeekNumbers } = usePreferences().preferences;
   const dateFormat = useDateFormat();
   const today = getToday();
-  const days = getMonthDays(selectedDate, weekStart);
+  const days = getMonthDays(displayedMonth, weekStart);
+  useMonthNavigationGesture(gridRef, (direction) =>
+    onDisplayedMonthChange(addMonths(displayedMonth, direction)),
+  );
 
   useLayoutEffect(() => {
     if (!keyboardMoveRef.current) {
@@ -59,9 +75,11 @@ export function MiniCalendar({ selectedDate, onSelectDate }: MiniCalendarProps) 
   return (
     <section className="select-none px-3 py-1" aria-label="Mini calendar">
       <div
-        className="mb-1 grid grid-cols-7 gap-0.5 text-center text-xs text-secondary"
+        className="mini-calendar__weekdays mb-1 grid gap-0.5 text-center text-xs text-secondary"
+        data-week-numbers={showWeekNumbers}
         aria-hidden="true"
       >
+        {showWeekNumbers && <span aria-hidden="true" />}
         {getWeekdays(weekStart).map((day) => (
           <span key={day.long} className="grid h-6 place-items-center" title={day.long}>
             {day.short.slice(0, 1)}
@@ -71,33 +89,53 @@ export function MiniCalendar({ selectedDate, onSelectDate }: MiniCalendarProps) 
 
       <div
         ref={gridRef}
-        className="grid grid-cols-7 gap-0.5"
+        className="mini-calendar__grid grid gap-0.5"
+        data-week-numbers={showWeekNumbers}
+        data-swipe-ignore
         role="group"
         aria-label="Choose a date"
       >
-        {days.map((date) => {
-          const selected = isSameDay(date, selectedDate);
-          const currentDay = isSameDay(date, today);
-          const outside = !isSameMonth(date, selectedDate);
+        {Array.from({ length: 6 }, (_, index) => days.slice(index * 7, index * 7 + 7)).flatMap(
+          (week) => [
+            ...(showWeekNumbers
+              ? [
+                  <span
+                    key={`week-${getDateKey(week[0])}`}
+                    className="mini-calendar__week-number"
+                    aria-label={`ISO week ${getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week}`}
+                  >
+                    {String(getIsoWeek(addDays(week[0], weekStart === 0 ? 1 : 0)).week).padStart(
+                      2,
+                      "0",
+                    )}
+                  </span>,
+                ]
+              : []),
+            ...week.map((date) => {
+              const selected = isSameDay(date, selectedDate);
+              const currentDay = isSameDay(date, today);
+              const outside = !isSameMonth(date, displayedMonth);
 
-          return (
-            <button
-              key={getDateKey(date)}
-              type="button"
-              className="relative grid aspect-square w-full min-w-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-sm tabular-nums text-primary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-secondary data-[outside=true]:text-tertiary data-[today=true]:bg-accent-subtle data-[today=true]:font-semibold aria-pressed:!bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
-              data-outside={outside}
-              data-today={currentDay}
-              aria-pressed={selected}
-              aria-current={currentDay ? "date" : undefined}
-              aria-label={formatFullCalendarDate(date, dateFormat)}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onSelectDate(date)}
-              onKeyDown={(event) => handleDayKeyDown(event, date)}
-            >
-              {date.getDate()}
-            </button>
-          );
-        })}
+              return (
+                <button
+                  key={getDateKey(date)}
+                  type="button"
+                  className="relative grid aspect-square w-full min-w-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-sm tabular-nums text-primary hover:bg-surface-hover focus-visible:bg-focus-background data-[outside=true]:text-tertiary data-[today=true]:bg-accent-subtle data-[today=true]:font-semibold aria-pressed:!bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground"
+                  data-outside={outside}
+                  data-today={currentDay}
+                  aria-pressed={selected}
+                  aria-current={currentDay ? "date" : undefined}
+                  aria-label={formatFullCalendarDate(date, dateFormat)}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => onSelectDate(date)}
+                  onKeyDown={(event) => handleDayKeyDown(event, date)}
+                >
+                  {date.getDate()}
+                </button>
+              );
+            }),
+          ],
+        )}
       </div>
     </section>
   );

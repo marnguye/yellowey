@@ -138,7 +138,7 @@ export const KEY_BINDINGS: readonly CalendarKeyBinding[] = [
     modes: NORMAL,
     command: "event.focus",
     group: "Events",
-    description: "Enter or leave event focus",
+    description: "Find a visible event",
   },
   {
     keys: ["Tab"],

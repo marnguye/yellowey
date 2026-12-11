@@ -12,7 +12,6 @@
   --search-border: var(--border);
   --search-active: var(--surface-hover);
   --search-hover: var(--interactive-hover);
-  --search-focus: var(--border-strong);
 
   position: fixed;
   z-index: 41;
@@ -27,7 +26,6 @@
   transform: translateX(-50%);
   color: var(--search-text);
   background: var(--search-surface);
-  border: 1px solid var(--search-border);
   border-radius: var(--ds-radius-panel);
   box-shadow:
     0 2px 6px color-mix(in srgb, var(--overlay) 12%, transparent),
@@ -102,8 +100,8 @@
 
 .search-dialog__clear:focus-visible,
 .search-dialog__close:focus-visible {
-  outline: 2px solid var(--search-focus);
-  outline-offset: -2px;
+  background: var(--focus-background);
+  color: var(--focus-foreground);
 }
 
 .search-dialog__results {

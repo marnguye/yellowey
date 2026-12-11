@@ -20,6 +20,8 @@ function setup() {
   const slot = document.createElement("div");
   const input = document.createElement("input");
   const event = document.createElement("button");
+  const track = document.createElement("div");
+  track.dataset.pagerTrack = "";
 
   slot.dataset.gesture = "slot";
 
@@ -28,12 +30,13 @@ function setup() {
   event.dataset.eventId = "event-1";
   event.dataset.date = "2026-12-05";
 
-  container.append(slot, input, event);
+  container.append(track, slot, input, event);
   container.getBoundingClientRect = () => ({ left: 0, right: 1000 }) as DOMRect;
   document.body.append(container);
 
   const handlers = {
     onSwipe: vi.fn(),
+    onNavigationStart: vi.fn(),
     onTap: vi.fn(),
     onLongPress: vi.fn(),
     onDrag: vi.fn<CalendarDragHandler>(),
@@ -69,21 +72,35 @@ function setup() {
       clientY: y,
     });
 
-  return { ...handlers, input, event, touch, mouse };
+  const pan = (
+    type: "pointerDown" | "pointerMove" | "pointerUp",
+    x: number,
+    y: number,
+    target: Element = event,
+  ) =>
+    fireEvent[type](target, {
+      pointerType: "mouse",
+      pointerId: 2,
+      button: 1,
+      clientX: x,
+      clientY: y,
+    });
+
+  return { ...handlers, container, input, event, touch, mouse, pan };
 }
 
 describe("useCalendarGestures", () => {
-  it.each([
-    [80, 1],
-    [280, -1],
-  ])("navigates once for a swipe ending at %i", (end, direction) => {
-    const { touch, onSwipe, onTap } = setup();
+  it.each([80, 280])("keeps swipe displacement at %i without snapping", (end) => {
+    const { touch, onSwipe, onTap, container } = setup();
 
     touch("pointerDown", 180, 300);
     touch("pointerMove", (180 + end) / 2, 302);
     touch("pointerUp", end, 304);
 
-    expect(onSwipe).toHaveBeenCalledExactlyOnceWith(direction);
+    expect(onSwipe).not.toHaveBeenCalled();
+    expect(container.querySelector<HTMLElement>("[data-pager-track]")?.style.transform).toBe(
+      `translate3d(${end - 180}px, 0px, 0px)`,
+    );
     expect(onTap).not.toHaveBeenCalled();
   });
 
@@ -97,6 +114,98 @@ describe("useCalendarGestures", () => {
     expect(onSwipe).not.toHaveBeenCalled();
     expect(onTap).not.toHaveBeenCalled();
     expect(onLongPress).not.toHaveBeenCalled();
+  });
+
+  it("pans with the middle mouse button without starting an event drag", () => {
+    const { pan, onSwipe, onDrag, onNavigationStart, container } = setup();
+
+    pan("pointerDown", 300, 200);
+    pan("pointerMove", 150, 203);
+    pan("pointerUp", 150, 203);
+
+    expect(onSwipe).not.toHaveBeenCalled();
+    expect(container.querySelector<HTMLElement>("[data-pager-track]")?.style.transform).toBe(
+      "translate3d(-150px, 0px, 0px)",
+    );
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(onNavigationStart).toHaveBeenCalledOnce();
+  });
+
+  it("pages from horizontal wheel input and Shift plus vertical wheel input", () => {
+    const first = setup();
+    const horizontal = new WheelEvent("wheel", { deltaX: 120, bubbles: true, cancelable: true });
+    first.container.dispatchEvent(horizontal);
+    expect(horizontal.defaultPrevented).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(first.onSwipe).not.toHaveBeenCalled();
+    expect(first.container.querySelector<HTMLElement>("[data-pager-track]")?.style.transform).toBe(
+      "translate3d(-120px, 0px, 0px)",
+    );
+
+    const shifted = setup();
+    const vertical = new WheelEvent("wheel", {
+      deltaY: 3,
+      deltaMode: 1,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    shifted.container.dispatchEvent(vertical);
+    expect(vertical.defaultPrevented).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(shifted.onSwipe).not.toHaveBeenCalled();
+    expect(
+      shifted.container.querySelector<HTMLElement>("[data-pager-track]")?.style.transform,
+    ).toBe("translate3d(-48px, 0px, 0px)");
+  });
+
+  it("leaves vertical wheel scrolling untouched", () => {
+    const { container, onSwipe } = setup();
+    const event = new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true });
+    container.dispatchEvent(event);
+    vi.advanceTimersByTime(500);
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(onSwipe).not.toHaveBeenCalled();
+  });
+
+  it("does not pan or navigate when paging is disabled", () => {
+    const container = document.createElement("div");
+    const slot = document.createElement("div");
+    const onSwipe = vi.fn();
+    slot.dataset.gesture = "slot";
+    container.append(slot);
+    document.body.append(container);
+    renderHook(() =>
+      useCalendarGestures(
+        { current: container },
+        { onSwipe, navigationEnabled: false, onTap: vi.fn(), onLongPress: vi.fn() },
+      ),
+    );
+
+    fireEvent.pointerDown(slot, {
+      pointerType: "mouse",
+      pointerId: 1,
+      button: 1,
+      clientX: 300,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(slot, {
+      pointerType: "mouse",
+      pointerId: 1,
+      button: 1,
+      clientX: 100,
+      clientY: 200,
+    });
+    fireEvent.pointerUp(slot, {
+      pointerType: "mouse",
+      pointerId: 1,
+      button: 1,
+      clientX: 100,
+      clientY: 200,
+    });
+
+    expect(onSwipe).not.toHaveBeenCalled();
   });
 
   it("cancels on pointer cancel, a second finger, edges and fields", () => {
